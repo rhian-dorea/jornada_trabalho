@@ -2,7 +2,7 @@
 -- Execute após a 018 e a importação da planilha (importar_gestores.sql).
 --
 -- Passo a passo
--- 1. Veja o nome exato dos gestores na primeira consulta de listar_gestores.sql.
+-- 1. Veja o nome exato dos gestores em listar_gestores.sql.
 --    A coluna "login" vazia indica gestor ainda sem e-mail.
 -- 2. Crie a conta do gestor em Authentication → Users → Add user → Create new user
 --    (e-mail + senha; marque "Auto Confirm User").

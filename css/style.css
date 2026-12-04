@@ -656,3 +656,25 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
   .login-logo { height: 64px; }
   .login-brand h2 { font-size: 19px; }
 }
+
+/* Visão mensal compacta: contagens por dia; os nomes abrem no modal do dia. */
+.cal .d { min-height: 112px; }
+.day-counts { display: grid; gap: 4px; margin-top: 4px; }
+.day-count { display: flex; align-items: baseline; gap: 5px; min-width: 0; padding: 3px 7px; border-left: 3px solid; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.25; }
+.day-count b { font-size: 14px; font-weight: 800; }
+.day-count.work { background: var(--tb); color: var(--tbt); border-color: var(--brand); }
+.day-count.off { background: var(--fb); color: var(--fbt); border-color: var(--fbt); }
+.day-count.blocked { background: var(--dgb); color: var(--dg); border-color: var(--dg); }
+.day-count.warning { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.day-count.holiday-off { background: var(--soft); color: var(--mut); border-color: var(--mut); }
+.day-open { display: block; margin-top: 6px; color: var(--mut); font-size: 10px; font-weight: 700; opacity: 0; transition: opacity .14s; }
+.cal .d:hover .day-open, .cal .d:focus-visible .day-open { opacity: 1; }
+@media (hover: none) { .day-open { opacity: 1; } }
+@media (max-width: 760px) { .cal .d { min-height: 104px; } }
+@media (max-width: 520px) { .cal .d { min-height: 0; } }
+
+/* Visão semanal compacta: só o nome na coluna e células mais estreitas. */
+.week-table th, .week-table td { padding: 7px 6px; }
+.week-table th.nm { min-width: 170px; width: 170px; padding: 7px 9px; }
+.week-table td.c { min-width: 104px; }
+.week-table .employee-name { max-width: 128px; }

@@ -84,14 +84,11 @@ function colorFor(e){
   let hash=0;for(const ch of String(e.equipe||e.role))hash=(hash*31+ch.charCodeAt(0))>>>0;
   return teamColors[hash%teamColors.length];
 }
-const shortReason=reason=>reason.kind==='semana'?'↻ 5×2':reason.kind==='dias'?`⚠ ${reason.short.match(/\d+/)?.[0]} dias`:`⚠ ${reason.short.match(/\d+/)?.[0]} dom.`;
-function dayGroup(label,list,css){
-  if(!list.length)return '';
-  const chips=list.map(item=>{
-    const e=item.employee||item,reason=(item.reasons||item.warnings)?.map(r=>r.short).join(' · '),short=(item.reasons||item.warnings)?.map(shortReason).join(' ');
-    return '<span class="person-chip'+(criticalRest(item.reasons||item.warnings||[])?' rule-alert':'')+'" style="--team-color:'+colorFor(e)+'" title="'+esc(e.name+(reason?' · '+reason:''))+'" aria-label="'+esc(e.name+(reason?' · '+reason:''))+'">'+esc(e.name)+(short?'<em>'+esc(short)+'</em>':'')+'</span>';
-  }).join('');
-  return '<div class="day-group '+css+'"><span class="group-label">'+label+' · '+list.length+'</span><div class="people">'+chips+'</div></div>';
+// Visão mensal: só as contagens do dia; os nomes ficam no modal aberto ao clicar no dia.
+function daySummary(items){
+  const list=items.filter(item=>item.count);
+  if(!list.length)return '<span class="day-empty">—</span>';
+  return '<div class="day-counts">'+list.map(item=>'<span class="day-count '+item.css+'"><b>'+item.count+'</b> '+(item.count===1?item.one:item.many)+'</span>').join('')+'</div>';
 }
 function renderMonthSummary(){
   // Análise pelo ciclo da escala que começa no mês exibido (padrão: dia 16 ao dia 15 do mês seguinte).
@@ -144,14 +141,17 @@ function render(){
       h+='<div class="d '+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'" tabindex="0" role="button" aria-label="Abrir dia '+key(d)+': '+working.length+' trabalhando, '+off.length+' de folga, '+blocked.length+' com descanso necessário, '+warnings+' avisos de exceção"><div class="day-head"><span class="n">'+d.getDate()+'</span><span class="weekday">'+WD[d.getDay()]+'</span></div>'
         +(showCoverageAlert(working.length,cover.missing)?'<span class="coverage-alert" title="Cobertura mínima: '+cover.minimum+' · Trabalhando: '+cover.count+'">⛔ Faltam '+cover.missing+'</span>':'')
         +(holiday?'<span class="holiday" title="'+esc(holiday.nome)+'">◆ Feriado · '+esc(holiday.nome)+'</span>':'')
-        +(working.length||off.length||blocked.length||holidayOff.length?dayGroup('● Trabalho',workEntries,'work')+dayGroup('✓ Folga',off.map(e=>({employee:e,reasons:restReasonsOn(e,d)})),'off')+dayGroup('⛔ Descanso',blocked,'blocked')+dayGroup('◆ Feriado não trabalhado',holidayOff,'holiday-off'):'<span class="day-empty">—</span>')+'</div>';
+        +daySummary([{count:working.length,one:'trabalha',many:'trabalham',css:'work'},{count:off.length,one:'folga',many:'folgas',css:'off'},
+          {count:blocked.length,one:'descanso necessário',many:'descansos necessários',css:'blocked'},{count:warnings,one:'aviso de exceção',many:'avisos de exceção',css:'warning'},
+          {count:holidayOff.length,one:'feriado não trabalhado',many:'feriados não trabalhados',css:'holiday-off'}])
+        +((working.length||off.length||blocked.length||holidayOff.length)?'<span class="day-open">Ver nomes</span>':'')+'</div>';
     }
     $('#view').innerHTML=h+'</div>';
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
     const weekEmps=S.emps.filter(e=>e.ativo||Array.from({length:7},(_,i)=>st(e.id,add(s0,i))).some(Boolean));
-    let h='<p class="week-hint">Deslize para ver os próximos dias →</p><div class="sc" role="region" aria-label="Escala semanal" tabindex="0"><table><thead><tr><th class="nm" scope="col">Funcionário</th>';
+    let h='<p class="week-hint">Deslize para ver os próximos dias →</p><div class="sc" role="region" aria-label="Escala semanal" tabindex="0"><table class="week-table"><thead><tr><th class="nm" scope="col">Funcionário</th>';
     for(let i=0;i<7;i++){
       const d=add(s0,i),count=weekEmps.filter(e=>W(e.id,d)).length,holiday=holidayOn(d);
       const cover=coverageGap(d,S.emps,W,S.settings);
@@ -161,7 +161,7 @@ function render(){
     if(!weekEmps.length)h+='<tr><td class="empty" colspan="8">Nenhum funcionário corresponde aos filtros desta semana.</td></tr>';
     weekEmps.forEach(e=>{
       const dsrWeek=weeklyDsr(e,s0,st,restrictionsOn);
-      h+='<tr><th scope="row" class="nm employee-row-header"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span class="employee-name"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small>'+'<small class="week-dsr">'+dsrWeek.granted+' DSR nesta semana</small>'+'</span></th>';
+      h+='<tr><th scope="row" class="nm employee-row-header"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span class="employee-name"><b>'+esc(e.name)+'</b>'+(e.ativo?'':'<small>Desativado</small>')+'<small class="week-dsr">'+dsrWeek.granted+' DSR nesta semana</small>'+'</span></th>';
       for(let i=0;i<7;i++){const d=add(s0,i),o=info(e,d),holiday=holidayOf(e,d);
         h+='<td class="c '+o.c+(+d===+t?' today-col':'')+(holiday?' holiday-col':'')+'" style="--team-color:'+colorFor(e)+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(o.detail||o.t)+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'"><span class="cell-status">'+o.t+'</span>'+(o.detail?'<small class="cell-detail">'+esc(o.detail.split(' · ').map(x=>x.includes('5×2')?'↻ 5×2':x.includes('domingo')?'⚠ '+(x.match(/\d+/)?.[0]||'2')+' dom.':'⚠ '+(x.match(/\d+/)?.[0]||'7')+' dias').join(' '))+'</small>':'')+'</td>'}
       h+='</tr>';
@@ -306,7 +306,10 @@ function openDay(ds,selectedId){
   $('#dB').dataset.d=ds;$('#dB').dataset.employee=selectedId||'';renderDayRows(ds);$('#ovDay').style.display='flex';
   if(opening){const selected=selectedId?$('#dB [data-e="'+selectedId+'"][data-s="T"]:not(:disabled)')||$('#dB [data-e="'+selectedId+'"][data-s="F"]:not(:disabled)'):null;(selected||$('#dSearch')).focus()}
 }
-const canManageEmployees=()=>role==='administrador'||role==='geral';
+// Cadastro: administrador (próprio setor), geral (qualquer setor) e gestor (funcionários ligados a ele, migração 019).
+const canManageEmployees=()=>['administrador','geral','gestor'].includes(role);
+// Trocar o gestor de um funcionário: só administrador e geral (definir_gestor).
+const canChooseManager=()=>role==='administrador'||role==='geral';
 function renderEmployees(){
   const query=$('#empSearch').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
   const status=$('#empStatus').value;
@@ -327,12 +330,12 @@ function cfg(){
 const defaultRoles=['Despachante','Supervisor','Coordenador','Analista'];
 // Campo Gestor (migração 018). Sem a tabela de gestores, o campo fica oculto.
 function configureManagerField(selected=$('#fG').value){
-  $('#managerWrap').hidden=!S.managers;
+  $('#managerWrap').hidden=!S.managers||!canChooseManager();
   const options=(S.managers||[]).filter(m=>m.ativo||m.id===selected);
   $('#fG').replaceChildren(new Option('Sem gestor',''),...options.map(m=>new Option(m.ativo?m.nome:m.nome+' (inativo)',m.id)));
   $('#fG').value=options.some(m=>m.id===selected)?selected:'';
 }
-const sectorChooser=()=>role==='geral';
+const sectorChooser=()=>role==='geral'||role==='gestor';
 function configureSectorField(){
   const chooses=sectorChooser(),select=$('#fESel'),current=select.value;
   $('#fE').hidden=chooses;select.hidden=!chooses;
@@ -431,7 +434,7 @@ $('#bAdd').onclick=async()=>{
   const managerId=$('#fG').value||null;
   await mutate(async()=>{
     const saved=await saveEmployee(payload);
-    if(S.managers&&saved?.id&&(saved.gestor_id||null)!==managerId)await setManager(saved.id,managerId);
+    if(S.managers&&canChooseManager()&&saved?.id&&(saved.gestor_id||null)!==managerId)await setManager(saved.id,managerId);
     resetForm();
   });
 };

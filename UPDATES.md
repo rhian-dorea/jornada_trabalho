@@ -1,9 +1,25 @@
 # Atualizações
 
+## 2026-12-04 — visão mensal e semanal compactas
+
+- Visão mensal: cada dia mostra só as contagens (trabalham, folgas, descansos necessários, avisos de exceção e feriados não trabalhados). Os nomes abrem no modal do dia, com busca e filtro, ao clicar.
+- Visão semanal: a coluna de funcionários mostra só o nome (sem o cargo) e a quantidade de DSR na semana; linhas e colunas mais estreitas.
+
+## 2026-12-04 — gestor cadastra funcionários (migração 019)
+
+- `salvar_funcionario` aceita o perfil `gestor`: o funcionário cadastrado fica ligado ao gestor do login (`meu_gestor()`), e o gestor edita/desativa só os seus. Login de gestor sem gestor ligado recebe erro. Administrador, geral e consulta não mudam. Para desfazer, execute de novo a 016.
+- Site: gestor vê "+ Novo funcionário", o formulário de cadastro (com lista de setores) e o botão Editar; o campo Gestor segue só para administrador e geral.
+- `tests/gestor_cadastra_funcionarios.sql` novo; testes SQL de setores, geral, 017, 018 e 019 aprovados em PostgreSQL 17 descartável com 001–019.
+
+## 2026-12-04 — scripts de login
+
+- `criar_administrador.sql`: cadastra um administrador de setor ou passa um login existente para administrador (troca o setor pelo informado e reativa o perfil). Mostra quantos funcionários ativos há no setor, para conferir a grafia.
+- `listar_gestores.sql` passa a ter um resultado só, com a linha `(sem gestor)`; a lista de quem está sem gestor foi para `funcionarios_sem_gestor.sql`.
+
 ## 2026-12-04 — gestor por matrícula (migração 018)
 
 - Nova tabela `gestores` e coluna `funcionarios.gestor_id`. Cada gestor pode ter um login; o perfil `gestor` passa a ver e alterar a escala **somente** dos funcionários ligados a ele, em qualquer setor. Administrador, geral e consulta continuam como antes.
-- Scripts `importar_gestores.sql` (planilha Matrícula → Gestor, ligação pela matrícula ignorando zeros à esquerda), `vincular_login_gestor.sql`, `trocar_gestor.sql` e `listar_gestores.sql`.
+- Scripts `importar_gestores.sql` (planilha Matrícula → Gestor, ligação pela matrícula ignorando zeros à esquerda), `vincular_login_gestor.sql`, `trocar_gestor.sql`, `listar_gestores.sql` e `funcionarios_sem_gestor.sql`.
 - Funcionários: lista mostra o gestor e a busca aceita o nome dele; administrador (próprio setor) e geral escolhem o gestor no cadastro. Sem a 018, o campo fica oculto.
 - `tests/gestor_por_matricula.sql` novo; `tests/escala_por_setor.sql` liga os funcionários ao gestor. Testes SQL de setores, geral, 017 e 018 aprovados em PostgreSQL 17 descartável com 001–018; importação conferida com a planilha real (230 linhas, 7 gestores); 72 testes JavaScript aprovados.
 

@@ -1,4 +1,4 @@
--- Quais migrações já estão aplicadas neste banco? (013 a 018) Só lê dados. Cole no SQL Editor e clique em Run.
+-- Quais migrações já estão aplicadas neste banco? (013 a 019) Só lê dados. Cole no SQL Editor e clique em Run.
 -- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
 select
   coalesce((select public.dsr_minimo_mensal(date '2026-12-20') = 7
@@ -9,4 +9,6 @@ select
   coalesce((select bool_or(prosrc like '%geral%') from pg_proc
             where proname = 'salvar_funcionario'), false)                            as "016_geral_cadastra",
   to_regclass('public.config_escala') is not null                                    as "017_dsr_semanal",
-  to_regclass('public.gestores') is not null                                         as "018_gestor_por_matricula";
+  to_regclass('public.gestores') is not null                                         as "018_gestor_por_matricula",
+  coalesce((select bool_or(prosrc like '%meu_gestor%') from pg_proc
+            where proname = 'salvar_funcionario'), false)                            as "019_gestor_cadastra";
