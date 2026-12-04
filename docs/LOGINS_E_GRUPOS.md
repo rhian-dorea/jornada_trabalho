@@ -60,7 +60,7 @@ O perfil `geral` consulta funcionários e escalas de **todos** os setores, inclu
 - Conta nova: crie o usuário em **Authentication → Users → Add user** e execute [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) com o e-mail.
 - Login existente: execute [tornar_geral.sql](../sql/admin/tornar_geral.sql) com o e-mail. O vínculo com o setor antigo é removido e aparece na coluna `setor_removido`.
 
-No aplicativo, o login geral vê todos os setores no mesmo calendário; o setor aparece ao lado do nome de cada pessoa. Em **Funcionários**, o campo **Setor** sugere os setores existentes e aceita um nome novo. Confira a grafia: um nome diferente cria outro setor. Para devolver o login a um setor:
+No aplicativo, o login geral vê todos os setores no mesmo calendário; o setor aparece ao lado do nome de cada pessoa. Em **Funcionários**, o campo **Setor** é uma lista com os setores existentes; para criar um, escolha **+ Adicionar outro setor** e digite o nome. Confira a grafia: um nome diferente cria outro setor. Para devolver o login a um setor:
 
 ```sql
 update public.perfis set perfil = 'gestor'

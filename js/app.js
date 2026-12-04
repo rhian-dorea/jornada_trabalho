@@ -304,14 +304,30 @@ function cfg(){
   updateOtherRoleVisibility();
 }
 const defaultRoles=['Despachante','Supervisor','Coordenador','Analista'];
+const sectorChooser=()=>role==='geral';
 function configureSectorField(){
-  const chooses=role==='geral',field=$('#fE');
-  field.readOnly=!chooses;
-  field.placeholder=chooses?'Escolha ou digite o setor':'Setor atribuído ao seu login';
+  const chooses=sectorChooser(),select=$('#fESel'),current=select.value;
+  $('#fE').hidden=chooses;select.hidden=!chooses;
+  $('#fELabel').htmlFor=chooses?'fESel':'fE';
   $('#fELabel').textContent=chooses?'Setor':'Setor do login';
   const sectors=[...new Set(S.emps.map(e=>(e.equipe||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-  $('#sectorOptions').replaceChildren(...(chooses?sectors.map(name=>new Option(name)):[]));
+  select.replaceChildren(new Option('Selecione',''),...sectors.map(name=>new Option(name,name)),new Option('+ Adicionar outro setor','__other__'));
+  select.value=[...select.options].some(option=>option.value===current)?current:'';
+  updateOtherSectorVisibility();
 }
+function updateOtherSectorVisibility(){
+  $('#otherSectorWrap').hidden=!sectorChooser()||$('#fESel').value!=='__other__';
+}
+function selectSector(value){
+  $('#fE').value=value;
+  configureSectorField();
+  if(!value)$('#fESel').value='';
+  else if([...$('#fESel').options].some(option=>option.value===value))$('#fESel').value=value;
+  else{$('#fESel').value='__other__';$('#fEOther').value=value}
+  updateOtherSectorVisibility();
+}
+const sectorValue=()=>(sectorChooser()?($('#fESel').value==='__other__'?$('#fEOther').value:$('#fESel').value):$('#fE').value).trim();
+
 function populateRoleOptions(){
   const select=$('#fR'),current=select.value;
   const extra=[...new Set(S.emps.map(e=>e.role).filter(Boolean))]
@@ -330,7 +346,7 @@ function selectRole(value){
   else{$('#fR').value='__other__';$('#fROther').value=value}
   updateOtherRoleVisibility();
 }
-function resetForm(){editId=null;for(const id of ['fN','fM','fE','fROther'])$('#'+id).value='';$('#fR').value='';$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
+function resetForm(){editId=null;for(const id of ['fN','fM','fE','fROther','fEOther'])$('#'+id).value='';$('#fR').value='';$('#fESel').value='';updateOtherSectorVisibility();$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
 $('#view').addEventListener('click',ev=>{
   if(ev.target.id==='retryLoad'){refresh();return}
   const c=ev.target.closest('[data-e]'),dy=ev.target.closest('[data-day]');
@@ -360,23 +376,26 @@ $('#nx').onclick=()=>{D=mode==='m'?new Date(D.getFullYear(),D.getMonth()+1,1):ad
 $('#td').onclick=()=>{D=today();refresh()};$('#bReload').onclick=refresh;
 $('#bCan').onclick=resetForm;
 $('#fR').addEventListener('change',()=>{updateOtherRoleVisibility();if(!$('#otherRoleWrap').hidden)$('#fROther').focus()});
+$('#fESel').addEventListener('change',()=>{updateOtherSectorVisibility();if(!$('#otherSectorWrap').hidden)$('#fEOther').focus()});
 $('#list').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-ed]');if(!b||!canManageEmployees())return;
   const e=S.emps.find(x=>x.id===b.dataset.ed);if(!e)return;
   editId=e.id;$('#fN').value=e.nome;$('#fS').value=e.sexo;selectRole(canonicalRole(e.cargo));
-  $('#fM').value=e.matricula||'';$('#fE').value=e.equipe||'';$('#fA').value=String(e.ativo);
+  $('#fM').value=e.matricula||'';selectSector(e.equipe||'');$('#fA').value=String(e.ativo);
   $('#bAdd').textContent='Salvar alterações';$('#fT').textContent='Editar funcionário';$('#bCan').hidden=false;$('#fN').focus();
 });
 $('#bAdd').onclick=async()=>{
   const name=$('#fN').value.trim(),active=$('#fA').value==='true';
   if(!name){toast('Informe o nome.');return}
-  if(role==='geral'&&!$('#fE').value.trim()){toast('Informe o setor.');$('#fE').focus();return}
+  const setor=sectorValue();
+  if(sectorChooser()&&!setor){toast($('#fESel').value==='__other__'?'Informe o novo setor.':'Escolha o setor.');($('#fESel').value==='__other__'?$('#fEOther'):$('#fESel')).focus();return}
+  if(setor.length>80){toast('O setor deve ter até 80 caracteres.');return}
   const cargo=canonicalRole($('#fR').value==='__other__'?$('#fROther').value:$('#fR').value);
   if($('#fR').value==='__other__'&&!cargo){toast('Informe o novo cargo.');return}
   if(cargo.length>40){toast('O cargo deve ter até 40 caracteres.');return}
   if(editId&&!active&&S.emps.find(e=>e.id===editId)?.ativo&&!confirm(`Desativar ${name}? O histórico será preservado.`))return;
   const payload={p_id:editId,p_nome:name,p_sexo:$('#fS').value,p_cargo:cargo,
-    p_matricula:$('#fM').value.trim()||null,p_equipe:$('#fE').value.trim()||null,p_ativo:active,
+    p_matricula:$('#fM').value.trim()||null,p_equipe:setor||null,p_ativo:active,
     p_versao:editId?S.empVersions[editId]:null};
   await mutate(async()=>{await saveEmployee(payload);resetForm()});
 };
