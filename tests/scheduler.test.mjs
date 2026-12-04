@@ -284,5 +284,5 @@ test('DSR exato não põe ninguém para trabalhar em dia sem operação (Seg–S
   assert.deepEqual(errors(check), []);
   // Não é problema: a pessoa fica "ok" (sem aviso) e a conferência mostra só uma nota informativa.
   assert.deepEqual(check.issues[0], []);
-  assert.ok(check.general.some(x => x.level === 'info' && /10 dias sem operação do ciclo/.test(x.text)));
+  assert.ok(check.general.some(x => x.level === 'info' && /ficaram com 10 DSR no ciclo\. A fórmula deu 31 dias × 2 ÷ 7 = 8,86 → 9, mas está OK: a operação não funciona aos sábados e domingos/.test(x.text)));
 });
