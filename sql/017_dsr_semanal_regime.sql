@@ -20,7 +20,7 @@ $$;
 
 create table if not exists public.config_escala (
   id integer primary key default 1 check (id = 1),
-  regras jsonb not null default '{"regime_dsr":"semanal","meta_dez_2026":"aviso","comercio":false,"jornada_min":480}'::jsonb,
+  regras jsonb not null default '{"regime_dsr":"semanal","meta_dez_2026":"aviso","comercio":false,"jornada_min":480,"dia_inicio_ciclo":16}'::jsonb,
   feriados jsonb not null default '[]'::jsonb,
   atualizado_em timestamptz not null default now(),
   constraint config_escala_regras_validas check (
@@ -30,6 +30,9 @@ create table if not exists public.config_escala (
     and coalesce(regras->>'comercio','false') in ('true','false')
     and case when coalesce(regras->>'jornada_min','480') ~ '^[0-9]{3}$'
       then (coalesce(regras->>'jornada_min','480'))::integer between 240 and 600 else false end
+    -- Ciclo da escala na tela (16 = do dia 16 ao dia 15 do mês seguinte). A regra legal é semanal.
+    and case when coalesce(regras->>'dia_inicio_ciclo','16') ~ '^[0-9]{1,2}$'
+      then (coalesce(regras->>'dia_inicio_ciclo','16'))::integer between 1 and 28 else false end
   ),
   constraint config_escala_feriados_validos check (public.feriados_escala_validos(feriados))
 );

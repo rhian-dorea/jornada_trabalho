@@ -1,8 +1,8 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=setor-017';
-import { MODELS, parseOps, buildMonthDays, generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule,
+import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule,
   toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=20261205-1';
-import { getDsrPolicy, companyGoalPeriods, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
+import { getDsrPolicy, periodRanges, cycleFor, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 
@@ -20,19 +20,33 @@ export function initGenerator(ctx) {
 
   $('#gModel').innerHTML = MODELS.map(m => `<option value="${m.value}">${esc(m.label)}</option>`).join('') + '<option value="custom">Personalizado (marque os dias)</option>';
   $('#gModel').value = '1111110';
-  const now = new Date(), start = now < CHANGE_DATE ? CHANGE_DATE : now;
-  $('#gMonth').value = `${start.getFullYear()}-${pad(start.getMonth() + 1)}`;
-  drawOps(); resetFrom();
+  // Ciclos da escala (padrão: 16 a 15). O primeiro da nova regra é 16/12/2026 a 15/01/2027.
+  const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  function fillCycles() {
+    const select = $('#gCycle'), current = select.value, today = new Date(), startDay = getDsrPolicy().cycleStartDay;
+    const first = cycleFor(today < CHANGE_DATE ? today : CHANGE_DATE, startDay).start, options = [];
+    for (let i = 0, d = first; i < 14; i++, d = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate())) {
+      const { start, end } = cycleFor(d, startDay);
+      options.push(new Option(`${fmtDate(start)} a ${fmtDate(end)}${+start === +CHANGE_DATE ? ' (início da 5×2)' : start < CHANGE_DATE && end >= CHANGE_DATE ? ' (transição)' : ''}`, dateKey(start)));
+    }
+    select.replaceChildren(...options);
+    const fallback = dateKey(cycleFor(today < CHANGE_DATE ? CHANGE_DATE : today, startDay).start);
+    select.value = [...select.options].some(o => o.value === current) ? current : fallback;
+    $('#gCycleLabel').textContent = startDay === 1 ? 'Mês' : `Ciclo (dia ${startDay} ao dia ${startDay - 1})`;
+  }
+  function currentCycle() {
+    const [y, m, d] = ($('#gCycle').value || '').split('-').map(Number);
+    return y ? cycleFor(new Date(y, m - 1, d)) : null;
+  }
 
-  // Publicar a partir de: por padrão hoje (ou o 1º dia do mês, se for futuro). Dias anteriores não são reescritos.
+  // Publicar a partir de: por padrão hoje (ou o início do ciclo, se for futuro). Dias anteriores não são reescritos.
   function resetFrom() {
-    const [year, month] = $('#gMonth').value.split('-').map(Number);
-    if (!year || !month) return;
-    const first = `${year}-${pad(month)}-01`, last = `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}`;
-    const today = dateKey(new Date());
+    const cycle = currentCycle(); if (!cycle) return;
+    const first = dateKey(cycle.start), last = dateKey(cycle.end), today = dateKey(new Date());
     Object.assign($('#gFrom'), { min: first, max: last, value: today > first ? (today > last ? last : today) : first });
   }
   const publishFrom = () => $('#gFrom').value || '';
+  drawOps(); fillCycles(); resetFrom();
 
   function drawOps() {
     $('#gOpsBox').innerHTML = DWN.map((d, i) => `<label class="gen-check"><input type="checkbox" data-op="${i}"${G.ops[i] ? ' checked' : ''}> ${d}</label>`).join('');
@@ -69,29 +83,30 @@ export function initGenerator(ctx) {
 
   // Dias fora do mês e dias anteriores a "publicar a partir de" usam o que já está gravado, se houver.
   const fixed = days => {
-    const from = publishFrom(), kept = new Set(days.filter(d => !d.inMonth || d.key < from).map(d => d.key));
+    const from = publishFrom(), kept = new Set(days.filter(d => !d.inPeriod || d.key < from).map(d => d.key));
     return (id, key) => G.man.get(`${id}|${key}`) || (kept.has(key) ? G.rec[id]?.[key] || null : null);
   };
   const history = (id, date) => G.rec[id]?.[dateKey(date)] || '';
 
   async function generate() {
     if (G.busy) return;
-    const [year, month] = $('#gMonth').value.split('-').map(Number);
-    if (!year || !month) { message('Escolha o mês.', true); return; }
+    const cycle = currentCycle();
+    if (!cycle) { message('Escolha o ciclo.', true); return; }
     const employees = teamEmployees();
     if (!employees.length) { message('Nenhum funcionário ativo nesta equipe.', true); renderEmpty(); return; }
     G.busy = true; message('Gerando…');
     try {
-      const days = buildMonthDays(year, month - 1);
+      const days = buildPeriodDays(cycle.start, cycle.end);
       const first = days[0].date;
       // 35 dias antes da grade: cobre sequências de trabalho e até 5 domingos anteriores.
       const rows = await journeys(dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() - 35)), days.at(-1).key);
       G.rec = {};
       for (const r of rows) (G.rec[r.funcionario_id] ??= {})[r.data] = REC[r.situacao] || '';
-      const opts = { employees, year, month: month - 1, ops: G.ops, preferTogether: $('#gTogether').checked,
+      const opts = { employees, start: cycle.start, end: cycle.end, ops: G.ops, preferTogether: $('#gTogether').checked,
         holidayOff: $('#gHoliday').checked, minPerDay: Number($('#gMin').value) || 0, fixed: fixed(days), history };
-      const monthDate = new Date(year, month - 1, 1), p = getDsrPolicy();
-      const goals = companyGoalPeriods(monthDate);
+      const p = getDsrPolicy();
+      // Meta da empresa de dez/2026 (5 DSR em 16–31/12): só aparece no ciclo que a contém inteira.
+      const goals = periodRanges(cycle.start, cycle.end, 'company').filter(r => r.from.getFullYear() === 2026 && r.from.getMonth() === 11 && r.from.getDate() === 16);
       if (goals.length && p.regime === 'semanal') {
         const law = generateSchedule(opts), meta = applyPeriodGoal(law, goals, opts.fixed);
         G.variants = [{ name: 'Só a lei (4 DSR em 16–31)', short: 'so-a-lei', result: { ...law, added: 0 } },
@@ -130,26 +145,26 @@ export function initGenerator(ctx) {
     }).join('');
     const withErr = v.issues.filter(list => list.some(x => x.level === 'erro')).length;
     const withWarn = v.issues.filter(list => list.some(x => x.level === 'aviso') && !list.some(x => x.level === 'erro')).length;
-    const avg = employees.length ? v.dsrMonth.reduce((a, b) => a + b, 0) / employees.length : 0;
+    const avg = employees.length ? v.dsrCount.reduce((a, b) => a + b, 0) / employees.length : 0;
     $('#gSummary').innerHTML = `<span class="pill"><b>${employees.length}</b> pessoas</span>`
       + `<span class="pill ${withErr ? 'bad' : 'ok'}"><b>${withErr}</b> com erro</span>`
       + `<span class="pill ${withWarn ? 'warn' : ''}"><b>${withWarn}</b> só com aviso</span>`
       + `<span class="pill ${v.lowDays.some(Boolean) ? 'warn' : 'ok'}"><b>${v.lowDays.filter(Boolean).length}</b> dias abaixo do mínimo</span>`
-      + `<span class="pill"><b>${avg.toFixed(1).replace('.', ',')}</b> DSR médio no mês</span>`
+      + `<span class="pill"><b>${avg.toFixed(1).replace('.', ',')}</b> DSR médio no ciclo (informativo)</span>`
       + (G.man.size ? `<span class="pill"><b>${G.man.size}</b> ajustes manuais</span>` : '');
     renderCompare();
-    const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inMonth ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col">DSR mês</th><th scope="col">Alertas</th></tr>`;
+    const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inPeriod ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo (informativo: a regra é 2 por semana)">DSR ciclo</th><th scope="col">Alertas</th></tr>`;
     const from = publishFrom();
     const body = employees.map((e, pi) => {
       const list = v.issues[pi], errors = list.filter(x => x.level === 'erro').length;
       const cells = codes[pi].map((c, i) => {
-        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inMonth && d.key >= from;
-        return `<td class="c ${c}${d.inMonth ? '' : ' out'}${d.inMonth && !editable ? ' past' : ''}${d.holiday ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${d.holiday ? ' · ' + d.holiday.nome : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
+        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inPeriod && d.key >= from;
+        return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${d.holiday ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${d.holiday ? ' · ' + d.holiday.nome : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
       }).join('');
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
-      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="n">${v.dsrMonth[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="n">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
-    const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inMonth ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
+    const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inPeriod ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
     $('#gGrid').innerHTML = `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
     const lines = v.general.map(x => `<li class="${x.level}">${esc(x.text)}</li>`)
       .concat(v.issues.flatMap((list, pi) => list.map(x => `<li class="${x.level}"><b>${esc(employees[pi].nome)}</b>: ${esc(x.text)}</li>`)));
@@ -186,7 +201,7 @@ export function initGenerator(ctx) {
       const team = $('#gTeam').value === ALL ? 'todas' : $('#gTeam').value;
       const safeName = team.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
       const sheets = (G.variants.length > 1 ? G.variants : [G.variants[G.active]]).map(x => ({ name: x.name.split(' (')[0], rows: scheduleRows(x.result) }));
-      downloadWorkbook(XLSX, sheets, `escala_${safeName}_${$('#gMonth').value}.xlsx`);
+      downloadWorkbook(XLSX, sheets, `escala_${safeName}_${$('#gCycle').value}.xlsx`);
       message('Planilha exportada.');
     } catch (error) { message(error.message || 'Falha ao exportar.', true); }
   }
@@ -199,7 +214,7 @@ export function initGenerator(ctx) {
     const differs = x => { const old = G.rec[x.funcionario_id]?.[x.data]; return old && old !== REC[x.situacao]; };
     const conflicts = items.filter(differs).length;
     const [y, m, d] = from.split('-');
-    if (!confirm(`Publicar "${variant.name}" para ${variant.result.employees.length} pessoa(s), de ${d}/${m}/${y} até o fim do mês?` +
+    if (!confirm(`Publicar "${variant.name}" para ${variant.result.employees.length} pessoa(s), de ${d}/${m}/${y} até o fim do ciclo (${fmtDate(variant.result.end)})?` +
       (conflicts ? `\n\n${conflicts} lançamento(s) já gravado(s) serão substituídos.` : '') +
       '\n\nDias anteriores a essa data não são alterados.')) return;
     const chunks = chunkByEmployee(items, 40), total = { inseridos: 0, alterados: 0, mantidos: 0 };
@@ -295,7 +310,7 @@ export function initGenerator(ctx) {
   $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
   $('#gExport').onclick = exportXlsx;
   $('#gPublish').onclick = publish;
-  for (const id of ['#gTeam', '#gMonth']) $(id).addEventListener('change', () => { G.man.clear(); G.compared = false; if (id === '#gMonth') resetFrom(); renderEmpty(); message(''); });
+  for (const id of ['#gTeam', '#gCycle']) $(id).addEventListener('change', () => { G.man.clear(); G.compared = false; if (id === '#gCycle') resetFrom(); renderEmpty(); message(''); });
   $('#gFrom').addEventListener('change', () => { if (G.variants.length) generate(); });
   $('#gVariants').addEventListener('click', ev => { const b = ev.target.closest('[data-variant]'); if (b) { G.active = +b.dataset.variant; render(); } });
   $('#gGrid').addEventListener('click', ev => { const c = ev.target.closest('td[data-p]'); if (c && !G.busy) toggleCell(c); });
@@ -312,10 +327,10 @@ export function initGenerator(ctx) {
 
   return {
     show() {
-      fillTeams(); renderRegime();
+      fillTeams(); renderRegime(); fillCycles();
       $('#bImport').hidden = !['administrador', 'geral'].includes(ctx.state().role);
       if (G.variants.length) render();
     },
-    refreshData() { fillTeams(); renderRegime(); }
+    refreshData() { fillTeams(); renderRegime(); fillCycles(); }
   };
 }

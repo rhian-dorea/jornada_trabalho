@@ -65,6 +65,8 @@ Sem acordo ou convenção coletiva, a partir de 16/12/2026 vale a **Portaria MTE
 | `regime_dsr = compensatorio` | Média mensal: dias × 2 ÷ 7, arredondado para cima (8 ou 9); dezembro/2026 1 + 1 + 5 | Somente com ACT/CCT (art. 4º, §§ 3º e 4º) |
 | `meta_dez_2026 = aviso` (padrão), `obrigatoria` ou `off` | Meta interna de 1 + 1 + 5 DSR em dezembro/2026, por cima da regra semanal | Política da empresa; a Portaria não tem regra proporcional |
 
+**Ciclo da escala: do dia 16 ao dia 15 do mês seguinte** (o primeiro é 16/12/2026 a 15/01/2027; `dia_inicio_ciclo` em `config_escala`). Gerar escala, exportação, publicação e análise individual trabalham por ciclo. O total de DSR do ciclo (8, 9 ou 10, conforme caem as semanas) é **informativo**: o que bloqueia continua sendo a semana de segunda a domingo, inclusive a que atravessa o fim do ciclo.
+
 Até 15/12/2026 continua a meta histórica de 4 DSR por mês. Em todos os casos, sete dias seguidos são bloqueados, mulheres não trabalham dois domingos seguidos e feriado não conta como DSR. Homens recebem aviso no 4º domingo seguido trabalhado (3º no comércio).
 
 **Por que a regra mudou.** Contar apenas o total do período aceitava semanas sem DSR. Por exemplo: 5 folgas de 16 a 20/12 e trabalho de 21 a 31/12, com o Natal interrompendo a sequência. Também bloqueava o seg–sex legal, que tem 4 DSR em 16–31/12 porque as folgas de 2 e 3/1 pertencem à semana seguinte. Detalhes em [DSR mensal e transição](docs/DSR_5X2.md).

@@ -6,15 +6,17 @@ export const uses5x2 = date => date >= CHANGE_DATE;
 // Sem ACT/CCT: 'semanal' (Portaria MTE 2.041/2026, art. 4º, § 1º).
 // 'compensatorio' só com convenção ou acordo coletivo (art. 4º, §§ 3º e 4º).
 // metaDez: meta interna 1+1+5 de dezembro/2026 — 'obrigatoria', 'aviso' ou 'off'.
-export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480 });
+// cycleStartDay: dia em que começa o ciclo da escala (16 → ciclo de 16 a 15 do mês seguinte; 1 → mês do calendário).
+export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
 
 export function normalizePolicy(value = {}) {
-  const minutes = Number(value.jornadaMin);
+  const minutes = Number(value.jornadaMin), cycle = Number(value.cycleStartDay);
   return {
     regime: value.regime === 'compensatorio' ? 'compensatorio' : 'semanal',
     metaDez: ['obrigatoria', 'aviso', 'off'].includes(value.metaDez) ? value.metaDez : DEFAULT_POLICY.metaDez,
     comercio: value.comercio === true || value.comercio === 'true',
-    jornadaMin: Number.isInteger(minutes) && minutes >= 240 && minutes <= 600 ? minutes : DEFAULT_POLICY.jornadaMin
+    jornadaMin: Number.isInteger(minutes) && minutes >= 240 && minutes <= 600 ? minutes : DEFAULT_POLICY.jornadaMin,
+    cycleStartDay: Number.isInteger(cycle) && cycle >= 1 && cycle <= 28 ? cycle : DEFAULT_POLICY.cycleStartDay
   };
 }
 
@@ -71,3 +73,30 @@ export function weekRequirement(date, current = policy) {
 }
 
 export const weeklyHourLimit = date => date < CHANGE_DATE ? 44 : date < STAGE_40H ? 42 : 40;
+
+// Ciclo da escala que contém a data: de startDay até a véspera de startDay no mês seguinte.
+export function cycleFor(date, startDay = policy.cycleStartDay) {
+  const y = date.getFullYear(), m = date.getMonth();
+  const startMonth = date.getDate() >= startDay ? m : m - 1;
+  return { start: new Date(y, startMonth, startDay), end: new Date(y, startMonth + 1, startDay - 1) };
+}
+// Ciclo que começa no mês da data (usado pelo calendário mensal).
+export const cycleStartingIn = (date, startDay = policy.cycleStartDay) => cycleFor(new Date(date.getFullYear(), date.getMonth(), startDay), startDay);
+
+/**
+ * Metas por período (definidas por mês do calendário) convertidas em datas absolutas,
+ * mantendo só as que cabem inteiras em [start, end]. kind: 'enforced' (bloqueiam),
+ * 'goal' (meta da empresa só como aviso) ou 'company' (meta da empresa, para comparação).
+ */
+export function periodRanges(start, end, kind = 'enforced', current = policy) {
+  const pick = { enforced: enforcedPeriods, goal: goalPeriods, company: date => companyGoalPeriods(date) }[kind];
+  const out = [];
+  for (let month = new Date(start.getFullYear(), start.getMonth(), 1); month <= end; month = new Date(month.getFullYear(), month.getMonth() + 1, 1)) {
+    for (const period of pick(month, current)) {
+      if (!period.required) continue;
+      const from = new Date(month.getFullYear(), month.getMonth(), period.start), to = new Date(month.getFullYear(), month.getMonth(), period.end);
+      if (from >= start && to <= end) out.push({ from, to, required: period.required, rule: kind === 'enforced' ? periodRule(month, current) : 'meta' });
+    }
+  }
+  return out;
+}

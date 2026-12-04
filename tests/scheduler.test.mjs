@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, buildMonthDays } from '../js/scheduler.js';
-import { setDsrPolicy, companyGoalPeriods, CHANGE_DATE } from '../js/schedule-policy.js?v=20261205-1';
+import { setDsrPolicy, periodRanges, cycleFor, CHANGE_DATE } from '../js/schedule-policy.js?v=20261205-1';
 
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Pessoa ${i}`, sexo: i < women ? 'F' : 'M' }));
 const withPolicy = (value, fn) => () => { setDsrPolicy(value); try { fn(); } finally { setDsrPolicy(); } };
 const errors = v => v.issues.flat().filter(x => x.level === 'erro');
-const inRange = (days, i, from, to) => days[i].inMonth && days[i].date.getDate() >= from && days[i].date.getDate() <= to;
+const inRange = (days, i, from, to) => days[i].inPeriod && days[i].date.getDate() >= from && days[i].date.getDate() <= to;
 
 function assertWeekly(result) {
   const { days, codes } = result;
@@ -56,8 +56,8 @@ test('Seg–Sex em dez/26: 4 DSR em 16–31 + Natal; a versão "meta da empresa"
   law.codes.forEach(row => assert.equal(law.days.filter((d, i) => inRange(law.days, i, 16, 31) && row[i] === 'F').length, 4));
   const check = validateSchedule({ ...law, ops: '1111100' });
   assert.deepEqual(errors(check), []);
-  assert.ok(check.issues.every(list => list.some(x => x.level === 'aviso' && /meta da empresa: 5 DSR de 16 a 31 \(tem 4\)/.test(x.text))));
-  const goal = applyPeriodGoal(law, companyGoalPeriods(new Date(2026, 11, 1)));
+  assert.ok(check.issues.every(list => list.some(x => x.level === 'aviso' && /meta da empresa: 5 DSR de 16\/12 a 31\/12 \(tem 4\)/.test(x.text))));
+  const goal = applyPeriodGoal(law, periodRanges(law.start, law.end, 'company'));
   assert.equal(goal.added, employees.length);
   goal.codes.forEach((row, pi) => row.forEach((c, i) => {
     if (c !== law.codes[pi][i]) { assert.equal(c, 'F'); assert.ok(inRange(goal.days, i, 28, 31)); }
@@ -89,7 +89,7 @@ test('caso 1 (5 folgas em 16–20 e Natal trabalhado) é erro na conferência', 
 
 test('regime compensatório (ACT/CCT): janeiro/2027 sai com pelo menos 9 DSR', withPolicy({ regime: 'compensatorio' }, () => {
   const result = buildSchedule({ employees: team(5), year: 2027, month: 0, ops: '1111110' });
-  result.codes.forEach(row => assert.ok(result.days.filter((d, i) => d.inMonth && row[i] === 'F').length >= 9));
+  result.codes.forEach(row => assert.ok(result.days.filter((d, i) => d.inPeriod && row[i] === 'F').length >= 9));
   assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111110' })), []);
 }));
 
@@ -155,3 +155,43 @@ test('Seg–Sex com folga manual na quarta: sábado e domingo continuam de folga
   const i = result.days.findIndex(d => d.key === '2027-01-13');
   assert.deepEqual(result.codes[0].slice(i - 2, i + 5), ['T', 'T', 'F', 'T', 'T', 'F', 'F']);
 });
+
+test('ciclo de 16 a 15: 16/12/2026 a 15/01/2027, com a semana 11–17/01 dividida entre ciclos', () => {
+  const { start, end } = cycleFor(new Date(2026, 11, 20));
+  assert.deepEqual([start.getDate(), start.getMonth(), end.getDate(), end.getMonth(), end.getFullYear()], [16, 11, 15, 0, 2027]);
+  assert.equal(cycleFor(new Date(2027, 0, 15)).start.getMonth(), 11);
+  assert.equal(cycleFor(new Date(2027, 0, 16)).start.getMonth(), 0);
+  assert.deepEqual(Object.values(cycleFor(new Date(2027, 1, 20), 1)).map(d => d.getDate()), [1, 28]);
+  const employees = team(12, 3);
+  const law = buildSchedule({ employees, start, end, ops: '1111100' });
+  assert.equal(law.days.filter(d => d.inPeriod).length, 31);
+  assert.equal(law.days[0].key, '2026-12-14');
+  assert.equal(law.days.at(-1).key, '2027-01-17');
+  // Seg–Sex no ciclo: 8 DSR (19, 20, 26, 27/12 e 2, 3, 9, 10/01), com Natal e 1º/1 como feriado.
+  const check = validateSchedule({ ...law, ops: '1111100' });
+  assert.ok(check.dsrCount.every(n => n === 8));
+  assert.deepEqual(errors(check), []);
+  // A meta da empresa de dezembro (5 em 16–31/12) cabe inteira no ciclo e continua como aviso.
+  assert.ok(check.issues.every(list => list.some(x => /meta da empresa: 5 DSR de 16\/12 a 31\/12/.test(x.text))));
+  // Publica só os dias do ciclo.
+  const items = toJourneyItems(law);
+  assert.equal(items.length, 12 * 31);
+  assert.ok(items.every(x => x.data >= '2026-12-16' && x.data <= '2027-01-15'));
+});
+
+test('ciclo seguinte respeita a semana dividida já publicada (11–15/01) e fecha 2 DSR em 16–17/01', () => {
+  const employees = [{ id: 'ana', nome: 'Ana', sexo: 'F' }];
+  const saved = { '2027-01-11': 'T', '2027-01-12': 'T', '2027-01-13': 'T', '2027-01-14': 'T', '2027-01-15': 'T' };
+  const { start, end } = cycleFor(new Date(2027, 0, 20));
+  const fixed = (id, key) => key < '2027-01-16' ? saved[key] || null : null;
+  const result = buildSchedule({ employees, start, end, ops: '1111111', fixed, history: (_id, d) => saved[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`] || '' });
+  const i16 = result.days.findIndex(d => d.key === '2027-01-16');
+  assert.deepEqual(result.codes[0].slice(i16, i16 + 2), ['F', 'F']);
+  assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111111' })), []);
+});
+
+test('regime compensatório com ciclo: meta do mês que não cabe inteira no ciclo não é cobrada pela metade', withPolicy({ regime: 'compensatorio' }, () => {
+  const { start, end } = cycleFor(new Date(2027, 0, 20));
+  assert.deepEqual(periodRanges(start, end, 'enforced'), []);
+  assert.equal(periodRanges(new Date(2027, 0, 1), new Date(2027, 0, 31), 'enforced')[0].required, 9);
+}));

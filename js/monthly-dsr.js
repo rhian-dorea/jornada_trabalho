@@ -1,52 +1,56 @@
-import { weekDates, uses5x2, weekRequirement, enforcedPeriods, goalPeriods, periodRule } from './schedule-policy.js?v=20261205-1';
+import { weekDates, uses5x2, weekRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=20261205-1';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
 const fmt = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(-2)}`;
 const PORTARIA_SEMANA = 'Portaria MTE 2.041/2026, art. 4º, § 1º';
 
-// Segundas-feiras das semanas que tocam o mês.
-function monthWeekStarts(date) {
-  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0), starts = [];
-  for (let d = weekDates(new Date(date.getFullYear(), date.getMonth(), 1))[0]; d <= last; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7))
-    starts.push(d);
+// Segundas-feiras das semanas que tocam o período.
+function weekStarts(start, end) {
+  const starts = [];
+  for (let d = weekDates(start)[0]; d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)) starts.push(d);
   return starts;
 }
 
-function countPeriod(employee, year, month, period, statusAt, restrictionsAt) {
+function countRange(employee, from, to, statusAt, restrictionsAt) {
   let rests = 0;
-  for (let day = period.start; day <= period.end; day++) {
-    const current = new Date(year, month, day);
-    if (isDsrDate(employee, current, statusAt, restrictionsAt)) rests++;
-  }
+  for (let d = from; d <= to; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))
+    if (isDsrDate(employee, d, statusAt, restrictionsAt)) rests++;
   return rests;
 }
 
-export function monthlyDsr(employee, date, statusAt, restrictionsAt) {
-  const year = date.getFullYear(), month = date.getMonth(), last = new Date(year, month + 1, 0).getDate();
+/**
+ * DSR de um período qualquer (mês do calendário ou ciclo de 16 a 15).
+ * Bloqueia: 2 DSR por semana (sem ACT/CCT) e metas por período que caibam inteiras no intervalo.
+ * O total do período é informativo.
+ */
+export function periodDsr(employee, start, end, statusAt, restrictionsAt) {
   let granted = 0, available = 0;
-  for (let day = 1; day <= last; day++) {
-    const current = new Date(year, month, day), status = statusAt(employee.id, current);
-    if (holidayFor(current) || status === 'T' || status === 'H') continue;
+  for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    const status = statusAt(employee.id, d);
+    if (holidayFor(d) || status === 'T' || status === 'H') continue;
     available++;
-    if (isDsrDate(employee, current, statusAt, restrictionsAt)) granted++;
+    if (isDsrDate(employee, d, statusAt, restrictionsAt)) granted++;
   }
   let required = 0, periodMissing = 0;
-  for (const period of enforcedPeriods(date)) {
-    required += period.required;
-    periodMissing += Math.max(0, period.required - countPeriod(employee, year, month, period, statusAt, restrictionsAt));
+  for (const range of periodRanges(start, end, 'enforced')) {
+    required += range.required;
+    periodMissing += Math.max(0, range.required - countRange(employee, range.from, range.to, statusAt, restrictionsAt));
   }
-  const weeks = monthWeekStarts(date).map(start => weeklyDsr(employee, start, statusAt, restrictionsAt)).filter(week => week.required);
+  const weeks = weekStarts(start, end).map(monday => weeklyDsr(employee, monday, statusAt, restrictionsAt)).filter(week => week.required);
   const weeklyMissing = weeks.reduce((sum, week) => sum + week.missing, 0);
-  const goal = goalPeriods(date).map(period => {
-    const rests = countPeriod(employee, year, month, period, statusAt, restrictionsAt);
-    return { ...period, granted: rests, missing: Math.max(0, period.required - rests) };
+  const goal = periodRanges(start, end, 'goal').map(range => {
+    const rests = countRange(employee, range.from, range.to, statusAt, restrictionsAt);
+    return { ...range, start: range.from.getDate(), end: range.to.getDate(), granted: rests, missing: Math.max(0, range.required - rests) };
   });
-  const missing = periodMissing + weeklyMissing, rule = periodRule(date);
+  const missing = periodMissing + weeklyMissing;
   const label = weeks.length && required ? `2/semana + ${required} (meta)` : weeks.length ? '2/semana' : String(required);
   return { required, granted, missing, available, compliant: missing === 0, weeks, weeklyMissing, periodMissing,
-    goal, goalMissing: goal.reduce((sum, period) => sum + period.missing, 0), rule, label };
+    goal, goalMissing: goal.reduce((sum, period) => sum + period.missing, 0), rule: periodRule(start), label };
 }
+
+export const monthlyDsr = (employee, date, statusAt, restrictionsAt) =>
+  periodDsr(employee, new Date(date.getFullYear(), date.getMonth(), 1), new Date(date.getFullYear(), date.getMonth() + 1, 0), statusAt, restrictionsAt);
 
 export function validateMonthlyDsrWork(employee, date, isWorking, statusAt = () => '') {
   const rule = periodRule(date);

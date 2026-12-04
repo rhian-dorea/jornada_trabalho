@@ -21,9 +21,9 @@ export function loadSheetJS() {
   return loading;
 }
 
-/** Matriz da escala: uma linha por pessoa, uma coluna por dia do mês. */
+/** Matriz da escala: uma linha por pessoa, uma coluna por dia do período (ciclo). */
 export function scheduleRows({ employees, days, codes }) {
-  const idx = days.map((d, i) => i).filter(i => days[i].inMonth);
+  const idx = days.map((d, i) => i).filter(i => days[i].inPeriod);
   const header = ['Colaborador', 'Cargo', 'Equipe', 'Sexo',
     ...idx.map(i => `${pad(days[i].date.getDate())}/${pad(days[i].date.getMonth() + 1)}/${days[i].date.getFullYear()}`), 'DSR no mês'];
   const rows = employees.map((e, pi) => [safe(e.nome ?? e.name), safe(e.cargo ?? e.role ?? ''), safe(e.equipe ?? ''),

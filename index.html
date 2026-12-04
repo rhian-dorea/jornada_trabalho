@@ -35,7 +35,7 @@
     <section class="panel gen-panel">
       <div class="gen-controls">
         <div><label for="gTeam">Equipe (filial · setor)</label><select id="gTeam"></select></div>
-        <div><label for="gMonth">Mês</label><input id="gMonth" type="month" min="2026-01" max="2030-12"></div>
+        <div><label for="gCycle" id="gCycleLabel">Ciclo (dia 16 ao dia 15)</label><select id="gCycle"></select></div>
         <div><label for="gModel">Modelo de operação</label><select id="gModel"></select></div>
         <div><label for="gMin">Mínimo de pessoas por dia</label><input id="gMin" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
         <div><label for="gFrom">Publicar a partir de</label><input id="gFrom" type="date"></div>
@@ -43,7 +43,7 @@
       <fieldset class="gen-ops"><legend>Dias de operação</legend><div id="gOpsBox"></div></fieldset>
       <div class="gen-options"><label class="gen-check"><input type="checkbox" id="gTogether" checked> Preferir as 2 folgas juntas</label><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
       <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Publicar esta versão</button><span id="gMsg" role="status"></span></div>
-      <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ folga; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado. Dias fora do mês e dias anteriores a "Publicar a partir de" são só referência: o que já está gravado neles é mantido.</p>
+      <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ folga; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado. Dias fora do ciclo e dias anteriores a "Publicar a partir de" são só referência: o que já está gravado neles é mantido.</p>
     </section>
     <div id="gVariants" class="tabs gen-variants" role="group" aria-label="Versões da escala" hidden></div>
     <div id="gCompare"></div>

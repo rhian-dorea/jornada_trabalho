@@ -111,6 +111,11 @@ begin
     update public.config_escala set regras = regras || '{"regime_dsr":"livre"}';
     raise exception 'Falha: aceitou regime inválido';
   exception when check_violation then null; end;
+  if public.config_escala_valor('dia_inicio_ciclo')<>'16' then raise exception 'Falha: ciclo padrão deveria começar no dia 16'; end if;
+  begin
+    update public.config_escala set regras = regras || '{"dia_inicio_ciclo":31}';
+    raise exception 'Falha: aceitou início de ciclo inválido';
+  exception when check_violation then null; end;
 
   -- Importação de funcionários: insere, atualiza pela matrícula e recusa sexo ausente.
   v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Instaladora","equipe":"ITB · REDE","matricula":"900"},{"nome":"Bruno Teste","sexo":"M","cargo":"Técnico","equipe":"ITB · REDE"}]');

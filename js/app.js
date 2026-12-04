@@ -1,11 +1,11 @@
-import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261205-1';
+import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=20261205-1';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig } from './data.js?v=setor-017';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261205-1';
-import { enforcedPeriods, goalPeriods, setDsrPolicy, getDsrPolicy } from './schedule-policy.js?v=20261205-1';
+import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy } from './schedule-policy.js?v=20261205-1';
 import { holidayFor, setCompanyHolidays } from './holidays.js?v=20261205-1';
 import { initGenerator } from './generator-page.js?v=20261205-1';
 
@@ -94,16 +94,19 @@ function dayGroup(label,list,css){
   return '<div class="day-group '+css+'"><span class="group-label">'+label+' · '+list.length+'</span><div class="people">'+chips+'</div></div>';
 }
 function renderMonthSummary(){
-  const y=D.getFullYear(),m=D.getMonth(),days=new Date(y,m+1,0).getDate();
-  const dates=Array.from({length:days},(_,i)=>new Date(y,m,i+1));
-  const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeeMonth(e,D,st,restReasonsOn)}));
-  const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+MN[m]+' '+y+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
-  const policy=getDsrPolicy(),weekly=policy.regime==='semanal'&&new Date(y,m+1,0)>=new Date(2026,11,14);
-  const targets=enforcedPeriods(D).filter(p=>p.required).map(p=>p.required+' DSR entre os dias '+p.start+' e '+p.end);
-  const goals=goalPeriods(D).map(p=>p.required+' DSR entre os dias '+p.start+' e '+p.end);
-  const rules=[weekly?'2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º)':'',
-    targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':policy.metaDez==='obrigatoria'&&y===2026&&m===11?'Meta da empresa (obrigatória): ':'Meta do mês: ')+targets.join(' · '):'',
-    goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):''].filter(Boolean);
+  // Análise pelo ciclo da escala que começa no mês exibido (padrão: dia 16 ao dia 15 do mês seguinte).
+  const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
+  for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
+  const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn)}));
+  const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
+  const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+period+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
+  const weekly=policy.regime==='semanal'&&cycle.end>=new Date(2026,11,14);
+  const label=r=>r.required+' DSR de '+fd(r.from)+' a '+fd(r.to);
+  const targets=periodRanges(cycle.start,cycle.end,'enforced').map(label),goals=periodRanges(cycle.start,cycle.end,'goal').map(label);
+  const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º); semanas que atravessam o fim do ciclo contam inteiras':'',
+    targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':'Meta que bloqueia: ')+targets.join(' · '):'',
+    goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):'',
+    'O total de DSR do ciclo é informativo'].filter(Boolean);
   const note='<p class="month-summary-note">'+rules.join('. ')+'. Feriados ficam fora da contagem.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
@@ -111,8 +114,8 @@ function renderMonthSummary(){
     const dsrRows=dsrDates.length?dsrDates.map(d=>{
       const reasons=restReasonsOn(e,d);
       return '<tr><td class="analysis-day'+(criticalRest(reasons)?' rule-alert':'')+'">'+fd(d)+'</td><td>'+esc(reasons.map(r=>r.short).join(' · ')||'Folga marcada')+'</td></tr>';
-    }).join(''):'<tr><td colspan="2" class="analysis-empty">Nenhum DSR neste mês.</td></tr>';
-    const holidayRows=holidays.length?holidays.map(h=>'<tr><td>'+fd(h.date)+'</td><td>'+esc(h.holiday.nome)+'</td><td>'+esc(h.status==='T'?'Trabalhou':h.status==='H'?'Não trabalhou':'Sem lançamento')+'</td><td class="'+(criticalRest(h.reasons)?'analysis-reason-alert':'')+'">'+esc(h.reasons.map(r=>r.short).join(' · ')||'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="analysis-empty">Nenhum feriado nacional neste mês.</td></tr>';
+    }).join(''):'<tr><td colspan="2" class="analysis-empty">Nenhum DSR neste período.</td></tr>';
+    const holidayRows=holidays.length?holidays.map(h=>'<tr><td>'+fd(h.date)+'</td><td>'+esc(h.holiday.nome)+'</td><td>'+esc(h.status==='T'?'Trabalhou':h.status==='H'?'Não trabalhou':'Sem lançamento')+'</td><td class="'+(criticalRest(h.reasons)?'analysis-reason-alert':'')+'">'+esc(h.reasons.map(r=>r.short).join(' · ')||'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="analysis-empty">Nenhum feriado neste período.</td></tr>';
     return '<tr class="analysis-overview"><th scope="row"><span class="summary-name">'+esc(e.name)+'</span><small>'+esc([e.role,e.equipe].filter(Boolean).join(' · '))+'</small></th><td>'+s.worked+'</td><td>'+s.notWorked+'</td><td class="analysis-dsr-total">'+dsr.granted+'</td><td>'+esc(dsr.label)+'</td><td class="'+(dsr.missing?'analysis-missing':'')+'">'+dsr.missing+'</td><td>'+s.holidayOff+'</td><td><span class="analysis-state '+(dsr.compliant?'complete':'pending')+'">'+(dsr.compliant?'✓ Em dia':'⚠ Pendente')+'</span>'+(dsr.goalMissing?'<small class="analysis-goal">Meta da empresa: faltam '+dsr.goalMissing+'</small>':'')+'</td></tr>'+
       '<tr class="analysis-detail-row"><td colspan="8"><details class="employee-analysis" data-analysis="'+esc(detailKey)+'"'+(expanded.has(detailKey)?' open':'')+'><summary>Consultar datas de '+esc(e.name)+'</summary><div class="analysis-detail-grid"><section><h4>Datas de DSR <span>'+dsr.granted+'</span></h4><table class="analysis-detail-table" aria-label="Datas de DSR de '+esc(e.name)+'"><thead><tr><th scope="col">Data</th><th scope="col">Motivo</th></tr></thead><tbody>'+dsrRows+'</tbody></table></section><section><h4>Feriados nacionais <span>'+holidays.length+'</span></h4><p class="analysis-detail-note">Feriados não entram no total de DSR.</p><table class="analysis-detail-table" aria-label="Feriados de '+esc(e.name)+'"><thead><tr><th scope="col">Data</th><th scope="col">Feriado</th><th scope="col">Situação</th><th scope="col">Motivo do descanso</th></tr></thead><tbody>'+holidayRows+'</tbody></table></section></div></details></td></tr>';
   }).join('');
@@ -187,8 +190,10 @@ function render(){
 function bounds(){
   let first,last;
   if(mode==='m'){
-    const f=new Date(D.getFullYear(),D.getMonth(),1), e=new Date(D.getFullYear(),D.getMonth()+1,0);
-    first=add(f,-mondayOffset(f));last=add(e,6-mondayOffset(e));
+    const f=new Date(D.getFullYear(),D.getMonth(),1), e=new Date(D.getFullYear(),D.getMonth()+1,0),cycleEnd=cycleStartingIn(D).end;
+    // Carrega também o ciclo que começa neste mês (análise individual), até o domingo da última semana.
+    const end=cycleEnd>e?cycleEnd:e;
+    first=add(f,-mondayOffset(f));last=add(end,6-mondayOffset(end));
   }else{
     const weekStart=add(D,-mondayOffset(D)),weekEnd=add(weekStart,6);
     const monthStart=new Date(D.getFullYear(),D.getMonth(),1),monthEnd=new Date(D.getFullYear(),D.getMonth()+1,0);

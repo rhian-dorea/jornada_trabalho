@@ -15,6 +15,19 @@ No resumo abaixo do calendário, **DSR** conta as datas de descanso e **Faltam**
 
 **Exemplo bloqueado.** Folgas de 16 a 20/12 e trabalho de 21 a 24/12: ao lançar Trabalho em 26/12, o sistema recusa, porque a semana de 21 a 27/12 ficaria com um único dia livre e o Natal não conta como DSR.
 
+## Ciclo de 16 a 15
+
+A escala é planejada por ciclo, do dia 16 ao dia 15 do mês seguinte (configurável em `dia_inicio_ciclo`). O primeiro ciclo da nova regra é **16/12/2026 a 15/01/2027**.
+
+```
+Semanas do ciclo 1:  14–20/12 (conta 16–20) · 21–27/12 · 28/12–03/01 · 04–10/01 · 11–17/01
+                                                                    11–15 no ciclo 1 · 16–17 no ciclo 2
+```
+
+- A regra legal continua semanal. Uma semana dividida entre dois ciclos é conferida inteira: ao gerar o ciclo seguinte, o que já foi publicado de 11 a 15/01 é mantido e as folgas que faltam caem em 16 e 17/01.
+- O total de DSR do ciclo é só informativo. No seg–sex, o ciclo 1 tem **8 DSR** (19, 20, 26 e 27/12; 2, 3, 9 e 10/01), além do Natal e do 1º/1 como feriados. A fórmula ⌈31 × 2 ÷ 7⌉ = 9 vale para **mês-calendário** e só no regime compensatório; aplicá-la ao ciclo seria regra interna.
+- A meta da empresa de dezembro (5 DSR de 16 a 31/12) cabe inteira no ciclo 1 e continua como aviso (ou obrigatória, se configurada).
+
 ## Com ACT/CCT (`regime_dsr = compensatorio`)
 
 | Período | Mínimo | Como conferir |
@@ -23,7 +36,7 @@ No resumo abaixo do calendário, **DSR** conta as datas de descanso e **Faltam**
 | Dezembro/2026 | 1 + 1 + 0 + 5 | 01–07, 08–14, 15 e 16–31 |
 | Janeiro/2027 em diante | 8 ou 9 | Dias do mês × 2 ÷ 7, arredondado para cima (art. 4º, § 4º): 8 em fevereiro de 28 dias, 9 nos demais |
 
-Neste regime a semana pode ter um ou três DSR, desde que a meta do mês seja cumprida e ninguém trabalhe sete dias seguidos.
+Neste regime a semana pode ter um ou três DSR, desde que a meta do mês seja cumprida e ninguém trabalhe sete dias seguidos. A meta é do **mês-calendário** (art. 4º, § 4º): num ciclo de 16 a 15, só as metas de meses que cabem inteiros no ciclo são cobradas na tela; o banco confere cada mês ao gravar.
 
 ## Quais datas entram
 

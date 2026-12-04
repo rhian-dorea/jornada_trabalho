@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-05 — escala por ciclo de 16 a 15
+
+- Gerar escala, exportação, publicação e análise individual passam a trabalhar por ciclo, do dia 16 ao dia 15 do mês seguinte. O primeiro é 16/12/2026 a 15/01/2027. Configurável em `config_escala.regras.dia_inicio_ciclo` (1 = mês do calendário).
+- A regra legal continua semanal (segunda a domingo). A semana que atravessa o fim do ciclo é conferida inteira, e o ciclo seguinte respeita o que já foi publicado.
+- O total de DSR do ciclo é informativo (o seg–sex tem 8 no ciclo 1). Metas por mês-calendário só são cobradas quando o mês cabe inteiro no ciclo.
+
 ## 2026-12-05 — regra semanal sem ACT/CCT e geração automática de escala
 
 - **Correção legal.** Sem acordo ou convenção coletiva, a partir de 16/12/2026 cada semana de segunda a domingo precisa de 2 DSR (Portaria MTE 2.041/2026, art. 4º, § 1º). A meta mensal ⌈dias × 2 ÷ 7⌉ só vale no regime compensatório (§§ 3º e 4º). A versão anterior aceitava semanas sem DSR e bloqueava o seg–sex legal de dezembro.

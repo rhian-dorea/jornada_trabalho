@@ -2,7 +2,7 @@
 // Módulo puro: não acessa banco nem DOM. Códigos por dia:
 //   'T' trabalho · 'HT' trabalho em feriado · 'F' folga/DSR · 'H' feriado não trabalhado.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { CHANGE_DATE, dsrPeriods, enforcedPeriods, goalPeriods, periodRule, getDsrPolicy, weeklyHourLimit } from './schedule-policy.js?v=20261205-1';
+import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit } from './schedule-policy.js?v=20261205-1';
 
 export const MODELS = Object.freeze([
   { value: '1111100', label: 'Seg–Sex (folga sáb + dom)' },
@@ -23,15 +23,21 @@ export function parseOps(value) {
   return Array.from({ length: 7 }, (_, i) => list[i] ? 1 : 0);
 }
 
-// Semanas completas (segunda a domingo) que cobrem o mês; month é 0-based.
-export function buildMonthDays(year, month) {
-  const first = new Date(year, month, 1), last = new Date(year, month + 1, 0);
-  const start = addDays(first, -((first.getDay() + 6) % 7)), end = addDays(last, 6 - ((last.getDay() + 6) % 7));
+// Semanas completas (segunda a domingo) que cobrem o período [start, end] (ex.: ciclo de 16 a 15).
+// inPeriod marca os dias do período; os demais são só referência (não são publicados).
+export function buildPeriodDays(start, end) {
+  const first = new Date(start.getFullYear(), start.getMonth(), start.getDate()), last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  const gridStart = addDays(first, -((first.getDay() + 6) % 7)), gridEnd = addDays(last, 6 - ((last.getDay() + 6) % 7));
   const days = [];
-  for (let d = start; d <= end; d = addDays(d, 1))
-    days.push({ date: d, key: dateKey(d), dow: (d.getDay() + 6) % 7, inMonth: d.getMonth() === month, holiday: holidayFor(d) });
+  for (let d = gridStart; d <= gridEnd; d = addDays(d, 1))
+    days.push({ date: d, key: dateKey(d), dow: (d.getDay() + 6) % 7, inPeriod: d >= first && d <= last, holiday: holidayFor(d) });
   return days;
 }
+// Mês do calendário (month 0-based).
+export const buildMonthDays = (year, month) => buildPeriodDays(new Date(year, month, 1), new Date(year, month + 1, 0));
+// Período pedido: { start, end } ou, por compatibilidade, { year, month } (mês do calendário).
+const rangeOf = o => o.start && o.end ? { start: o.start, end: o.end } : { start: new Date(o.year, o.month, 1), end: new Date(o.year, o.month + 1, 0) };
+const periodOf = days => { const inside = days.filter(d => d.inPeriod); return { start: inside[0].date, end: inside.at(-1).date }; };
 
 function combos(list, size) {
   if (size <= 0) return [[]];
@@ -54,9 +60,11 @@ function seed(id, start, history) {
  * employees: [{id, sexo|sex}] · ops: '1111110' ou array · fixed(id, key) → 'T'|'F'|'H'|null
  * history(id, date) → 'T'|'F'|'H'|'' para datas anteriores à grade.
  */
-export function generateSchedule({ employees, year, month, ops = '1111110', preferTogether = true,
-  holidayOff = true, minPerDay = 0, fixed = () => null, history = () => '', policy = getDsrPolicy() }) {
-  const days = buildMonthDays(year, month), op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4;
+export function generateSchedule(options) {
+  const { employees, ops = '1111110', preferTogether = true, holidayOff = true, minPerDay = 0,
+    fixed = () => null, history = () => '', policy = getDsrPolicy() } = options;
+  const { start, end } = rangeOf(options);
+  const days = buildPeriodDays(start, end), op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4;
   const codes = employees.map(() => []);
   const state = employees.map(e => {
     const s = seed(e.id, days[0].date, history);
@@ -122,18 +130,19 @@ export function generateSchedule({ employees, year, month, ops = '1111110', pref
       if (isWork(sunday)) { s.gap++; s.lastW = true; } else { s.gap = 0; s.lastW = false; }
     });
   }
-  return { employees, days, codes, ops: op, holidayOff, minPerDay, year, month };
+  return { employees, days, codes, ops: op, holidayOff, minPerDay, start, end };
 }
 
 // Acrescenta folgas até cumprir metas por período (ex.: meta da empresa 5 DSR de 16 a 31/12),
 // preferindo a última semana e o dia com menos gente de folga. Folga a mais nunca quebra regra.
-export function applyPeriodGoal(result, periods, fixed = () => null) {
+// ranges: [{from, to, required}] em datas absolutas (periodRanges).
+export function applyPeriodGoal(result, ranges, fixed = () => null) {
   const { days, employees } = result, codes = result.codes.map(row => [...row]);
   const load = days.map((_, i) => codes.filter(row => !isWork(row[i])).length);
   let added = 0;
   employees.forEach((e, pi) => {
-    for (const period of periods) {
-      const idx = days.map((d, i) => i).filter(i => days[i].inMonth && days[i].date.getDate() >= period.start && days[i].date.getDate() <= period.end);
+    for (const period of ranges) {
+      const idx = days.map((d, i) => i).filter(i => days[i].inPeriod && days[i].date >= period.from && days[i].date <= period.to);
       let count = idx.filter(i => codes[pi][i] === 'F').length;
       while (count < period.required) {
         const options = idx.filter(i => codes[pi][i] === 'T' && fixed(e.id, days[i].key) !== 'T');
@@ -148,9 +157,8 @@ export function applyPeriodGoal(result, periods, fixed = () => null) {
 
 // Escala final do mês: regra semanal + metas que bloqueiam (regime compensatório ou meta obrigatória).
 export function buildSchedule(options) {
-  const base = generateSchedule(options), monthDate = new Date(options.year, options.month, 1);
-  const policy = options.policy || getDsrPolicy();
-  const enforced = enforcedPeriods(monthDate, policy).filter(p => p.required);
+  const base = generateSchedule(options), policy = options.policy || getDsrPolicy();
+  const enforced = periodRanges(base.start, base.end, 'enforced', policy);
   return enforced.length ? applyPeriodGoal(base, enforced, options.fixed) : { ...base, added: 0 };
 }
 
@@ -160,12 +168,10 @@ export function buildSchedule(options) {
  */
 export function validateSchedule({ employees, days, codes, ops = '1111111', holidayOff = true, minPerDay = 0,
   history = () => '', policy = getDsrPolicy() }) {
-  const op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4, monthDate = days.find(d => d.inMonth).date;
+  const op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4, { start, end } = periodOf(days);
   const issues = employees.map(() => []), flags = codes.map(row => row.map(() => ''));
   const mark = (pi, i, level) => { if (flags[pi][i] !== 'erro') flags[pi][i] = level; };
-  const rule = periodRule(monthDate, policy);
-  const enforced = enforcedPeriods(monthDate, policy).filter(p => p.required);
-  const goals = goalPeriods(monthDate, policy);
+  const enforced = periodRanges(start, end, 'enforced', policy), goals = periodRanges(start, end, 'goal', policy);
   employees.forEach((e, pi) => {
     const row = codes[pi], fem = (e.sexo ?? e.sex) === 'F', s = seed(e.id, days[0].date, history), add = (level, text) => issues[pi].push({ level, text });
     let run = s.run;
@@ -200,35 +206,36 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
         mark(pi, i, 'aviso'); add('aviso', `${sundayLimit} domingos seguidos sem folga (até ${dm(d.date)}) — Portaria art. 5º`);
       }
     });
-    const countIn = period => days.filter((d, i) => d.inMonth && d.date.getDate() >= period.start && d.date.getDate() <= period.end && row[i] === 'F').length;
+    const countIn = period => days.filter((d, i) => d.inPeriod && d.date >= period.from && d.date <= period.to && row[i] === 'F').length;
     for (const period of enforced) {
       const got = countIn(period);
       if (got >= period.required) continue;
-      const where = `${period.required} DSR de ${pad(period.start)} a ${pad(period.end)} (tem ${got})`;
-      add('erro', rule === 'meta' ? `meta da empresa (política interna, não exigida pela Portaria): ${where}`
-        : rule === 'compensatorio' ? `regime compensatório (ACT/CCT): ${where}` : `meta do mês: ${where}`);
+      const where = `${period.required} DSR de ${dm(period.from)} a ${dm(period.to)} (tem ${got})`;
+      add('erro', period.rule === 'meta' ? `meta da empresa (política interna, não exigida pela Portaria): ${where}`
+        : period.rule === 'compensatorio' ? `regime compensatório (ACT/CCT): ${where}` : `meta do mês: ${where}`);
     }
     for (const period of goals) {
       const got = countIn(period);
-      if (got < period.required) add('aviso', `meta da empresa: ${period.required} DSR de ${pad(period.start)} a ${pad(period.end)} (tem ${got})`);
+      if (got < period.required) add('aviso', `meta da empresa: ${period.required} DSR de ${dm(period.from)} a ${dm(period.to)} (tem ${got})`);
     }
   });
   const coverage = days.map((d, i) => codes.reduce((sum, row) => sum + (isWork(row[i]) ? 1 : 0), 0));
-  const lowDays = days.map((d, i) => minPerDay > 0 && d.inMonth && op[d.dow] === 1 && !(d.holiday && holidayOff) && coverage[i] < minPerDay);
-  const dsrMonth = codes.map(row => days.filter((d, i) => d.inMonth && row[i] === 'F').length);
+  const lowDays = days.map((d, i) => minPerDay > 0 && d.inPeriod && op[d.dow] === 1 && !(d.holiday && holidayOff) && coverage[i] < minPerDay);
+  // Total de DSR no período (ciclo): informativo; o que bloqueia é a regra semanal.
+  const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
   const general = [];
   if (policy.jornadaMin > 480) general.push({ level: 'aviso', text: 'Jornada acima de 8h por dia: sem ACT/CCT depende da liminar do STF (EC 141, art. 7º exige negociação coletiva). Confirme com o jurídico.' });
   if (lowDays.some(Boolean)) general.push({ level: 'aviso', text: `${lowDays.filter(Boolean).length} dia(s) abaixo do mínimo de ${minPerDay} pessoas.` });
   const errors = issues.reduce((sum, list) => sum + list.filter(x => x.level === 'erro').length, 0);
-  return { issues, flags, coverage, lowDays, dsrMonth, general, errors, publishable: errors === 0 };
+  return { issues, flags, coverage, lowDays, dsrCount, general, errors, publishable: errors === 0 };
 }
 
-// Lançamentos do mês para public.salvar_escala_lote (dias fora do mês são só referência).
+// Lançamentos do período para public.salvar_escala_lote (dias fora do período são só referência).
 // from ('AAAA-MM-DD'): dias anteriores não são publicados, para não reescrever o que já passou.
 export function toJourneyItems({ employees, days, codes }, { from = '' } = {}) {
   const items = [];
   employees.forEach((e, pi) => days.forEach((d, i) => {
-    if (d.inMonth && d.key >= from) items.push({ funcionario_id: e.id, data: d.key, situacao: SITUACAO[codes[pi][i]] });
+    if (d.inPeriod && d.key >= from) items.push({ funcionario_id: e.id, data: d.key, situacao: SITUACAO[codes[pi][i]] });
   }));
   return items;
 }
@@ -246,10 +253,10 @@ export function chunkByEmployee(items, perChunk = 40) {
 // Diferença entre duas versões (ex.: "Só a lei" × "Meta da empresa").
 export function compareSchedules(base, other) {
   const days = base.days.map((d, i) => ({
-    key: d.key, date: d.date, inMonth: d.inMonth,
+    key: d.key, date: d.date, inPeriod: d.inPeriod,
     base: base.codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0),
     other: other.codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0)
-  })).filter(d => d.inMonth && d.base !== d.other);
+  })).filter(d => d.inPeriod && d.base !== d.other);
   const extra = other.codes.reduce((sum, row, pi) => sum + row.filter((c, i) => c === 'F' && base.codes[pi][i] !== 'F').length, 0);
   return { extraFolgas: extra, days };
 }
