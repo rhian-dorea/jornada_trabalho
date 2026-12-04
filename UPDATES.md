@@ -1,5 +1,16 @@
 # Atualizações
 
+## 2026-12-04 — login gerente e Tabela como visão principal
+
+- Migração 020: perfil `gerente`, que consulta todos os setores e gestores sem gravar nada (escala, cadastro, gestor e importação recusam o perfil). Script `criar_login_gerente.sql`; `verificar_migracoes.sql` com a 020; `tests/login_gerente.sql` novo. Testes SQL de 014 a 020 aprovados em PostgreSQL 17 descartável.
+- Página de escalas: filtro **Gestores** (todos, um ou vários, mais "Sem gestor") para gerente e geral, aplicado à Tabela, ao Mensal, ao Semanal, ao resumo de DSR e aos avisos; a escolha fica salva no navegador.
+- A aba **Tabela** passa a ser a primeira e abre por padrão ao entrar ou atualizar a página.
+- Filtro por funcionário para todos os perfis na página de escalas: campo de busca pelo nome (ignora maiúsculas e acentos) e lista **Funcionários** para marcar um ou vários, com busca interna; soma-se ao filtro de gestores e vale para Tabela, Mensal, Semanal, resumo e avisos. Botão **Limpar filtros**. A seleção de funcionários não fica salva após atualizar a página.
+
+## 2026-12-04 — cadastro de funcionários só para o login geral
+
+- Na tela Funcionários, o formulário de cadastro, o botão "+ Novo funcionário" e o botão Editar aparecem somente para o login geral. Administrador, gestor e consulta veem só a lista. O banco (016/019) não foi alterado: continua aceitando cadastro de administrador e gestor por fora do site.
+
 ## 2026-12-04 — tabela do ciclo
 
 - Nova aba **Tabela** (ao lado de Mensal e Semanal): planilha do ciclo com uma linha por colaborador — Colaborador, Sexo, um dia por coluna (letra do dia da semana + número) só do dia 16 ao dia 15, DSR do ciclo (concedidos/meta). Códigos T, F, FE e ⛔; triângulo no canto quando há detalhe. Clicar na célula abre o lançamento; as setas passam de ciclo em ciclo.

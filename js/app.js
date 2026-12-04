@@ -21,7 +21,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const fd=d=>pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+String(d.getFullYear()).slice(-2);
 let S={emps:[],rec:{},versions:{},empVersions:{},settings:normalizeSettings()};
 const legacyBrandColors=new Set(['#2457a7','#146e67']);
-let user=null, role=null, mode='m', page='schedule', D=today(), busy=false, loadSeq=0, editId=null, modalReturnFocus=null;
+let user=null, role=null, mode='t', page='schedule', D=today(), busy=false, loadSeq=0, editId=null, modalReturnFocus=null;
 const rawSt=(id,d)=>(S.rec[id]||{})[key(d)]||'';
 const W=(id,d)=>rawSt(id,d)==='T';
 const restReasonsOn=(e,d)=>W(e.id,d)?[]:[...workRestrictions(e,d,W,S.settings.regras),...weeklyRestRestrictions(e,d,rawSt)];
@@ -81,7 +81,19 @@ function info(e,d){
 const SHEET_WD=['D','S','T','Q','Q','S','S'];
 const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'F',h:'FE',blocked:'⛔',z:''};
 const CELL_SHORT={t:'Trabalho',f:'Folga',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
-const visibleOn=d=>S.emps.filter(e=>e.ativo||st(e.id,d));
+// Filtro por gestor na página de escalas (gerente e geral): vazio = todos; '' = funcionários sem gestor.
+const canFilterManagers=()=>(role==='gerente'||role==='geral')&&Boolean(S.managers);
+let managerFilter=new Set((()=>{try{return JSON.parse(localStorage.getItem('filtroGestores')||'[]')}catch{return[]}})());
+const byManager=()=>canFilterManagers()&&managerFilter.size?S.emps.filter(e=>managerFilter.has(e.gestor_id||'')):S.emps;
+// Filtro por funcionário (todos os perfis): seleção na lista e/ou nome digitado; vale só para a página de escalas.
+let nameFilter=new Set(),nameQuery='';
+const viewEmps=()=>{
+  let list=byManager();
+  if(nameFilter.size)list=list.filter(e=>nameFilter.has(e.id));
+  if(nameQuery)list=list.filter(e=>plain(e.name).includes(nameQuery));
+  return list;
+};
+const visibleOn=d=>viewEmps().filter(e=>e.ativo||st(e.id,d));
 const teamColors=['#173b69','#2d5c91','#426e8c','#58628c','#3c7182'];
 function colorFor(e){
   let hash=0;for(const ch of String(e.equipe||e.role))hash=(hash*31+ch.charCodeAt(0))>>>0;
@@ -98,7 +110,7 @@ function renderMonthSummary(){
   const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
   for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
   const cycleTarget=activeCycleTarget(cycle.start,cycle.end);
-  const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget})}));
+  const entries=viewEmps().filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget})}));
   const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+period+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
   const weekly=policy.regime==='semanal'&&cycle.end>=new Date(2026,11,14);
@@ -122,9 +134,53 @@ function renderMonthSummary(){
   }).join('');
   $('#monthSummary').innerHTML=title+note+(entries.length?'<div class="month-summary-scroll" role="region" aria-label="Resumo mensal por funcionário" tabindex="0"><table class="analysis-overview-table"><thead><tr><th scope="col">Funcionário</th><th scope="col">Trabalhou</th><th scope="col">Não trabalhou</th><th scope="col">DSR</th><th scope="col">Mínimo DSR</th><th scope="col">Faltam</th><th scope="col">Feriados sem<br>trabalho</th><th scope="col">Situação DSR</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="month-summary-empty">Nenhum funcionário cadastrado.</p>');
 }
+function renderManagerFilter(){
+  const box=$('#managerFilter');box.hidden=!canFilterManagers();if(box.hidden)return;
+  const counts=new Map();S.emps.filter(e=>e.ativo).forEach(e=>counts.set(e.gestor_id||'',(counts.get(e.gestor_id||'')||0)+1));
+  const options=[...S.managers.filter(m=>m.ativo||counts.get(m.id)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(m=>[m.id,m.nome]),...(counts.get('')?[['','Sem gestor']]:[])];
+  for(const id of [...managerFilter])if(!options.some(([value])=>value===id))managerFilter.delete(id);
+  const chosen=options.filter(([id])=>managerFilter.has(id)).map(([,nome])=>nome);
+  $('#mfLabel').textContent=!chosen.length?'Todos':chosen.length===1?chosen[0]:chosen.length+' gestores';
+  $('#mfList').innerHTML='<label class="mf-all"><input type="checkbox" data-mf="*"'+(managerFilter.size?'':' checked')+'> Todos <small>'+S.emps.filter(e=>e.ativo).length+'</small></label>'
+    +options.map(([id,nome])=>'<label><input type="checkbox" data-mf="'+esc(id)+'"'+(managerFilter.has(id)?' checked':'')+'> '+esc(nome)+' <small>'+(counts.get(id)||0)+'</small></label>').join('');
+}
+function renderEmpFilter(){
+  for(const id of [...nameFilter])if(!S.byId?.has(id))nameFilter.delete(id);
+  const pool=byManager().filter(e=>e.ativo||nameFilter.has(e.id)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const chosen=pool.filter(e=>nameFilter.has(e.id));
+  $('#efLabel').textContent=!nameFilter.size?'Todos':nameFilter.size===1?(S.byId.get([...nameFilter][0])?.name||'1 funcionário'):nameFilter.size+' funcionários';
+  $('#clearFilters').hidden=!nameFilter.size&&!nameQuery&&!(canFilterManagers()&&managerFilter.size);
+  const q=plain($('#efSearch').value);
+  const shown=pool.filter(e=>!q||plain(e.name).includes(q)||plain(e.matricula).includes(q));
+  $('#efList').innerHTML=(q?'':'<label class="mf-all"><input type="checkbox" data-ef="*"'+(nameFilter.size?'':' checked')+'> Todos <small>'+pool.length+'</small></label>')
+    +(chosen.length&&!q?'<div class="ef-section">Selecionados</div>'+chosen.map(e=>efOption(e)).join('')+'<div class="ef-section">Demais</div>':'')
+    +(shown.filter(e=>q||!nameFilter.has(e.id)).slice(0,300).map(e=>efOption(e)).join('')||'<p class="ef-empty">Ninguém encontrado.</p>');
+}
+const efOption=e=>'<label><input type="checkbox" data-ef="'+esc(e.id)+'"'+(nameFilter.has(e.id)?' checked':'')+'> <span>'+esc(e.name)+'</span> <small>'+esc(e.equipe||'')+'</small></label>';
+$('#efList').addEventListener('change',ev=>{
+  const box=ev.target.closest('[data-ef]');if(!box)return;
+  if(box.dataset.ef==='*')nameFilter.clear();else if(box.checked)nameFilter.add(box.dataset.ef);else nameFilter.delete(box.dataset.ef);
+  render();
+});
+$('#efSearch').addEventListener('input',renderEmpFilter);
+$('#empFilterText').addEventListener('input',()=>{nameQuery=plain($('#empFilterText').value.trim());render()});
+$('#clearFilters').onclick=()=>{nameFilter.clear();nameQuery='';$('#empFilterText').value='';$('#efSearch').value='';managerFilter.clear();localStorage.setItem('filtroGestores','[]');render()};
+$('#mfList').addEventListener('change',ev=>{
+  const box=ev.target.closest('[data-mf]');if(!box)return;
+  if(box.dataset.mf==='*')managerFilter.clear();else if(box.checked)managerFilter.add(box.dataset.mf);else managerFilter.delete(box.dataset.mf);
+  localStorage.setItem('filtroGestores',JSON.stringify([...managerFilter]));
+  render();
+});
+document.addEventListener('click',ev=>{for(const id of ['managerFilter','empFilter']){const d=$('#'+id+' details');if(d?.open&&!ev.target.closest('#'+id))d.open=false}});
 function render(){
   const t=today();let y=D.getFullYear(),m=D.getMonth(),from,to;
   renderMonthSummary();
+  renderManagerFilter();renderEmpFilter();
+  if(S.emps.length&&!viewEmps().length){
+    $('#ttl').textContent=MN[m]+' '+y;
+    $('#view').innerHTML='<div class="empty-state"><strong>Nenhum funcionário para os filtros escolhidos</strong><p>Mude o nome digitado, a seleção de funcionários ou de gestores, ou clique em Limpar filtros.</p></div>';
+    $('#alerts').innerHTML='';return;
+  }
   if(!S.emps.length){
     $('#ttl').textContent=MN[m]+' '+y;
     $('#view').innerHTML='<div class="empty-state"><strong>Equipe ainda não cadastrada</strong><p>Abra Funcionários para adicionar a primeira pessoa à escala.</p></div>';
@@ -144,7 +200,7 @@ function render(){
       const workEntries=working.map(e=>({employee:e,warnings:assessWork(e,d,W,S.settings.regras).restrictions}));
       const blocked=emps.filter(e=>st(e.id,d)!=='T').map(e=>({employee:e,reasons:restrictionsOn(e,d)})).filter(x=>x.reasons.length);
       const warnings=workEntries.filter(x=>x.warnings.length).length;
-      const cover=coverageGap(d,S.emps,W,S.settings);
+      const cover=coverageGap(d,viewEmps(),W,S.settings);
       const holiday=holidayOn(d);
       h+='<div class="d '+cyc.css+' '+(+d===+cyc.start?'cyc-start ':'')+(+d===+cyc.end?'cyc-end ':'')+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span>'+(+d===+cyc.start?'<span class="cyc-label">Início de ciclo</span>':+d===+cyc.end?'<span class="cyc-label">Fim de ciclo</span>':'')+'<span class="weekday">'+WD[d.getDay()]+'</span></div>'
         +(showCoverageAlert(working.length,cover.missing)?'<span class="coverage-alert" title="Cobertura mínima: '+cover.minimum+' · Trabalhando: '+cover.count+'">⛔ Faltam '+cover.missing+'</span>':'')
@@ -163,7 +219,7 @@ function render(){
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
-    const tEmps=S.emps.filter(e=>e.ativo||days.some(d=>st(e.id,d)));
+    const tEmps=viewEmps().filter(e=>e.ativo||days.some(d=>st(e.id,d)));
     let h='<p class="sheet-legend"><b>T</b> Trabalho <b>F</b> Folga <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
@@ -181,11 +237,11 @@ function render(){
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
-    const weekEmps=S.emps.filter(e=>e.ativo||Array.from({length:7},(_,i)=>st(e.id,add(s0,i))).some(Boolean));
+    const weekEmps=viewEmps().filter(e=>e.ativo||Array.from({length:7},(_,i)=>st(e.id,add(s0,i))).some(Boolean));
     let h='<p class="week-hint">Deslize para ver os próximos dias →</p><div class="sc" role="region" aria-label="Escala semanal" tabindex="0"><table class="week-table"><thead><tr><th class="nm" scope="col">Funcionário <small>'+weekEmps.length+'</small></th>';
     for(let i=0;i<7;i++){
       const d=add(s0,i),count=weekEmps.filter(e=>W(e.id,d)).length,holiday=holidayOn(d);
-      const cover=coverageGap(d,S.emps,W,S.settings);
+      const cover=coverageGap(d,viewEmps(),W,S.settings);
       h+='<th scope="col" class="'+(+d===+t?'today-col ':'')+(d.getDay()===0?'sunday-col ':'')+(holiday?'holiday-col':'')+'"'+(holiday?' title="Feriado · '+esc(holiday.nome)+'"':'')+'>'+WD[d.getDay()]+' '+fd(d).slice(0,5)+(holiday?' ◆':'')+'<span class="th-count">'+(count?count+' trab.':'—')+(showCoverageAlert(count,cover.missing)?' <span class="th-blocked" title="Cobertura mínima: '+cover.minimum+'">⛔ −'+cover.missing+'</span>':'')+'</span></th>';
     }
     h+='<th scope="col" class="dsr-col" title="DSR concedidos nesta semana">DSR</th></tr></thead><tbody>';
@@ -200,7 +256,7 @@ function render(){
       h+='<td class="dsr-col'+(dsrWeek.missing?' pending':'')+'" title="'+dsrWeek.granted+' DSR nesta semana'+(dsrWeek.missing?' · faltam '+dsrWeek.missing:'')+'">'+dsrWeek.granted+'</td></tr>';
     });
     h+='</tbody></table></div><div class="week-mobile">';
-    for(let i=0;i<7;i++){const d=add(s0,i),holiday=holidayOn(d),cover=coverageGap(d,S.emps,W,S.settings);
+    for(let i=0;i<7;i++){const d=add(s0,i),holiday=holidayOn(d),cover=coverageGap(d,viewEmps(),W,S.settings);
       const visibleWorking=weekEmps.filter(e=>W(e.id,d)).length;
       h+='<section class="mobile-day'+([0,6].includes(d.getDay())?' weekend':'')+(holiday?' holiday-day':'')+'"><h3>'+WD[d.getDay()]+' · '+fd(d)+(holiday?'<span class="holiday">◆ Feriado · '+esc(holiday.nome)+'</span>':'')+(showCoverageAlert(visibleWorking,cover.missing)?' <span class="coverage-alert">⛔ Faltam '+cover.missing+'</span>':'')+'</h3>'+
         (weekEmps.length?weekEmps.map(e=>{const o=info(e,d);return '<button class="mobile-row" data-e="'+e.id+'" data-d="'+key(d)+'"><span>'+esc(e.name)+'</span><span class="status-pill '+o.c+'">'+esc(o.t)+'</span>'+(o.detail?'<small>'+esc(o.detail)+'</small>':'')+'</button>'}).join(''):'<p class="empty">Nenhum funcionário encontrado.</p>')+'</section>';
@@ -211,7 +267,7 @@ function render(){
   $('.lg').hidden=mode==='t';
   /* Somente irregularidades reais permanecem visíveis; a validação continua no banco. */
   const A=[];
-  S.emps.forEach(e=>{for(let d=from;+d<=+to;d=add(d,1)){
+  viewEmps().forEach(e=>{for(let d=from;+d<=+to;d=add(d,1)){
     if(!W(e.id,d))continue;
     const issues=assessWork(e,d,W,S.settings.regras);
     if(issues.restrictions.length)A.push('<b>'+esc(e.name)+'</b> em '+fd(d)+': ⛔ '+esc(issues.restrictions.map(r=>r.short).join(' · '))+'. Revise a escala.');
@@ -387,8 +443,8 @@ function renderViewRows(){
 $('#vSummary').addEventListener('click',ev=>{const b=ev.target.closest('[data-vf]');if(!b)return;$('#vB').dataset.filter=b.dataset.vf;renderViewRows()});
 $('#vSearch').addEventListener('input',renderViewRows);
 $('#vEdit').onclick=()=>{const ds=$('#vB').dataset.d,back=modalReturnFocus;$('#ovView').style.display='none';openDay(ds);modalReturnFocus=back};
-// Cadastro: administrador (próprio setor), geral (qualquer setor) e gestor (funcionários ligados a ele, migração 019).
-const canManageEmployees=()=>['administrador','geral','gestor'].includes(role);
+// Cadastro e edição de funcionários (formulário, "+ Novo funcionário" e Editar): somente o login geral.
+const canManageEmployees=()=>role==='geral';
 // Trocar o gestor (definir_gestor) e importar a planilha (importar_funcionarios): só administrador e geral.
 const canChooseManager=()=>role==='administrador'||role==='geral';
 function renderEmployees(){

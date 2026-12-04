@@ -13,6 +13,7 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Mudar o setor de um funcionário | [mover_funcionario.sql](../sql/admin/mover_funcionario.sql) |
 | Cadastrar um login geral (todos os setores) | [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) |
 | Passar um login existente para geral | [tornar_geral.sql](../sql/admin/tornar_geral.sql) |
+| Cadastrar um login gerente (todos os gestores, só consulta; requer a 020) | [criar_login_gerente.sql](../sql/admin/criar_login_gerente.sql) |
 | Cadastrar feriados estaduais e municipais (requer a 017) | [cadastrar_feriados.sql](../sql/admin/cadastrar_feriados.sql) |
 | Ver quais migrações já estão aplicadas | [verificar_migracoes.sql](../sql/admin/verificar_migracoes.sql) |
 | Importar a planilha Matrícula → Gestor (requer a 018) | [importar_gestores.sql](../sql/admin/importar_gestores.sql) |
@@ -91,6 +92,10 @@ Com a [migração 018](../sql/018_gestor_por_matricula.sql), cada funcionário p
 Com a [migração 019](../sql/019_gestor_cadastra_funcionarios.sql), o gestor também usa **Funcionários → Novo funcionário** e **Editar**: escolhe o setor, e quem ele cadastra fica ligado a ele automaticamente. Ele edita e desativa só os funcionários ligados a ele e não vê o campo Gestor.
 
 No aplicativo, a lista de funcionários mostra o gestor de cada pessoa, e a busca aceita o nome do gestor. Administrador (no próprio setor) e geral (em qualquer setor) trocam o gestor em **Funcionários → Editar → Gestor**; novos cadastros já podem sair com gestor. Desativar um gestor (`gestores.ativo = false`) retira o acesso do login dele sem mudar os funcionários.
+
+## Login gerente
+
+Com a [migração 020](../sql/020_login_gerente.sql), o perfil `gerente` consulta escalas, a tabela do ciclo e a análise de DSR de todos os setores e de todos os gestores. Na página de escalas, o filtro **Gestores** escolhe todos, um ou vários gestores de uma vez (a escolha fica salva no navegador). O gerente não lança escala, não cadastra funcionários e não troca gestor. Crie a conta em **Authentication → Users** e execute [criar_login_gerente.sql](../sql/admin/criar_login_gerente.sql) com o e-mail e o nome. O login geral também tem o filtro por gestor.
 
 ## Adicionar funcionários a um setor
 

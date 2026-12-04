@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
+> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -119,10 +119,11 @@ O banco recusa datas fora do formato `AAAA-MM-DD`, nome vazio ou município vazi
 
 | Perfil de acesso | Permissões |
 | --- | --- |
-| Administrador | Consulta e administra os funcionários e jornadas do próprio setor |
-| Gestor | Consulta e altera jornadas **somente dos funcionários ligados a ele** (migração 018), em qualquer setor. Com a 019, cadastra funcionários (ficam ligados a ele) e edita os seus; não troca o gestor de ninguém |
+| Administrador | Consulta e altera as jornadas do próprio setor e importa a planilha de ativos; no site, não cadastra nem edita funcionários (só o login geral) |
+| Gestor | Consulta e altera jornadas **somente dos funcionários ligados a ele** (migração 018), em qualquer setor. No site, não cadastra nem edita funcionários (só o login geral); não troca o gestor de ninguém |
 | Funcionário (`funcionario`; legado `visualizacao`) | Consulta as equipes autorizadas |
-| Geral (`geral`) | Consulta todos os setores e cadastra funcionários em qualquer um; não altera escalas |
+| Gerente (`gerente`, migração 020) | Consulta escalas e análise de todos os setores e gestores, com filtro por um ou mais gestores na página de escalas; não altera escalas nem cadastra |
+| Geral (`geral`) | Consulta todos os setores e é o **único perfil que cadastra e edita funcionários no site**, em qualquer setor; não altera escalas |
 
 Perfil de acesso e cargo são campos diferentes. O cadastro oferece **Despachante, Supervisor, Coordenador e Analista**, com opção para outros cargos. Funcionários legados sem setor precisam ser classificados pelo operador do banco para aparecer na escala.
 
@@ -132,7 +133,7 @@ Podem existir vários administradores, cada um com sua própria conta no Supabas
 
 **Requisitos:** projeto Supabase configurado, servidor HTTP local e acesso à CDN do SDK. Node.js é necessário para os testes, não para compilar a aplicação.
 
-1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 019**, na ordem. Em instalações existentes, execute as pendentes. A 017 aplica a regra semanal sem ACT/CCT e cria a configuração, a publicação em lote e a importação de funcionários.
+1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 020**, na ordem. Em instalações existentes, execute as pendentes. A 017 aplica a regra semanal sem ACT/CCT e cria a configuração, a publicação em lote e a importação de funcionários.
 2. Configure a URL e a **chave publicável** em `js/config.js`. Nunca inclua senha de banco ou chave `service_role` no frontend.
 3. Crie a conta inicial no Supabase Auth e seu perfil Administrador.
 4. Inicie um servidor na raiz:
@@ -182,7 +183,7 @@ Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex
 | `js/scheduler.js` | Gerador e conferência da escala (módulo puro) |
 | `js/generator-page.js`, `js/roster-import.js`, `js/xlsx-export.js` | Tela Gerar escala, leitura da planilha de ativos e exportação .xlsx |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
-| `sql/001_…` a `sql/019_…`, `sql/017_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
+| `sql/001_…` a `sql/020_…`, `sql/017_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
 | `docs/`, `tests/` | Guias, fontes e testes |
 
 O HTML original com dados de demonstração permanece fora do versionamento.

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=tabela-sem-alerta">
+<link rel="stylesheet" href="./css/style.css?v=filtro-nome">
 </head>
 <body>
 <header>
@@ -24,9 +24,9 @@
     <section class="panel schedule-panel">
     <div class="bar">
       <div class="section-intro"><span class="eyebrow">Planejamento da equipe</span><h2>Calendário de trabalho</h2><p>Veja quem trabalha, quem está de folga e os descansos exigidos. Selecione um dia para ajustar a escala.</p></div>
-      <div class="tabs" role="group" aria-label="Modo de visualização"><button id="tM" class="on">Mensal</button><button id="tT">Tabela</button><button id="tW">Semanal</button></div>
+      <div class="tabs" role="group" aria-label="Modo de visualização"><button id="tT" class="on">Tabela</button><button id="tM">Mensal</button><button id="tW">Semanal</button></div>
     </div>
-    <div class="period-bar"><div class="nav"><button id="pv" aria-label="Período anterior">‹</button><strong id="ttl"></strong><button id="nx" aria-label="Próximo período">›</button><button id="td">Hoje</button></div></div>
+    <div class="period-bar"><div class="nav"><button id="pv" aria-label="Período anterior">‹</button><strong id="ttl"></strong><button id="nx" aria-label="Próximo período">›</button><button id="td">Hoje</button></div><div class="schedule-filters"><input id="empFilterText" class="emp-filter-text" type="search" placeholder="Buscar funcionário pelo nome" aria-label="Filtrar a escala pelo nome do funcionário" autocomplete="off"><div class="manager-filter" id="empFilter"><details><summary><span class="mf-title">Funcionários:</span> <b id="efLabel">Todos</b></summary><div class="mf-list ef-panel"><input id="efSearch" type="search" placeholder="Procurar na lista" aria-label="Procurar funcionário na lista" autocomplete="off"><div id="efList" role="group" aria-label="Selecionar funcionários"></div></div></details></div><button type="button" id="clearFilters" class="clear-filters" hidden>Limpar filtros</button><div class="manager-filter" id="managerFilter" hidden><details><summary><span class="mf-title">Gestores:</span> <b id="mfLabel">Todos</b></summary><div id="mfList" class="mf-list" role="group" aria-label="Filtrar por gestor"></div></details></div></div></div>
     <div class="lg" aria-label="Legenda"><span class="lg-work">● Trabalho</span><span class="lg-off">✓ Folga</span><span class="lg-blocked">⛔ Descanso obrigatório</span><span class="lg-warning">⚠ Aviso</span><span class="holiday-legend">◆ Feriado</span><span>— Sem lançamento</span></div>
     <div id="view"></div>
     <section id="monthSummary" class="month-summary" aria-label="Resumo mensal por funcionário"></section>
@@ -73,6 +73,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=tabela-sem-alerta"></script>
+<script type="module" src="./js/app.js?v=filtro-nome"></script>
 </body>
 </html>
