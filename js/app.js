@@ -1,13 +1,13 @@
-import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=20261205-1';
+import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=analise-ciclo';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager } from './data.js?v=gestor-018';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261205-1';
-import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy } from './schedule-policy.js?v=20261205-1';
+import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
+import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=dsr-ciclo-exato';
+import { initGenerator } from './generator-page.js?v=analise-ciclo';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -95,16 +95,17 @@ function renderMonthSummary(){
   // Análise pelo ciclo da escala que começa no mês exibido (padrão: dia 16 ao dia 15 do mês seguinte).
   const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
   for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
-  const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn)}));
+  const cycleTarget=activeCycleTarget(cycle.start,cycle.end);
+  const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget})}));
   const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+period+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
   const weekly=policy.regime==='semanal'&&cycle.end>=new Date(2026,11,14);
   const label=r=>r.required+' DSR de '+fd(r.from)+' a '+fd(r.to);
   const targets=periodRanges(cycle.start,cycle.end,'enforced').map(label),goals=periodRanges(cycle.start,cycle.end,'goal').map(label);
-  const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º); semanas que atravessam o fim do ciclo contam inteiras':'',
+  const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º)'+(cycleTarget?'; a semana que termina depois do ciclo tem suas folgas completadas no ciclo seguinte':'; semanas que atravessam o fim do ciclo contam inteiras'):'',
     targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':'Meta que bloqueia: ')+targets.join(' · '):'',
     goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):'',
-    'O total de DSR do ciclo é informativo'].filter(Boolean);
+    cycleTarget?'Meta do ciclo (empresa): '+cycleTarget+' DSR por pessoa = '+dates.length+' dias × 2 ÷ 7 = '+(dates.length*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo'].filter(Boolean);
   const note='<p class="month-summary-note">'+rules.join('. ')+'. Feriados ficam fora da contagem.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{

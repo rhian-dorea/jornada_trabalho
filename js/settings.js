@@ -1,4 +1,4 @@
-import { normalizePolicy } from './schedule-policy.js?v=20261205-1';
+import { normalizePolicy } from './schedule-policy.js?v=analise-ciclo';
 
 // Linha de public.config_escala (migração 017). Sem a tabela, vale o padrão legal sem ACT/CCT.
 export function scheduleConfigFrom(row) {
