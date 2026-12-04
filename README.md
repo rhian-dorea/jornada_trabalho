@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> A regra por período requer as migrações até 013; o isolamento dos setores requer a 014 e o login geral, a 015 e a 016. Publicar o site não executa o SQL no Supabase.
+> O isolamento dos setores requer a 014; o login geral, a 015 e a 016. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -12,7 +12,8 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 | --- | --- |
 | Entender DSR, feriados, bloqueios e referências legais | [Guia operacional e legal](docs/GUIA_OPERACIONAL_E_LEGAL.md) |
 | Conferir a implementação da transição 5×2 | [DSR mensal e transição](docs/DSR_5X2.md) |
-| Preparar banco, contas e equipes | [Configuração do Supabase](docs/CONFIGURACAO_SUPABASE.md) |
+| Preparar banco, contas e equipes (inclui o passo a passo da 017) | [Configuração do Supabase](docs/CONFIGURACAO_SUPABASE.md) |
+| Cadastrar feriados estaduais e municipais (pendente após a 017) | [Feriados da empresa](#feriados-da-empresa-pendente-após-aplicar-a-017) e [`sql/admin/cadastrar_feriados.sql`](sql/admin/cadastrar_feriados.sql) |
 | Publicar e manter a instalação | [Implantação, backup e manutenção](docs/IMPLANTACAO.md) |
 | Consultar validações técnicas | [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md) e [matriz de homologação](tests/VALIDACAO_SUPABASE.md) |
 | Ver o histórico | [Atualizações](UPDATES.md) |
@@ -24,9 +25,10 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 - **Resumo individual:** dias trabalhados, dias sem trabalho, folgas, motivos de descanso, feriados não trabalhados e situação do DSR mensal.
 - **Feriados:** somente nacionais, com nome e fundo próprio. Sábados e domingos recebem destaque suave.
 - **Funcionários:** cadastro, edição, cargos adicionais, desativação e reativação, preservando histórico.
+- **Gerar escala:** importa a planilha de ativos (.xlsx/.xls, formato ATIVOS CLARO BAHIA), gera o mês por setor conforme o modelo de operação (Seg–Sex, Seg–Sáb rotativa, Seg–Dom contínua ou personalizado), confere as regras, permite ajuste por clique, compara "Só a lei" × "Meta da empresa" em dezembro/2026, exporta .xlsx e publica no banco. Gestor e administrador publicam no próprio setor; o login geral gera, exporta e importa em qualquer setor, sem publicar.
 - **Proteção de edição:** permissões por perfil/equipe, conferência de versão e auditoria no banco.
 
-Nesta versão não há tela de Administração/Configurações, cadastro de horários de jornada nem botões de exportação CSV/PDF.
+Nesta versão não há tela de Administração/Configurações nem cadastro de horários de jornada. O regime de DSR e os feriados da empresa ficam em `public.config_escala`, alterada pelo SQL Editor. A exportação é em .xlsx, na tela Gerar escala.
 
 ## Uso diário
 
@@ -54,27 +56,62 @@ Dois motivos de descanso no mesmo dia não duplicam o total. **9 DSR + 1 feriado
 
 O descanso calculado não grava uma folga no banco. Ele pode mudar quando a escala muda. Nos dias de descanso calculado ou de exceção, a interface desabilita o lançamento de Folga porque o estado já está indicado; registros antigos podem ser corrigidos.
 
-## Quando a escala aceita o sexto dia
+## Regra de DSR aplicada
 
-| Período | Mínimo mensal por funcionário | Validação semanal |
+Sem acordo ou convenção coletiva, a partir de 16/12/2026 vale a **Portaria MTE 2.041/2026, art. 4º, § 1º**: "Os dois dias de repouso serão concedidos em cada semana de trabalho, ressalvado o regime compensatório". O regime fica em `public.config_escala` (migração 017):
+
+| Configuração | Exigência | Quando usar |
 | --- | --- | --- |
-| Até novembro/2026 | 4 DSR | Até seis dias consecutivos |
-| Dezembro/2026 | 7 DSR em três períodos (1 + 1 + 5) | Dia 15 sem meta própria |
-| Janeiro/2027 em diante | 8 DSR em meses de 28 dias e 9 nos demais | Até seis dias consecutivos |
+| `regime_dsr = semanal` (padrão) | 2 DSR em cada semana de segunda a domingo; na semana de 14 a 20/12/2026, entre 16 e 20/12 | Sem ACT/CCT |
+| `regime_dsr = compensatorio` | Média mensal: dias × 2 ÷ 7, arredondado para cima (8 ou 9); dezembro/2026 1 + 1 + 5 | Somente com ACT/CCT (art. 4º, §§ 3º e 4º) |
+| `meta_dez_2026 = aviso` (padrão), `obrigatoria` ou `off` | Meta interna de 1 + 1 + 5 DSR em dezembro/2026, por cima da regra semanal | Política da empresa; a Portaria não tem regra proporcional |
 
-Em dezembro/2026, cada funcionário precisa de um DSR de 01 a 07, um de 08 a 14 e cinco de 16 a 31. O dia 15 não gera meta adicional. Nos meses seguintes, a meta é o número de dias do mês multiplicado por 2/7 e arredondado para cima.
+**Feriados municipais por pessoa:** o cadastro guarda o município (coluna Municipio da planilha de ativos). Um feriado cadastrado com município vale só para quem trabalha lá; sem município, vale para todos.
 
-A conferência atual é mensal, sem trava fixa de cinco dias de Trabalho por semana. O sexto dia pode ser lançado se não criar sete dias consecutivos nem violar outra regra. Não se cria DSR automático apenas por já haver cinco dias na semana. Para habilitar no banco existente, aplicar `sql/012_dsr_compensacao_mensal.sql` após 011.
+**Ciclo da escala: do dia 16 ao dia 15 do mês seguinte** (o primeiro é 16/12/2026 a 15/01/2027; `dia_inicio_ciclo` em `config_escala`). Gerar escala, exportação, publicação e análise individual trabalham por ciclo. O total de DSR do ciclo (8, 9 ou 10, conforme caem as semanas) é **informativo**: o que bloqueia continua sendo a semana de segunda a domingo, inclusive a que atravessa o fim do ciclo.
 
-Todos os cargos têm bloqueio de sete dias consecutivos. O revezamento que impede dois domingos consecutivos aplica-se somente às mulheres, sem exceção por cargo; homens não recebem esse bloqueio. As verificações incluem viradas de mês e ano e inserções retroativas.
+Até 15/12/2026 continua a meta histórica de 4 DSR por mês. Em todos os casos, sete dias seguidos são bloqueados, mulheres não trabalham dois domingos seguidos e feriado não conta como DSR. Homens recebem aviso no 4º domingo seguido trabalhado (3º no comércio).
 
-A distribuição de folgas entre semanas pressupõe acordo ou convenção coletiva aplicável à empresa. O [guia legal](docs/GUIA_OPERACIONAL_E_LEGAL.md) apresenta as fontes e o alcance das validações.
+**Por que a regra mudou.** Contar apenas o total do período aceitava semanas sem DSR. Por exemplo: 5 folgas de 16 a 20/12 e trabalho de 21 a 31/12, com o Natal interrompendo a sequência. Também bloqueava o seg–sex legal, que tem 4 DSR em 16–31/12 porque as folgas de 2 e 3/1 pertencem à semana seguinte. Detalhes em [DSR mensal e transição](docs/DSR_5X2.md).
 
 ### Por que uma data sem aviso pode bloquear Trabalho?
 
 O calendário mostra o ciclo anterior à data. Ao tentar lançar Trabalho, a validação considera também os trabalhos posteriores: preencher um intervalo pode unir duas sequências.
 
 Exemplo da Lara: Trabalho em **16–19/11 e 21–23/11**. Trabalhar também no dia 20 produziria **oito dias seguidos, de 16 a 23**, apesar das folgas em 14 e 24. Se o dia 22 for descanso, trabalhar no dia 20 poderá formar apenas seis dias, de 16 a 21, desde que as demais regras sejam atendidas.
+
+## Feriados da empresa (pendente após aplicar a 017)
+
+> **A fazer:** depois de aplicar a migração 017 no Supabase, conferir a configuração e cadastrar os feriados estaduais e municipais. Sem isso, só os feriados nacionais são considerados. Script pronto: [`sql/admin/cadastrar_feriados.sql`](sql/admin/cadastrar_feriados.sql).
+
+1. Conferir a configuração (**SQL Editor → New query → Run**):
+
+   ```sql
+   select regras, feriados from public.config_escala;
+   ```
+
+   O padrão esperado é `regime_dsr: semanal`, `meta_dez_2026: aviso` e `dia_inicio_ciclo: 16`.
+
+2. Cadastrar os feriados (datas municipais confirmadas pelo RH):
+
+   ```sql
+   update public.config_escala set feriados = '[
+     {"data":"2027-07-02","nome":"Independência da Bahia"},
+     {"data":"AAAA-MM-DD","nome":"Feriado municipal","municipio":"FEIRA DE SANTANA"}
+   ]'::jsonb where id = 1;
+   ```
+
+   Feriado **sem** `municipio` vale para todos; **com** `municipio`, vale só para quem trabalha lá (conforme a coluna `municipio` do cadastro, importada da planilha de ativos; maiúsculas e acentos não importam). Feriado não conta como DSR.
+
+3. Para acrescentar um feriado sem apagar os outros:
+
+   ```sql
+   update public.config_escala
+   set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome do feriado","municipio":"ITABUNA"}]'::jsonb
+   where id = 1;
+   ```
+
+O banco recusa datas fora do formato `AAAA-MM-DD`, nome vazio ou município vazio. A tela relê a configuração em até um minuto ou ao clicar em **Atualizar**.
 
 ## Acesso e cargos
 
@@ -95,7 +132,7 @@ Podem existir vários administradores, cada um com sua própria conta no Supabas
 
 **Requisitos:** projeto Supabase configurado, servidor HTTP local e acesso à CDN do SDK. Node.js é necessário para os testes, não para compilar a aplicação.
 
-1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 016**, na ordem. Em instalações existentes, execute as pendentes. A 012 remove a trava semanal antiga e a 013 atualiza a meta de DSR por período.
+1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 017**, na ordem. Em instalações existentes, execute as pendentes. A 017 aplica a regra semanal sem ACT/CCT e cria a configuração, a publicação em lote e a importação de funcionários.
 2. Configure a URL e a **chave publicável** em `js/config.js`. Nunca inclua senha de banco ou chave `service_role` no frontend.
 3. Crie a conta inicial no Supabase Auth e seu perfil Administrador.
 4. Inicie um servidor na raiz:
@@ -127,7 +164,9 @@ A auditoria fica no banco, sem tela própria nesta versão. Os utilitários lega
 npm test
 ```
 
-A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR mensal/semanal, transição, feriados, contagem sem duplicidade e utilitários legados. As migrações 007/008 também foram testadas em PostgreSQL 17 descartável.
+A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR semanal e mensal, transição, feriados, contagem sem duplicidade, o gerador de escala (três modelos, metas e ajustes manuais), a importação da planilha, a exportação e os utilitários legados.
+
+Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex_rest_rules.sql` → `legacy_schema_compat.sql` → `monthly_compensation.sql` → `weekly_dsr.sql` (migração 017 sem setores), e no schema completo 001–017 `acesso_por_setor.sql`, `login_geral.sql` e `escala_por_setor.sql`.
 
 `tests/dsr_mensal.sql` cria tabelas, funções e roles de teste: **execute apenas em banco descartável vazio**. A validação completa de RLS, permissões e concorrência no Supabase de homologação continua necessária, conforme a [matriz](tests/VALIDACAO_SUPABASE.md).
 
@@ -139,9 +178,11 @@ A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR m
 | `js/app.js`, `js/calendar-state.js` | Navegação, calendários e edição |
 | `js/rules.js` | Dias consecutivos, domingos e avisos |
 | `js/schedule-policy.js`, `js/monthly-dsr.js` | Datas de transição e DSR |
-| `js/holidays.js`, `js/monthly-summary.js` | Feriados nacionais e totais |
+| `js/holidays.js`, `js/monthly-summary.js` | Feriados nacionais e da empresa; totais |
+| `js/scheduler.js` | Gerador e conferência da escala (módulo puro) |
+| `js/generator-page.js`, `js/roster-import.js`, `js/xlsx-export.js` | Tela Gerar escala, leitura da planilha de ativos e exportação .xlsx |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
-| `sql/001_…` a `sql/016_…` | Schema, permissões, auditoria e validações |
+| `sql/001_…` a `sql/017_…`, `sql/017_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
 | `docs/`, `tests/` | Guias, fontes e testes |
 
 O HTML original com dados de demonstração permanece fora do versionamento.

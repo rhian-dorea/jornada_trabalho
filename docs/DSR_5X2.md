@@ -1,23 +1,48 @@
 # Como calcular o DSR de cada funcionário
 
-No resumo abaixo do calendário, **DSR** conta datas de descanso e **Faltam** indica quantos descansos ainda precisam ser concedidos em cada período. A contagem é individual.
+No resumo abaixo do calendário, **DSR** conta as datas de descanso e **Faltam** indica quantos descansos ainda precisam ser concedidos. A contagem é individual. A regra depende do regime configurado em `public.config_escala` (migração 017).
+
+## Sem acordo ou convenção coletiva (`regime_dsr = semanal`, padrão)
+
+| Período | Exigência | Fonte |
+| --- | --- | --- |
+| Até 15/12/2026 | 4 DSR por mês (meta histórica da empresa) e no máximo 6 dias seguidos | Política interna |
+| Semana de 14 a 20/12/2026 | 2 DSR entre 16 e 20/12 | Portaria MTE 2.041/2026, art. 4º, § 1º |
+| Toda semana de segunda a domingo a partir de 21/12/2026 | 2 DSR na semana | Portaria MTE 2.041/2026, art. 4º, § 1º |
+| Dezembro/2026 | Meta da empresa: 1 (01–07) + 1 (08–14) + 5 (16–31). Por padrão só avisa | Política interna; a Portaria não tem regra proporcional |
+
+**Exemplo seg–sex em dezembro/2026.** As folgas de sábado e domingo caem em 19, 20, 26 e 27/12, e o Natal é feriado. Cada semana tem 2 DSR, então a escala é legal. De 16 a 31/12 há 4 DSR, porque as folgas de 2 e 3/1 pertencem à semana de 28/12 a 3/1. Com a meta em `aviso`, o resumo mostra "Meta da empresa: faltam 1", sem bloquear. Com `obrigatoria`, o lançamento é bloqueado com a mensagem "meta da empresa (política interna, não exigida pela Portaria)".
+
+**Exemplo bloqueado.** Folgas de 16 a 20/12 e trabalho de 21 a 24/12: ao lançar Trabalho em 26/12, o sistema recusa, porque a semana de 21 a 27/12 ficaria com um único dia livre e o Natal não conta como DSR.
+
+## Ciclo de 16 a 15
+
+A escala é planejada por ciclo, do dia 16 ao dia 15 do mês seguinte (configurável em `dia_inicio_ciclo`). O primeiro ciclo da nova regra é **16/12/2026 a 15/01/2027**.
+
+```
+Semanas do ciclo 1:  14–20/12 (conta 16–20) · 21–27/12 · 28/12–03/01 · 04–10/01 · 11–17/01
+                                                                    11–15 no ciclo 1 · 16–17 no ciclo 2
+```
+
+- A regra legal continua semanal. Uma semana dividida entre dois ciclos é conferida inteira: ao gerar o ciclo seguinte, o que já foi publicado de 11 a 15/01 é mantido e as folgas que faltam caem em 16 e 17/01.
+- O total de DSR do ciclo é só informativo. No seg–sex, o ciclo 1 tem **8 DSR** (19, 20, 26 e 27/12; 2, 3, 9 e 10/01), além do Natal e do 1º/1 como feriados. A fórmula ⌈31 × 2 ÷ 7⌉ = 9 vale para **mês-calendário** e só no regime compensatório; aplicá-la ao ciclo seria regra interna.
+- A meta da empresa de dezembro (5 DSR de 16 a 31/12) cabe inteira no ciclo 1 e continua como aviso (ou obrigatória, se configurada).
+
+## Com ACT/CCT (`regime_dsr = compensatorio`)
 
 | Período | Mínimo | Como conferir |
 | --- | ---: | --- |
 | Até novembro/2026 | 4 por mês | Meta histórica da empresa |
-| 01 a 07/12/26 | 1 | Conferir essa semana separadamente |
-| 08 a 14/12/26 | 1 | Conferir essa semana separadamente |
-| 15/12/26 | 0 adicional | Uma folga conta no total realizado desse dia |
-| 16 a 31/12/26 | 5 | São 16 dias corridos. Arredondar 16 × 2 ÷ 7 para cima resulta em 5 |
-| Janeiro/2027 em diante | 8 ou 9 | Aplicar a fórmula ao mês inteiro. São 8 em fevereiro de 28 dias e 9 nos meses de 29, 30 ou 31 dias |
+| Dezembro/2026 | 1 + 1 + 0 + 5 | 01–07, 08–14, 15 e 16–31 |
+| Janeiro/2027 em diante | 8 ou 9 | Dias do mês × 2 ÷ 7, arredondado para cima (art. 4º, § 4º): 8 em fevereiro de 28 dias, 9 nos demais |
 
-**Dezembro tem meta de 7 DSR.** Se uma pessoa recebe duas folgas entre 01 e 07, nenhuma entre 08 e 14 e cinco entre 16 e 31, o resumo mostra **7 concedidos e 1 pendente**. Essa pendência pertence à segunda semana. A divisão de dezembro é uma decisão operacional da empresa.
+Neste regime a semana pode ter um ou três DSR, desde que a meta do mês seja cumprida e ninguém trabalhe sete dias seguidos. A meta é do **mês-calendário** (art. 4º, § 4º): num ciclo de 16 a 15, só as metas de meses que cabem inteiros no ciclo são cobradas na tela; o banco confere cada mês ao gravar.
 
 ## Quais datas entram
 
-- Uma folga lançada ou um descanso calculado por sequência de trabalho ou domingos vale um DSR em dia comum. Dois motivos na mesma data valem um único DSR.
-- Feriados nacionais entram com zero DSR, inclusive quando a pessoa folga ou o sistema identifica descanso obrigatório. O motivo do descanso continua visível.
-- Uma data vazia sem descanso calculado fica disponível para planejamento. Somente um descanso concedido ou identificado pela escala reduz a pendência.
-- Ao gravar Trabalho, o sistema verifica se ainda restam datas elegíveis para cumprir a meta do período. Marcar um dia sem receber erro pode deixar folgas pendentes de lançamento.
+- Uma folga lançada, ou um descanso calculado (sequência de trabalho, domingos ou os dois últimos dias livres da semana), vale um DSR em dia comum. Dois motivos na mesma data valem um único DSR.
+- Feriados nacionais, estaduais e os municipais **do município da pessoa** entram com zero DSR, inclusive quando a pessoa folga ou o sistema identifica descanso obrigatório. O motivo do descanso continua visível.
+- Uma data vazia sem descanso calculado fica disponível para planejamento.
+- Ao gravar Trabalho, o sistema verifica se ainda restam datas livres suficientes na semana (e no período, quando a meta bloqueia).
 
-Para entender a compensação entre semanas e seus requisitos, consulte a [leitura das leis](GUIA_OPERACIONAL_E_LEGAL.md).
+Para as fontes e o texto literal da Portaria, consulte a [leitura das leis](GUIA_OPERACIONAL_E_LEGAL.md).

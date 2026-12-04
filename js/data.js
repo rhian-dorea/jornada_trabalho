@@ -21,13 +21,21 @@ export async function all(table, columns, query = q => q) {
 }
 
 export const profile = async id => check(await db.from('perfis').select('id,nome,perfil,ativo').eq('id', id).maybeSingle());
-export const employees = () => all('funcionarios', 'id,nome,sexo,cargo,equipe,matricula,ativo,atualizado_em', q => q.order('nome'));
+// '*' inclui municipio (migração 017) quando existir, sem quebrar bancos anteriores.
+export const employees = () => all('funcionarios', '*', q => q.order('nome'));
 export const journeys = (start, end) => all('jornadas', 'id,funcionario_id,data,situacao,atualizado_em',
   q => q.gte('data', start).lte('data', end).order('data').order('id'));
 export const allJourneys = () => all('jornadas', 'id,funcionario_id,data,situacao', q => q.order('data').order('id'));
 export const saveEmployee = payload => db.rpc('salvar_funcionario', payload).then(check);
 export const saveJourney = payload => db.rpc('salvar_jornada', payload).then(check);
 export const companySettings = async () => check(await db.rpc('configuracao_do_setor'));
+// Migração 017: regime de DSR, meta de dezembro e feriados da empresa (somente leitura na tela).
+export const scheduleConfig = async () => check(await db.from('config_escala').select('regras,feriados').eq('id', 1).maybeSingle());
+export const saveScheduleBatch = (items, overwrite = false) =>
+  db.rpc('salvar_escala_lote', { p_itens: items, p_sobrescrever: overwrite }).then(check);
+export const importEmployees = items => db.rpc('importar_funcionarios', { p_itens: items }).then(check);
+// Setor do login (perfil_equipes; RLS mostra só as linhas do próprio usuário).
+export const mySectors = async () => check(await db.from('perfil_equipes').select('equipe')).map(row => row.equipe);
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);
 export const migrateLocal = (origin, emps, rec) => db.rpc('migrar_local', {
   p_origem: origin, p_funcionarios: emps, p_jornadas: rec

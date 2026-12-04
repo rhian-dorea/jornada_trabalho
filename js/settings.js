@@ -1,3 +1,15 @@
+import { normalizePolicy } from './schedule-policy.js?v=20261205-1';
+
+// Linha de public.config_escala (migração 017). Sem a tabela, vale o padrão legal sem ACT/CCT.
+export function scheduleConfigFrom(row) {
+  const rules = row?.regras || {};
+  return {
+    installed: Boolean(row),
+    policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: rules.dia_inicio_ciclo }),
+    feriados: Array.isArray(row?.feriados) ? row.feriados : []
+  };
+}
+
 export const defaults = Object.freeze({
   nome: 'Controle de Escalas', logo_url: '', cor_primaria: '#173b69', tema: 'light',
   regras: { dias: 6, domingos: 1, dias_lideranca: 7, domingos_lideranca: 2 },

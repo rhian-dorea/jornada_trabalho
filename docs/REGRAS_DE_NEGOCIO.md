@@ -2,26 +2,41 @@
 
 ## Quando Trabalho é permitido
 
-Todos os cargos podem ter **seis dias de trabalho na mesma semana**, inclusive seis seguidos. Ao inserir Trabalho entre lançamentos já existentes, o sistema conta as datas consecutivas dos dois lados. Folga, descanso ou uma interrupção nos lançamentos quebra a sequência. A contagem atravessa meses e anos.
+**Sem ACT/CCT (padrão):** a partir de 16/12/2026, cada semana de segunda a domingo precisa de 2 DSR (Portaria MTE 2.041/2026, art. 4º, § 1º). O sexto dia de trabalho na mesma semana é bloqueado. Quando só restam dois dias livres na semana, eles aparecem como **Descanso obrigatório (↻ 5×2)**.
 
-| Escala existente | Tentativa | Resultado da regra de sequência |
-| --- | --- | --- |
-| Trabalho de 13 a 17/12/26 e descanso em 19/12 | Trabalho em 18/12 | Permitido. A sequência termina no sexto dia |
-| Trabalho de 13 a 17/12/26 e também em 19/12 | Trabalho em 18/12 | Bloqueado. O lançamento uniria sete dias seguidos |
-| Trabalho de segunda a quarta e de sexta a sábado, com folga na quinta | Trabalho no domingo | A semana chega a seis dias trabalhados. A maior sequência é de três dias |
+**Com ACT/CCT (`regime_dsr = compensatorio`):** a semana pode ter seis dias de trabalho, desde que a meta mensal seja cumprida.
 
-O calendário usa os trabalhos anteriores para indicar o descanso obrigatório. Ao salvar, também verifica o futuro e a disponibilidade de datas para cumprir a meta individual. O exemplo do domingo ainda depende do revezamento dominical.
+Nos dois regimes, sete dias seguidos são bloqueados. Ao inserir Trabalho entre lançamentos já existentes, o sistema conta as datas consecutivas dos dois lados. Folga, descanso ou uma interrupção nos lançamentos quebra a sequência, e a contagem atravessa meses e anos.
+
+| Escala existente | Tentativa | Sem ACT/CCT | Com ACT/CCT |
+| --- | --- | --- | --- |
+| Trabalho de segunda a sexta (04 a 08/01/27) | Trabalho no sábado 09/01 | Bloqueado: a semana ficaria com 1 dia livre | Permitido |
+| Folgas de 16 a 20/12/26 e trabalho de 21 a 24/12 | Trabalho em 26/12 | Bloqueado: semana de 21 a 27/12 sem 2 DSR | Permitido se a meta do mês couber |
+| Trabalho de 13 a 17/12/26 e também em 19/12 | Trabalho em 18/12 | Bloqueado: sete dias seguidos | Bloqueado: sete dias seguidos |
 
 ## Domingos, DSR e feriados
 
-Para funcionárias cadastradas como mulheres, o sistema impede trabalho em dois domingos consecutivos, inclusive na virada do mês. Uma folga em dia útil interrompe a sequência diária e preserva a contagem dos domingos. Para homens, o aplicativo não impõe esse bloqueio dominical específico.
+Para funcionárias, o sistema impede trabalho em dois domingos consecutivos, inclusive na virada do mês (CLT, art. 386). Para homens, a partir de 16/12/2026, aparece um **aviso** no 4º domingo seguido trabalhado (3º no comércio), sem bloqueio (Portaria, art. 5º, §§ 4º e 5º). Esse aviso não impede lançar Folga para corrigir.
 
-O descanso por sete dias ou dois domingos aparece em vermelho e informa o motivo. Corrigir ou remover um lançamento recalcula as datas afetadas. Uma folga em feriado nacional entra no total de dias sem trabalho e soma zero ao DSR. Consulte a [tabela de metas e exemplos de contagem](DSR_5X2.md).
+O descanso por sete dias ou dois domingos aparece em vermelho e informa o motivo. Uma folga em feriado entra no total de dias sem trabalho e soma zero ao DSR. Consulte a [tabela de metas e exemplos](DSR_5X2.md).
+
+## Gerar escala
+
+Na tela **Gerar escala** (gestor e administrador), o sistema monta o mês inteiro para uma equipe, conforme o modelo de operação:
+
+- **Seg–Sex:** folga no sábado e no domingo.
+- **Seg–Sáb rotativa:** domingo de folga e a segunda folga espalhada pelo dia com menos gente de folga.
+- **Seg–Dom contínua:** revezamento, com domingo de folga para mulheres após domingo trabalhado e para homens antes do 4º domingo seguido.
+
+Antes de 16/12/2026 vale a regra antiga (6×1). O gerador respeita os ajustes manuais e os lançamentos já gravados nos dias fora do mês, e nunca publica uma escala com item em vermelho. A publicação grava todo o mês numa única transação (`salvar_escala_lote`), validada pelos mesmos gatilhos do lançamento manual.
 
 ## Quem pode alterar
 
-O administrador gerencia funcionários e jornadas. O gestor altera a escala das equipes autorizadas. O perfil de consulta visualiza sua equipe. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.
+Desde a migração 014, cada login tem um único setor ([Logins, setores e funcionários](LOGINS_E_GRUPOS.md)). O administrador cadastra funcionários, importa a planilha e publica escalas **do próprio setor**. O gestor altera e publica a escala do próprio setor. O login geral consulta todos os setores, cadastra e importa funcionários em qualquer setor e gera/exporta escalas, mas não lança nem publica Trabalho/Folga. O perfil de consulta visualiza seu setor. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.
 
-## Quando aparece “a escala 5x2 exige dois DSR por semana”
+## Mensagens de bloqueio
 
-Essa mensagem pertence às migrações antigas 007 e 009. Em um banco atualizado até 011, execute a [migração 012](../sql/012_dsr_compensacao_mensal.sql) e depois a [013](../sql/013_dsr_proporcional.sql). A primeira retira a trava de cinco dias na semana e a segunda instala a meta de DSR por período. O banco valida os lançamentos inclusive quando a tela roda localmente. [Configuração do Supabase](CONFIGURACAO_SUPABASE.md)
+- "a semana de … precisa de 2 DSR (Portaria MTE 2.041/2026, art. 4º, § 1º)": regra legal sem ACT/CCT (migração 017).
+- "meta da empresa (política interna, não exigida pela Portaria)": meta 1+1+5 de dezembro com `meta_dez_2026 = obrigatoria`.
+- "o regime compensatório (ACT/CCT) exige …": meta mensal no regime compensatório.
+- "a escala 5x2 exige dois DSR por semana": mensagem das migrações antigas 007 e 009. Não as reexecute; aplique até a [017](../sql/017_dsr_semanal_regime.sql). [Configuração do Supabase](CONFIGURACAO_SUPABASE.md)

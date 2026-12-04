@@ -1,0 +1,11 @@
+-- Quais migrações já estão aplicadas neste banco? Só lê dados. Cole no SQL Editor e clique em Run.
+-- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
+select
+  coalesce((select public.dsr_minimo_mensal(date '2026-12-20') = 7
+            where to_regprocedure('public.dsr_minimo_mensal(date)') is not null), false) as "013_dsr_por_periodo",
+  to_regprocedure('public.configuracao_do_setor()') is not null                      as "014_acesso_por_setor",
+  coalesce((select pg_get_constraintdef(oid) like '%geral%' from pg_constraint
+            where conname = 'perfis_perfil_check'), false)                           as "015_login_geral",
+  coalesce((select bool_or(prosrc like '%geral%') from pg_proc
+            where proname = 'salvar_funcionario'), false)                            as "016_geral_cadastra",
+  to_regclass('public.config_escala') is not null                                    as "017_dsr_semanal";

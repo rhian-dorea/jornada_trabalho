@@ -1,5 +1,26 @@
 # Atualizações
 
+## 2026-12-05 — município e feriados municipais
+
+- `funcionarios.municipio` (migração 017): importado da coluna Municipio da planilha ATIVOS CLARO BAHIA e exibido no cadastro, na análise, no gerador e na exportação.
+- Feriado em `config_escala.feriados` com `"municipio"` vale só para quem trabalha no município; sem município, vale para todos. O banco (`eh_feriado_funcionario`) e a tela aplicam a mesma regra, sem diferenciar maiúsculas e acentos.
+
+## 2026-12-05 — escala por ciclo de 16 a 15
+
+- Gerar escala, exportação, publicação e análise individual passam a trabalhar por ciclo, do dia 16 ao dia 15 do mês seguinte. O primeiro é 16/12/2026 a 15/01/2027. Configurável em `config_escala.regras.dia_inicio_ciclo` (1 = mês do calendário).
+- A regra legal continua semanal (segunda a domingo). A semana que atravessa o fim do ciclo é conferida inteira, e o ciclo seguinte respeita o que já foi publicado.
+- O total de DSR do ciclo é informativo (o seg–sex tem 8 no ciclo 1). Metas por mês-calendário só são cobradas quando o mês cabe inteiro no ciclo.
+
+## 2026-12-05 — regra semanal sem ACT/CCT e geração automática de escala
+
+- **Correção legal.** Sem acordo ou convenção coletiva, a partir de 16/12/2026 cada semana de segunda a domingo precisa de 2 DSR (Portaria MTE 2.041/2026, art. 4º, § 1º). A meta mensal ⌈dias × 2 ÷ 7⌉ só vale no regime compensatório (§§ 3º e 4º). A versão anterior aceitava semanas sem DSR e bloqueava o seg–sex legal de dezembro.
+- Migração 017 (após as 014–016 de setores): cria `config_escala` (regime, meta de dezembro, comércio, jornada e feriados da empresa), restaura a validação semanal no banco e cria as RPCs `salvar_escala_lote` (publicação do mês numa transação) e `importar_funcionarios` (planilha de ativos, sem CPF/RG). Inclui `017_rollback.sql` e `verificar_semanas_017.sql`. A importação segue o acesso por setor: administrador só no próprio setor, login geral em qualquer setor.
+- A meta 1 + 1 + 5 de dezembro/2026 passa a ser política interna configurável (`aviso` por padrão, `obrigatoria` ou `off`), com mensagem própria.
+- Nova tela **Gerar escala**: modelos Seg–Sex, Seg–Sáb rotativa e Seg–Dom contínua; mínimo de pessoas por dia; ajustes por clique; comparação "Só a lei" × "Meta da empresa"; exportação .xlsx; publicação bloqueada enquanto houver item em vermelho.
+- Aviso (sem bloqueio) para homem no 4º domingo seguido trabalhado (3º no comércio), conforme a Portaria, art. 5º, §§ 4º e 5º.
+- Feriados estaduais e municipais cadastráveis em `config_escala.feriados`; não contam como DSR.
+- Testes JavaScript aprovados (ver `npm test`). Migração 017 validada em PostgreSQL 17 descartável, nos schemas completo (001–017, com os testes de setor) e legado, incluindo os casos de dezembro, o regime compensatório, a publicação em lote com troca folga↔trabalho, a importação e o rollback.
+
 ## 2026-12-04 — identidade visual R2 Telecom
 
 - Título **CONTROLE JORNADA R2 TELECOM** maior, em Montserrat, no cabeçalho, no login e na aba do navegador. Somente a logo R2, em painel branco com corte diagonal e filete vermelho; em telas menores, em cartão branco. O nome da empresa salvo no banco deixa de substituir o título; nenhum dado foi alterado.

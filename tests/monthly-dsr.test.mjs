@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthlyDsr, validateMonthlyDsrWork, weeklyDsr, validate5x2Work, weeklyRestRestrictions } from '../js/monthly-dsr.js';
-import { requiredMonthlyDsr } from '../js/schedule-policy.js';
+import { requiredMonthlyDsr, setDsrPolicy } from '../js/schedule-policy.js?v=20261205-1';
+
+// Cenários do regime compensatório (ACT/CCT): a meta mensal bloqueia e a semana não.
+const compensatorio = fn => () => { setDsrPolicy({ regime: 'compensatorio' }); try { fn(); } finally { setDsrPolicy(); } };
 import { summarizeEmployeeMonth } from '../js/monthly-summary.js';
-import { nationalHolidays, holidayFor } from '../js/holidays.js';
+import { nationalHolidays, holidayFor } from '../js/holidays.js?v=20261205-1';
 import { calendarStatus } from '../js/dsr-date.js';
 
 const employee = { id: 'lara', name: 'Lara' };
@@ -61,7 +64,7 @@ test('feriado vazio com regra de descanso não soma DSR mensal, semanal nem desc
   assert.equal(summarizeEmployeeMonth(employee,[d],()=> 'F',reasons).holidayOff,1);
 });
 
-test('mínimo mensal reserva o número exigido em meses de 28, 29, 30 e 31 dias', () => {
+test('compensatório: mínimo mensal reserva o número exigido em meses de 28, 29, 30 e 31 dias', compensatorio(() => {
   for(const [year,month] of [[2025,2],[2024,2],[2026,11],[2027,1],[2027,2],[2027,4],[2028,2]]){
     const days=new Date(year,month,0).getDate();
     const required=requiredMonthlyDsr(date(year,month,1));
@@ -73,7 +76,7 @@ test('mínimo mensal reserva o número exigido em meses de 28, 29, 30 e 31 dias'
     assert.match(validateMonthlyDsrWork(employee,eligible[available],filled),new RegExp(`${required} DSR`));
     assert.equal(validateMonthlyDsrWork(employee,eligible[0],filled),'');
   }
-});
+}));
 
 test('metas proporcionais incluem as duas pontas do período e fevereiro bissexto', () => {
   assert.equal(requiredMonthlyDsr(date(2026,11,30)),4);
@@ -82,7 +85,7 @@ test('metas proporcionais incluem as duas pontas do período e fevereiro bissext
   for(const d of [date(2028,2,1),date(2027,4,1),date(2027,1,1)]) assert.equal(requiredMonthlyDsr(d),9);
 });
 
-test('dezembro exige 1 + 1 + 5 por período e permite descanso adicional no dia 15', () => {
+test('compensatório: dezembro exige 1 + 1 + 5 por período e permite descanso adicional no dia 15', compensatorio(() => {
   const month=date(2026,12,1), rests=new Set([7,14,16,17,18,19,31]);
   const read=(_id,d)=>rests.has(d.getDate())?'F':'';
   const result=()=>monthlyDsr(employee,month,read,()=>[]);
@@ -94,7 +97,7 @@ test('dezembro exige 1 + 1 + 5 por período e permite descanso adicional no dia 
   const work=(_id,d)=>![7,14,15,16,17,18,19,31].includes(d.getDate());
   for (const day of [7,14,31]) assert.match(validateMonthlyDsrWork(employee,date(2026,12,day),work),/Bloqueado/);
   assert.equal(validateMonthlyDsrWork(employee,date(2026,12,15),work),'');
-});
+}));
 
 test('9 DSR mais um feriado não trabalhado são 10 dias sem trabalho, sem DSR extra', () => {
   const dates=Array.from({length:31},(_,i)=>date(2027,1,i+1));
@@ -109,7 +112,7 @@ test('9 DSR mais um feriado não trabalhado são 10 dias sem trabalho, sem DSR e
   assert.equal(summarizeEmployeeMonth(employee,dates,coinciding,()=>[]).notWorked,9);
 });
 
-test('Brisa pode trabalhar o sexto dia; sétimo consecutivo continua bloqueado', () => {
+test('compensatório: Brisa pode trabalhar o sexto dia; sétimo consecutivo continua bloqueado', compensatorio(() => {
   const records=new Map(Array.from({length:5},(_,i)=>[`2026-12-${14+i}`,'T']));
   const read=(_id,d)=>records.get(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)||'';
   assert.equal(validate5x2Work({...employee,name:'Brisa'},date(2026,12,19),read),'');
@@ -120,7 +123,7 @@ test('Brisa pode trabalhar o sexto dia; sétimo consecutivo continua bloqueado',
   assert.equal(validate5x2Work(employee,date(2026,12,20),read),'');
   assert.equal(weeklyDsr(employee,date(2026,12,20),read,()=>[]).required,0);
   assert.equal(validate5x2Work(employee,date(2026,12,20),read,'H'),'');
-});
+}));
 test('Brisa em 18/12: permite o sexto dia e identifica o intervalo se 19 já estiver lançado',()=>{
   const brisa={id:'brisa',name:'Brisa',sex:'F'}, target=date(2026,12,18);
   const days=new Set([13,14,15,16,17]);
