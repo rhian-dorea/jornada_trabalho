@@ -226,7 +226,8 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   // Total de DSR no período (ciclo): informativo; o que bloqueia é a regra semanal.
   const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
   const general = [];
-  if (policy.jornadaMin > 480) general.push({ level: 'aviso', text: 'Jornada acima de 8h por dia: sem ACT/CCT depende da liminar do STF (EC 141, art. 7º exige negociação coletiva). Confirme com o jurídico.' });
+  // Até 8h24 (42h em 5 dias) é a jornada adotada com base na liminar do STF: informada no topo, não é problema da escala.
+  if (policy.jornadaMin > 504) general.push({ level: 'aviso', text: `Jornada acima de 8h24 por dia (${Math.floor(policy.jornadaMin / 60)}h${pad(policy.jornadaMin % 60)}): 5 dias passam de 42h por semana. Revise a jornada em config_escala.` });
   if (lowDays.some(Boolean)) general.push({ level: 'aviso', text: `${lowDays.filter(Boolean).length} dia(s) abaixo do mínimo de ${minPerDay} pessoas.` });
   const errors = issues.reduce((sum, list) => sum + list.filter(x => x.level === 'erro').length, 0);
   return { issues, flags, coverage, lowDays, dsrCount, general, errors, publishable: errors === 0 };

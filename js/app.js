@@ -7,7 +7,7 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261205-1';
 import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy } from './schedule-policy.js?v=20261205-1';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=20261205-1';
+import { initGenerator } from './generator-page.js?v=jornada-8h24-3';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -320,6 +320,8 @@ function cfg(){
   renderEmployees();
   $('#employeeFormPanel').hidden=!canManageEmployees();
   $('#bNewEmployee').hidden=!canManageEmployees();
+  // Importar a planilha de ativos: mesmos perfis que cadastram (administrador no próprio setor, login geral em todos).
+  $('#bImport').hidden=!canManageEmployees();
   configureSectorField();
   configureManagerField();
   updateOtherRoleVisibility();
