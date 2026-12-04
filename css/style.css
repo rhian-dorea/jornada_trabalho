@@ -667,8 +667,8 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .day-count.blocked { background: var(--dgb); color: var(--dg); border-color: var(--dg); }
 .day-count.warning { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .day-count.holiday-off { background: var(--soft); color: var(--mut); border-color: var(--mut); }
-.day-actions { display: flex; gap: 4px; margin-top: 7px; }
-.day-action { flex: 1 1 0; min-width: 0; padding: 4px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 750; line-height: 1.2; white-space: nowrap; }
+.day-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.day-action { flex: 1 1 66px; min-width: 0; padding: 4px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 750; line-height: 1.2; white-space: nowrap; }
 .day-action.add { background: var(--brand); border-color: var(--brand); color: var(--brand-text, #fff); }
 .day-action.add:hover { filter: brightness(1.12); background: var(--brand); }
 .cal .d.o .day-actions { display: none; }
@@ -710,8 +710,8 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 
 /* Ciclos da escala (16 a 15): paleta corporativa — marinho R2 e cinza-aço, faixa sóbria no topo dos dias. */
 :root {
-  --cyc-a: #14408c; --cyc-a-tint: rgba(20,64,140,.045);
-  --cyc-b: #5b6b80; --cyc-b-tint: rgba(91,107,128,.075);
+  --cyc-a: #14408c; --cyc-a-tint: rgba(20,64,140,.06);
+  --cyc-b: #9a5b13; --cyc-b-tint: rgba(154,91,19,.075);
   --vw-work: #14408c; --vw-work-bg: #f2f6fb;
   --vw-off: #2f6b4f; --vw-off-bg: #f1f7f3;
   --vw-hol: #6b5a3a; --vw-hol-bg: #f8f5ee;
@@ -719,7 +719,7 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
   --vw-sun: #8a5a12; --vw-sun-bg: #fbf5ea;
   --vw-week: #2c6a74; --vw-week-bg: #edf5f6;
 }
-[data-theme="dark"] { --cyc-a: #7fa6e6; --cyc-a-tint: rgba(127,166,230,.07); --cyc-b: #a6b3c4; --cyc-b-tint: rgba(166,179,196,.08);
+[data-theme="dark"] { --cyc-a: #7fa6e6; --cyc-a-tint: rgba(127,166,230,.08); --cyc-b: #e0a65a; --cyc-b-tint: rgba(224,166,90,.08);
   --vw-work: #a9c8ed; --vw-work-bg: #1d2f46; --vw-off: #a9d8bd; --vw-off-bg: #1d3329; --vw-hol: #e3d2ad; --vw-hol-bg: #3a3224;
   --vw-alert: #ffb3c1; --vw-alert-bg: #43232b; --vw-sun: #f0cf98; --vw-sun-bg: #3d3020; --vw-week: #a6dbe1; --vw-week-bg: #1c3638; }
 .cycle-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 10px; }
@@ -733,6 +733,8 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .cal .d.cyc-start::before { left: 4px; }
 .cal .d.cyc-end::before { right: 4px; }
 .cal .d.cyc-start { box-shadow: inset 2px 0 0 var(--cyc); }
+.cyc-label { min-width: 0; margin: 0 auto 0 8px; padding: 2px 7px; border-radius: 4px; background: var(--cyc); color: #fff; font-size: 9.5px; font-weight: 800; line-height: 1.25; letter-spacing: .04em; text-transform: uppercase; }
+[data-theme="dark"] .cyc-label { color: var(--card); }
 .cal .d.cyc-end { box-shadow: inset -2px 0 0 var(--cyc); }
 
 /* Visualizar: filtros retos, cartões brancos com barra lateral na cor da situação e etiquetas discretas. */
