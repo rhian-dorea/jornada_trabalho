@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-04 — visão semanal no estilo planilha
+
+- Linhas de 26 px com grade fina: nome em uma linha (cargo e setor no tooltip), células coloridas com uma palavra (Trabalho, Folga, Feriado, Descanso, Aviso) e triângulo vermelho no canto quando há detalhe de regra (passe o mouse). Cabeçalho "SEG 07/12 · 29 trab." e coluna DSR no fim, em vermelho quando falta DSR na semana.
+
 ## 2026-12-04 — dia do mês: Adicionar e Visualizar
 
 - Cada dia da visão mensal tem dois botões: **+ Adicionar** (o modal de lançamento de sempre; só gestor e administrador) e **Visualizar** (lista só de leitura com todos os funcionários salvos naquele dia, separados em Trabalho, Folga e Feriado não trabalhado, com busca por nome, cargo, setor ou matrícula). Do Visualizar dá para ir direto ao Adicionar.

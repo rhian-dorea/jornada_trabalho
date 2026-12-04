@@ -78,6 +78,7 @@ function info(e,d){
   if(blocked.length)return{c:'blocked',t:'⛔ Descanso obrigatório',detail:blocked.map(r=>r.short).join(' · ')};
   return{c:'z',t:'—',detail:''};
 }
+const CELL_SHORT={t:'Trabalho',f:'Folga',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
 const visibleOn=d=>S.emps.filter(e=>e.ativo||st(e.id,d));
 const teamColors=['#173b69','#2d5c91','#426e8c','#58628c','#3c7182'];
 function colorFor(e){
@@ -152,20 +153,22 @@ function render(){
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
     const weekEmps=S.emps.filter(e=>e.ativo||Array.from({length:7},(_,i)=>st(e.id,add(s0,i))).some(Boolean));
-    let h='<p class="week-hint">Deslize para ver os próximos dias →</p><div class="sc" role="region" aria-label="Escala semanal" tabindex="0"><table class="week-table"><thead><tr><th class="nm" scope="col">Funcionário</th>';
+    let h='<p class="week-hint">Deslize para ver os próximos dias →</p><div class="sc" role="region" aria-label="Escala semanal" tabindex="0"><table class="week-table"><thead><tr><th class="nm" scope="col">Funcionário <small>'+weekEmps.length+'</small></th>';
     for(let i=0;i<7;i++){
       const d=add(s0,i),count=weekEmps.filter(e=>W(e.id,d)).length,holiday=holidayOn(d);
       const cover=coverageGap(d,S.emps,W,S.settings);
-      h+='<th scope="col" class="'+(+d===+t?'today-col ':'')+(d.getDay()===0?'sunday-col ':'')+(holiday?'holiday-col':'')+'">'+WD[d.getDay()]+'<small>'+fd(d)+'</small>'+(holiday?'<span class="holiday">◆ Feriado · '+esc(holiday.nome)+'</span>':'')+'<span class="th-count">'+(count?count+' trabalha'+(count===1?'':'m'):'—')+'</span>'+(showCoverageAlert(count,cover.missing)?'<span class="th-blocked">⛔ Faltam '+cover.missing+'</span>':'')+'</th>';
+      h+='<th scope="col" class="'+(+d===+t?'today-col ':'')+(d.getDay()===0?'sunday-col ':'')+(holiday?'holiday-col':'')+'"'+(holiday?' title="Feriado · '+esc(holiday.nome)+'"':'')+'>'+WD[d.getDay()]+' '+fd(d).slice(0,5)+(holiday?' ◆':'')+'<span class="th-count">'+(count?count+' trab.':'—')+(showCoverageAlert(count,cover.missing)?' <span class="th-blocked" title="Cobertura mínima: '+cover.minimum+'">⛔ −'+cover.missing+'</span>':'')+'</span></th>';
     }
-    h+='</tr></thead><tbody>';
-    if(!weekEmps.length)h+='<tr><td class="empty" colspan="8">Nenhum funcionário corresponde aos filtros desta semana.</td></tr>';
+    h+='<th scope="col" class="dsr-col" title="DSR concedidos nesta semana">DSR</th></tr></thead><tbody>';
+    if(!weekEmps.length)h+='<tr><td class="empty" colspan="9">Nenhum funcionário corresponde aos filtros desta semana.</td></tr>';
     weekEmps.forEach(e=>{
       const dsrWeek=weeklyDsr(e,s0,st,restrictionsOn);
-      h+='<tr><th scope="row" class="nm employee-row-header"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span class="employee-name"><b>'+esc(e.name)+'</b>'+(e.ativo?'':'<small>Desativado</small>')+'<small class="week-dsr">'+dsrWeek.granted+' DSR nesta semana</small>'+'</span></th>';
-      for(let i=0;i<7;i++){const d=add(s0,i),o=info(e,d),holiday=holidayOf(e,d);
-        h+='<td class="c '+o.c+(+d===+t?' today-col':'')+(holiday?' holiday-col':'')+'" style="--team-color:'+colorFor(e)+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(o.detail||o.t)+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'"><span class="cell-status">'+o.t+'</span>'+(o.detail?'<small class="cell-detail">'+esc(o.detail.split(' · ').map(x=>x.includes('5×2')?'↻ 5×2':x.includes('domingo')?'⚠ '+(x.match(/\d+/)?.[0]||'2')+' dom.':'⚠ '+(x.match(/\d+/)?.[0]||'7')+' dias').join(' '))+'</small>':'')+'</td>'}
-      h+='</tr>';
+      const title=[e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · ');
+      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc(title)+'">'+esc(e.name)+'</th>';
+      // Célula de planilha: palavra curta com a cor da situação; o detalhe da regra fica no triângulo do canto (passe o mouse).
+      for(let i=0;i<7;i++){const d=add(s0,i),o=info(e,d),holiday=holidayOf(e,d),short=CELL_SHORT[o.c.split(' ')[0]]??'';
+        h+='<td class="c '+o.c+(+d===+t?' today-col':'')+(holiday?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+short+'</td>'}
+      h+='<td class="dsr-col'+(dsrWeek.missing?' pending':'')+'" title="'+dsrWeek.granted+' DSR nesta semana'+(dsrWeek.missing?' · faltam '+dsrWeek.missing:'')+'">'+dsrWeek.granted+'</td></tr>';
     });
     h+='</tbody></table></div><div class="week-mobile">';
     for(let i=0;i<7;i++){const d=add(s0,i),holiday=holidayOn(d),cover=coverageGap(d,S.emps,W,S.settings);
