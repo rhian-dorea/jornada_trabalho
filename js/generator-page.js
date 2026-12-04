@@ -113,7 +113,9 @@ export function initGenerator(ctx) {
       G.target = target;
       // Meta da empresa de dez/2026 (5 DSR em 16–31/12): só aparece no ciclo que a contém inteira.
       const goals = periodRanges(cycle.start, cycle.end, 'company').filter(r => r.from.getFullYear() === 2026 && r.from.getMonth() === 11 && r.from.getDate() === 16);
-      if (goals.length && p.regime === 'semanal') {
+      // Abas "Só a lei" × "Meta da empresa" só quando a meta de dezembro está ligada (aviso ou obrigatória).
+      // Com meta_dez_2026 = off, aparece uma escala só: a da lei (2 DSR por semana e o alvo do ciclo).
+      if (goals.length && p.regime === 'semanal' && p.metaDez !== 'off') {
         const law = fit({ ...generateSchedule(opts), added: 0 }), meta = fit(applyPeriodGoal(law, goals, opts.fixed), goals);
         G.variants = [{ name: 'Só a lei (4 DSR em 16–31)', short: 'so-a-lei', result: law },
           { name: 'Meta da empresa (5 DSR em 16–31)', short: 'meta-empresa', result: meta }];
