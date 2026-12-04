@@ -34,6 +34,10 @@ export const scheduleConfig = async () => check(await db.from('config_escala').s
 export const saveScheduleBatch = (items, overwrite = false) =>
   db.rpc('salvar_escala_lote', { p_itens: items, p_sobrescrever: overwrite }).then(check);
 export const importEmployees = items => db.rpc('importar_funcionarios', { p_itens: items }).then(check);
+// Migração 018: gestores (nome e situação) e vínculo funcionário → gestor.
+export const managers = async () => check(await db.from('gestores').select('id,nome,ativo').order('nome'));
+export const setManager = (employeeId, managerId) =>
+  db.rpc('definir_gestor', { p_funcionario: employeeId, p_gestor: managerId }).then(check);
 // Setor do login (perfil_equipes; RLS mostra só as linhas do próprio usuário).
 export const mySectors = async () => check(await db.from('perfil_equipes').select('equipe')).map(row => row.equipe);
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);

@@ -1,6 +1,7 @@
 -- Setores existentes e quantos funcionários e logins cada um tem.
 -- Não há tabela de setores: o setor é o texto em funcionarios.equipe e perfil_equipes.equipe.
 -- Grafias parecidas ('Equipe A' e 'equipe a') são setores diferentes. Use o nome exato da lista.
+-- O SQL Editor mostra só o resultado da última consulta: selecione uma consulta e clique em Run.
 select setor,
        count(*) filter (where origem = 'funcionario') as funcionarios,
        count(*) filter (where origem = 'login')       as logins

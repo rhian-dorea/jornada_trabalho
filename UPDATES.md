@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-04 — gestor por matrícula (migração 018)
+
+- Nova tabela `gestores` e coluna `funcionarios.gestor_id`. Cada gestor pode ter um login; o perfil `gestor` passa a ver e alterar a escala **somente** dos funcionários ligados a ele, em qualquer setor. Administrador, geral e consulta continuam como antes.
+- Scripts `importar_gestores.sql` (planilha Matrícula → Gestor, ligação pela matrícula ignorando zeros à esquerda), `vincular_login_gestor.sql`, `trocar_gestor.sql` e `listar_gestores.sql`.
+- Funcionários: lista mostra o gestor e a busca aceita o nome dele; administrador (próprio setor) e geral escolhem o gestor no cadastro. Sem a 018, o campo fica oculto.
+- `tests/gestor_por_matricula.sql` novo; `tests/escala_por_setor.sql` liga os funcionários ao gestor. Testes SQL de setores, geral, 017 e 018 aprovados em PostgreSQL 17 descartável com 001–018; importação conferida com a planilha real (230 linhas, 7 gestores); 72 testes JavaScript aprovados.
+
 ## 2026-12-05 — setor importado sem prefixo
 
 - O setor de cada funcionário importado fica exatamente como na coluna SETOR da planilha (ex.: "CLARO GPON INSTALAÇÃO EUNAPOLIS - HOME CONNECT"). O nome da aba ou uma coluna Filial não viram mais prefixo; o campo "Prefixo de filial" da importação é opcional e vem vazio.

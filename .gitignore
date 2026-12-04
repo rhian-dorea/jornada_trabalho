@@ -110,3 +110,6 @@ escalas.csv
 # ==========================================
 *.spec
 dist/
+
+# Planilhas e scripts gerados com dados reais de funcionários
+excel_gestor/
