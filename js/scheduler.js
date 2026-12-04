@@ -290,16 +290,18 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   // Total de DSR no período (ciclo): informativo; o que bloqueia é a regra semanal.
   const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
   // DSR exato no ciclo (política da empresa): aviso para quem não fechou no alvo.
+  // DSR exato no ciclo: aviso só para quem ficou fora do alvo por ajuste manual. Quem passa do alvo
+  // apenas porque os dias sem operação do ciclo (ex.: 5 sábados e 5 domingos no Seg–Sex) já somam mais
+  // não tem problema nenhum: fica "ok" e a conferência mostra uma nota informativa.
+  const offDays = days.filter(d => d.inPeriod && !op[d.dow] && !d.holiday).length;
+  let aboveByOffDays = 0;
   if (cycleTarget) dsrCount.forEach((n, pi) => {
     if (n === cycleTarget) return;
-    // Acima do alvo só porque os dias sem operação (ex.: sábados e domingos no Seg–Sex) já somam mais: não é erro.
-    const offDays = days.filter((d, i) => d.inPeriod && !op[d.dow] && !d.holiday).length;
-    const text = n > cycleTarget && offDays >= n
-      ? `ciclo com ${n} DSR: os ${offDays} dias sem operação do ciclo (ex.: sábados e domingos) já passam do alvo de ${cycleTarget}; nenhum deles vira trabalho`
-      : `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)`;
-    issues[pi].push({ level: 'aviso', text });
+    if (n > cycleTarget && offDays >= n) { aboveByOffDays++; return; }
+    issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)` });
   });
   const general = [];
+  if (aboveByOffDays) general.push({ level: 'info', text: `${aboveByOffDays} pessoa(s) com ${offDays} DSR no ciclo: os ${offDays} dias sem operação do ciclo (ex.: sábados e domingos) já passam do alvo de ${cycleTarget}. Nenhum deles vira trabalho; está tudo certo.` });
   // Até 8h24 (42h em 5 dias) é a jornada adotada com base na liminar do STF: informada no topo, não é problema da escala.
   if (policy.jornadaMin > 504) general.push({ level: 'aviso', text: `Jornada acima de 8h24 por dia (${Math.floor(policy.jornadaMin / 60)}h${pad(policy.jornadaMin % 60)}): 5 dias passam de 42h por semana. Revise a jornada em config_escala.` });
   if (lowDays.some(Boolean)) general.push({ level: 'aviso', text: `${lowDays.filter(Boolean).length} dia(s) abaixo do mínimo de ${minPerDay} pessoas.` });

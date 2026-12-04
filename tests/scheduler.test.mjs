@@ -282,5 +282,7 @@ test('DSR exato não põe ninguém para trabalhar em dia sem operação (Seg–S
   const check = validateSchedule({ ...r2, ops: '1111100', cycleTarget: 9 });
   assert.equal(check.dsrCount[0], 10);
   assert.deepEqual(errors(check), []);
-  assert.ok(check.issues[0].some(x => /10 dias sem operação do ciclo/.test(x.text)));
+  // Não é problema: a pessoa fica "ok" (sem aviso) e a conferência mostra só uma nota informativa.
+  assert.deepEqual(check.issues[0], []);
+  assert.ok(check.general.some(x => x.level === 'info' && /10 dias sem operação do ciclo/.test(x.text)));
 });

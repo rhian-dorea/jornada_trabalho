@@ -536,6 +536,7 @@ td.h { background: var(--fb); }
 .gen-alerts li { margin: 3px 0; }
 .gen-alerts li.erro { color: var(--dg); }
 .gen-alerts li.aviso { color: var(--warn); }
+.gen-alerts li.info { color: var(--mut); list-style: "ℹ "; }
 .gen-alerts p.ok { color: var(--ok); }
 .import-box { width: min(980px, 100%); }
 .import-summary p { margin: 8px 0; font-size: 13px; }

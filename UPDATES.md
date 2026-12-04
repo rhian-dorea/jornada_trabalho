@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-04 — DSR exato do ciclo sem trabalho em dia sem operação
+
+- O ajuste do alvo do ciclo nunca transforma dia sem operação em trabalho. Ex.: no ciclo 16/01–15/02/2027 há 5 sábados e 5 domingos; quem é Seg–Sex fica com 10 DSR em vez de trabalhar num sábado para chegar a 9.
+- Esse caso não é problema: a pessoa aparece como "ok" e a Conferência mostra só uma nota informativa (ℹ). Aviso continua apenas quando ajustes manuais tiram a pessoa do alvo.
+
 ## 2026-12-04 — tabela do ciclo
 
 - Nova aba **Tabela** (ao lado de Mensal e Semanal): planilha do ciclo com uma linha por colaborador — Colaborador, Sexo, um dia por coluna (letra do dia da semana + número) só do dia 16 ao dia 15, DSR do ciclo (concedidos/meta). Códigos T, F, FE e ⛔; triângulo no canto quando há detalhe. Clicar na célula abre o lançamento; as setas passam de ciclo em ciclo.
