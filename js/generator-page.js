@@ -257,9 +257,9 @@ export function initGenerator(ctx) {
       const XLSX = await loadSheetJS();
       G.sheets = workbookSheets(XLSX, await file.arrayBuffer());
       G.roster = parseSheets(G.sheets);
-      // Sem coluna Filial: mostra a filial detectada pelo nome da aba (ou vazio) para a pessoa confirmar.
-      $('#iPrefixWrap').hidden = G.roster.filial === null;
-      $('#iPrefix').value = G.roster.filial || '';
+      // Prefixo de filial é opcional: por padrão o setor fica exatamente como na planilha.
+      $('#iPrefixWrap').hidden = false;
+      $('#iPrefix').value = '';
       renderImport();
     } catch (error) { G.roster = null; $('#iSummary').innerHTML = `<p class="error">${esc(error.message || 'Não foi possível ler o arquivo.')}</p>`; }
   }

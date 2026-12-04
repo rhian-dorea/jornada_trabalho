@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoster, parseSheets, normalizeSex, importPayload, pendingSex, teamName, filialFromSheet } from '../js/roster-import.js';
+import { parseRoster, parseSheets, normalizeSex, importPayload, pendingSex, teamName } from '../js/roster-import.js';
 import { scheduleRows } from '../js/xlsx-export.js';
 import { buildSchedule } from '../js/scheduler.js';
 
-test('planilha de ativos: acha o cabeçalho, monta "FILIAL · SETOR" e ignora CPF/RG', () => {
+test('planilha de ativos: acha o cabeçalho, grava o SETOR como está e ignora CPF/RG', () => {
   const rows = [
     ['ATIVOS 2026 — FILIAL ITB PGU'], [],
     ['FILIAL', 'NOME', 'FUNÇÃO', 'SETOR', 'CIDADE', 'CPF', 'RG', 'Sexo', 'Matrícula'],
@@ -17,7 +17,7 @@ test('planilha de ativos: acha o cabeçalho, monta "FILIAL · SETOR" e ignora CP
   assert.deepEqual(result.errors, []);
   assert.equal(result.items.length, 2);
   assert.deepEqual(result.items[0], { linha: 4, aba: '', nome: 'Ana Souza', sexo: 'F', cargo: 'INSTALADOR DROP OPTICO',
-    equipe: 'ITB · CLARO BACKBONE NORTE BAHIA - REDE', matricula: '101', municipio: 'IRECE' });
+    equipe: 'CLARO BACKBONE NORTE BAHIA - REDE', matricula: '101', municipio: 'IRECE' });
   assert.deepEqual(pendingSex(result.items).map(x => x.nome), ['Bruno Lima']);
   const payload = importPayload(result.items);
   assert.equal(payload.length, 1);
@@ -62,7 +62,7 @@ test('exportação: uma coluna por dia do mês, legenda e fórmulas neutralizada
   assert.equal(rows.at(-1)[0], 'Trabalhando no dia');
 });
 
-test('formato ATIVOS CLARO BAHIA: Acesso vira matrícula, SETOR (não o centro de custo) vira equipe e a filial vem da aba', () => {
+test('formato ATIVOS CLARO BAHIA: Acesso vira matrícula e SETOR (não o centro de custo) vira o setor, sem prefixo', () => {
   const header = ['Acesso', 'Nome', 'Função', 'Centro-de-custo', 'SETOR', 'Municipio', '', ''];
   const result = parseSheets([
     { name: 'ATIVOS R2T ITABUNA', rows: [header,
@@ -74,24 +74,21 @@ test('formato ATIVOS CLARO BAHIA: Acesso vira matrícula, SETOR (não o centro d
   ]);
   assert.deepEqual(result.missing, ['sexo']);
   assert.deepEqual(result.items.map(x => [x.matricula, x.equipe, x.cargo, x.municipio]), [
-    ['500001', 'ITB · CLARO GPON INSTALACAO ITB/IOS - HOME CONNECT', 'INSTALADOR DROP OPTICO', 'ITABUNA'],
-    ['500002', 'ITB · CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'SUPERVISOR N/4', 'TEIXEIRA DE FREITAS'],
-    ['500003', 'PGU · FIBRASIL MANUT', 'OPERADOR MULTIFUNCOES', null]]);
+    ['500001', 'CLARO GPON INSTALACAO ITB/IOS - HOME CONNECT', 'INSTALADOR DROP OPTICO', 'ITABUNA'],
+    ['500002', 'CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'SUPERVISOR N/4', 'TEIXEIRA DE FREITAS'],
+    ['500003', 'FIBRASIL MANUT', 'OPERADOR MULTIFUNCOES', null]]);
   assert.equal(result.errors.length, 1);
   assert.match(result.errors[0].text, /ATIVOS R2T PORTO SEGURO, linha 3: repetida/);
   assert.equal(pendingSex(result.items).length, 3);
   assert.deepEqual(importPayload(result.items), []);
   assert.ok(!JSON.stringify(result.items).includes('000.000.000-00'));
-  assert.equal(filialFromSheet('ATIVOS R2T ITABUNA'), 'ITB');
-  assert.equal(filialFromSheet('Ativos 2026 Feira de Santana'), '');
 });
 
-test('aba com nome livre ("Excel - Ativos - Cadastro Tiago") não vira prefixo; a filial digitada vale para todos', () => {
+test('nome da aba nunca vira prefixo ("Excel - Ativos - Cadastro Tiago"); prefixo só se digitado', () => {
   const sheets = [{ name: 'Excel - Ativos - Cadastro Tiago', rows: [
     ['Matricula', 'NOME COMPLETO', 'cargo', 'setor', 'MUNICÍPIO', 'SEXO'],
     ['600001', 'PESSOA TESTE', 'EMENDADOR DE FIBRA OPTICA', 'CLARO GPON CONST. E MANUT. REDES EUNAPOLIS - REDE', 'EUNAPOLIS', 'M'],
     ['600002', 'OUTRA PESSOA', 'INSTALADOR', 'CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'TEIXEIRA DE FREITAS', 'F']] }];
-  assert.equal(filialFromSheet('Excel - Ativos - Cadastro Tiago'), '');
   const auto = parseSheets(sheets);
   assert.equal(auto.filial, '');
   assert.deepEqual(auto.errors, []);
@@ -101,8 +98,7 @@ test('aba com nome livre ("Excel - Ativos - Cadastro Tiago") não vira prefixo; 
   assert.deepEqual(itb.items.map(x => [x.equipe, x.municipio, x.sexo]), [
     ['ITB · CLARO GPON CONST. E MANUT. REDES EUNAPOLIS - REDE', 'EUNAPOLIS', 'M'],
     ['ITB · CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'TEIXEIRA DE FREITAS', 'F']]);
-  // Planilha com coluna Filial: o campo não se aplica.
-  assert.equal(parseSheets([{ name: 'Plan1', rows: [['Filial', 'Nome', 'Setor', 'Sexo'], ['PGU', 'X', 'REDE', 'M']] }]).filial, null);
-  // Aba reconhecida continua detectando sozinha.
-  assert.equal(parseSheets([{ name: 'ATIVOS R2T ITABUNA', rows: [['Acesso', 'Nome', 'SETOR', 'Sexo'], ['1', 'Y', 'REDE', 'F']] }]).items[0].equipe, 'ITB · REDE');
+  // Nem coluna Filial nem aba "ATIVOS R2T ITABUNA" acrescentam prefixo sozinhas.
+  assert.equal(parseSheets([{ name: 'Plan1', rows: [['Filial', 'Nome', 'Setor', 'Sexo'], ['PGU', 'X', 'REDE', 'M']] }]).items[0].equipe, 'REDE');
+  assert.equal(parseSheets([{ name: 'ATIVOS R2T ITABUNA', rows: [['Acesso', 'Nome', 'SETOR', 'Sexo'], ['1', 'Y', 'REDE', 'F']] }]).items[0].equipe, 'REDE');
 });
