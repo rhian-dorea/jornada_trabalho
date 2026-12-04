@@ -1,8 +1,65 @@
-# Criar um login e definir seu acesso
+# Logins, setores e funcionários
 
-## Antes da instalação
+Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do projeto correto, abra uma nova consulta, cole o arquivo, substitua os valores em maiúsculas ou de exemplo e execute. Cada comando devolve as linhas gravadas; **0 linhas** significa que nada foi alterado.
 
-A [migração 014](../sql/014_acesso_por_setor.sql) limita cada login do aplicativo, inclusive administrador, a um setor. No SQL, setor corresponde à coluna `equipe`. Prepare o mapa de setores no SQL Editor, usando o projeto atualizado até 013:
+| Preciso… | Arquivo |
+| --- | --- |
+| Ver os setores e conferir um nome novo | [listar_setores.sql](../sql/admin/listar_setores.sql) |
+| Cadastrar um login com perfil e setor | [criar_login.sql](../sql/admin/criar_login.sql) |
+| Vincular setor a um login que não tem nenhum | [adicionar_ao_grupo.sql](../sql/admin/adicionar_ao_grupo.sql) |
+| Mudar o setor de um login | [transferir_login.sql](../sql/admin/transferir_login.sql) |
+| Cadastrar funcionários em um setor | [adicionar_funcionarios.sql](../sql/admin/adicionar_funcionarios.sql) |
+| Mudar o setor de um funcionário | [mover_funcionario.sql](../sql/admin/mover_funcionario.sql) |
+
+## O que é um setor
+
+Não há tabela de setores. O setor é o texto da coluna `equipe` em `funcionarios` (pessoas da escala) e em `perfil_equipes` (logins). Um login só enxerga funcionários cujo setor tem **exatamente** o mesmo texto: maiúsculas, acentos e espaços contam. `Equipe A` e `equipe a` são setores diferentes, e um login com grafia errada entra no aplicativo e vê a escala vazia, sem erro. Os scripts aplicam `btrim` para remover espaços nas pontas; o restante da grafia é responsabilidade de quem executa. Por isso, comece sempre por [listar_setores.sql](../sql/admin/listar_setores.sql) e copie o nome da lista.
+
+Desde a [migração 014](../sql/014_acesso_por_setor.sql), cada login tem um único setor, inclusive o administrador. Um administrador não vê nem cadastra funcionários de outro setor.
+
+## Criar um setor
+
+1. Execute a segunda consulta de [listar_setores.sql](../sql/admin/listar_setores.sql) com o nome desejado. O resultado deve voltar vazio; se aparecer um nome parecido, use o existente.
+2. Crie o administrador do setor com [criar_login.sql](../sql/admin/criar_login.sql), usando o perfil `administrador`. O setor passa a existir com esse vínculo.
+3. Cadastre os funcionários: pelo aplicativo, entrando com esse administrador, ou com [adicionar_funcionarios.sql](../sql/admin/adicionar_funcionarios.sql).
+4. Crie os demais logins (gestores e consulta) com o mesmo nome de setor.
+
+## Cadastrar um login
+
+1. No projeto correto do Supabase, abra **Authentication → Users → Add user**. Crie o usuário com e-mail e senha ou envie um convite. O Supabase Auth administra a senha, a confirmação de e-mail e a identidade de login. Não insira contas diretamente em `auth.users` pelo SQL. [Guia oficial de usuários](https://supabase.com/docs/guides/auth/users)
+2. Execute [criar_login.sql](../sql/admin/criar_login.sql) com o e-mail dessa conta, o nome, o perfil e o setor. O script localiza o UID pelo e-mail, cria o perfil e vincula o setor em uma única operação.
+
+| Perfil | Acesso no próprio setor |
+| --- | --- |
+| `administrador` | Cadastra funcionários e altera a escala |
+| `gestor` | Altera a escala; não cadastra funcionários |
+| `funcionario` | Somente consulta. Em bancos sem a migração 006, use o nome legado `visualizacao` |
+
+O script é para contas sem perfil: a chave primária de `perfis` impede sobrescrever um perfil existente por engano. Se o resultado vier com 0 linhas, o e-mail não existe no Auth. Podem existir vários administradores, inclusive no mesmo setor.
+
+Para promover um gestor ativo já cadastrado:
+
+```sql
+update public.perfis
+set perfil = 'administrador'
+where id = (select id from auth.users where lower(email) = lower('pessoa@empresa.com.br'))
+  and perfil = 'gestor' and ativo
+returning id, nome, perfil;
+```
+
+Para mudar o setor de um login, use [transferir_login.sql](../sql/admin/transferir_login.sql). Para um perfil antigo sem setor, use [adicionar_ao_grupo.sql](../sql/admin/adicionar_ao_grupo.sql); se o login já tiver outro setor, a 014 recusa o segundo vínculo.
+
+## Adicionar funcionários a um setor
+
+O caminho preferido é o aplicativo: entre como administrador do setor e use **Funcionários → Novo funcionário**. O setor é preenchido com o do login e o cadastro passa pelas validações da RPC `salvar_funcionario`.
+
+Para vários cadastros de uma vez, ou para um setor ainda sem administrador, use [adicionar_funcionarios.sql](../sql/admin/adicionar_funcionarios.sql). Confira o sexo (define a regra dos domingos), o limite de 60 caracteres no nome e 40 no cargo, e que a matrícula não se repita. O SQL Editor grava direto na tabela, então a auditoria registra o cadastro sem `usuario_id`.
+
+Para mudar o setor de um funcionário ou classificar um funcionário legado sem setor, use [mover_funcionario.sql](../sql/admin/mover_funcionario.sql). As jornadas acompanham o funcionário, com o histórico.
+
+## Antes de aplicar a 014 em um banco existente
+
+A migração aborta integralmente se encontrar mais de um setor por login. Prepare o mapa de setores no SQL Editor, usando o projeto atualizado até 013:
 
 ```sql
 select p.id, p.nome, p.perfil, array_agg(pe.equipe) as setores
@@ -11,48 +68,14 @@ group by p.id, p.nome, p.perfil order by p.nome;
 select id, nome, equipe from public.funcionarios order by equipe, nome;
 ```
 
-Para cada login sem setor, execute [Adicionar ao grupo](../sql/admin/adicionar_ao_grupo.sql). Para um funcionário sem setor, use o UID da tabela de funcionários:
+- Login sem setor: [adicionar_ao_grupo.sql](../sql/admin/adicionar_ao_grupo.sql).
+- Funcionário sem setor: [mover_funcionario.sql](../sql/admin/mover_funcionario.sql). Funcionários sem setor ficam invisíveis no aplicativo até serem classificados.
+- Login com vários setores: escolha qual manter e remova os vínculos excedentes pelo par `usuario_id` e `equipe` no Table Editor.
 
-```sql
-update public.funcionarios set equipe = 'NOME_DO_SETOR'
-where id = 'COLE_O_UUID_DO_FUNCIONARIO'::uuid
-returning id, nome, equipe;
-```
+Execute a 014 depois desse mapeamento e publique o frontend desta branch junto com a migração.
 
-Se um login já tem vários setores, escolha qual manter. Remova vínculos excedentes individualmente pelo par `usuario_id` e `equipe` no Table Editor. Execute a 014 depois desse mapeamento. A migração aborta integralmente se encontrar mais de um setor por login. Funcionários antigos sem setor ficam invisíveis no aplicativo até serem classificados. Novos cadastros recebem o setor do administrador. Publique o frontend desta branch junto com a migração.
+## Conferir pelo aplicativo
 
-## 1. Criar a conta de autenticação
-
-No projeto correto do Supabase, abra **Authentication → Users → Add user**. Crie o usuário com e-mail e senha ou envie um convite. Copie o **User UID** da conta. O Supabase Auth administra a senha, a confirmação de e-mail e a identidade de login. [Guia oficial de usuários](https://supabase.com/docs/guides/auth/users)
-
-## 2. Escolher um perfil
-
-No **SQL Editor**, abra uma nova consulta, cole **um** dos arquivos abaixo, substitua o UUID, o nome e o setor, e execute. O resultado mostra o perfil criado.
-
-| Acesso desejado | Arquivo a executar |
-| --- | --- |
-| Consultar a escala da equipe | [Criar perfil de consulta](../sql/admin/criar_perfil.sql) |
-| Gerenciar a escala da equipe | Use o mesmo arquivo e substitua `visualizacao` por `gestor` |
-| Cadastrar funcionários e gerenciar a escala do próprio setor | [Criar administrador](../sql/admin/criar_administrador.sql) |
-
-Esses comandos são para contas novas. O vínculo com `auth.users` exige um UID válido e a chave primária impede sobrescrever um perfil existente por engano. Podem existir vários administradores, inclusive no mesmo setor.
-
-Para promover um gestor ativo já cadastrado, confira o UID em **Authentication → Users** e execute:
-
-```sql
-update public.perfis
-set perfil = 'administrador'
-where id = 'COLE_O_UUID_DO_GESTOR'::uuid
-  and perfil = 'gestor' and ativo
-returning id, nome, perfil;
-```
-
-## 3. Vincular uma equipe
-
-Os scripts de criação já vinculam o setor na mesma operação. Para um perfil existente sem vínculo, execute [Adicionar ao grupo](../sql/admin/adicionar_ao_grupo.sql). Use o mesmo nome do setor cadastrado nos funcionários. Para transferir um login, atualize o vínculo existente pelo UID no SQL Editor.
-
-## 4. Conferir pelo aplicativo
-
-Entre com a conta criada. Um gestor deve conseguir editar a escala de suas equipes. Um perfil de consulta deve conseguir ler essas escalas. Se a lista estiver vazia, confira o vínculo e a grafia da equipe.
+Entre com a conta criada. Um gestor deve conseguir editar a escala do setor. Um perfil de consulta deve conseguir ler essa escala. Se a lista estiver vazia, confira o vínculo e a grafia do setor com [listar_setores.sql](../sql/admin/listar_setores.sql).
 
 As políticas de leitura de `perfis` e `perfil_equipes` usam o UID da sessão. Cada conta lê a própria linha de perfil e os próprios vínculos. Os funcionários da escala são registros operacionais separados das contas de login. A auditoria global fica disponível ao operador do banco no painel Supabase. O SQL Editor usa privilégios administrativos e por isso não representa a visão de um usuário conectado no aplicativo.

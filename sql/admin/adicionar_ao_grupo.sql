@@ -1,5 +1,10 @@
--- Para um login existente sem setor. Um vínculo diferente gera erro.
--- O grupo é o campo equipe no cadastro dos funcionários. Use o mesmo nome.
+-- Para um login que já tem perfil, mas nenhum setor.
+-- Use o nome exato de listar_setores.sql. Se o login já tiver outro setor, a 014 gera erro
+-- em perfil_um_setor; nesse caso use transferir_login.sql.
+-- 0 linhas no resultado: o e-mail não existe ou o login já está nesse setor.
 insert into public.perfil_equipes (usuario_id, equipe)
-values ('COLE_O_UUID_DO_PERFIL'::uuid, 'Equipe A')
-on conflict (usuario_id, equipe) do nothing;
+select p.id, btrim('NOME_DO_SETOR')
+from public.perfis p join auth.users u on u.id = p.id
+where lower(u.email) = lower('pessoa@empresa.com.br')
+on conflict (usuario_id, equipe) do nothing
+returning usuario_id, equipe;

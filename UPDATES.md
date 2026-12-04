@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-04 — comandos de logins, setores e funcionários
+
+- Scripts em `sql/admin/` para listar setores e conferir nomes novos, criar login, vincular ou transferir o setor de um login, cadastrar funcionários e mover funcionário de setor.
+- Logins localizados pelo e-mail em `auth.users`, sem copiar UID. Nomes de setor com `btrim` e todos os comandos com `returning`. Perfil de consulta passa a usar `funcionario`.
+- `criar_perfil.sql` e `criar_administrador.sql` substituídos por `criar_login.sql`. Guia de logins reorganizado por tarefa.
+- Scripts validados em PostgreSQL 17 descartável com as migrações 001 a 014, incluindo e-mail inexistente, login repetido, segundo setor recusado e visibilidade por setor.
+
 ## 2026-12-04 — sexto dia e distribuição mensal compensatória
 
 - Removida a trava fixa de cinco dias/duas folgas em cada semana de calendário, tanto no frontend quanto no novo gatilho SQL 012. O sexto dia pode ser planejado; sete consecutivos continuam bloqueados.
