@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, buildMonthDays } from '../js/scheduler.js';
-import { setDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, CHANGE_DATE } from '../js/schedule-policy.js?v=20261205-1';
+import { setDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, CHANGE_DATE } from '../js/schedule-policy.js?v=analise-ciclo';
 
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Pessoa ${i}`, sexo: i < women ? 'F' : 'M' }));
 const withPolicy = (value, fn) => () => { setDsrPolicy(value); try { fn(); } finally { setDsrPolicy(); } };

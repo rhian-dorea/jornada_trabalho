@@ -2,7 +2,7 @@
 // Módulo puro: não acessa banco nem DOM. Códigos por dia:
 //   'T' trabalho · 'HT' trabalho em feriado · 'F' folga/DSR · 'H' feriado não trabalhado.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit } from './schedule-policy.js?v=20261205-1';
+import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit } from './schedule-policy.js?v=analise-ciclo';
 
 export const MODELS = Object.freeze([
   { value: '1111100', label: 'Seg–Sex (folga sáb + dom)' },
