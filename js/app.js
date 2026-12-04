@@ -168,17 +168,14 @@ function render(){
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
-    h+='<th scope="col" class="dsr-col" title="DSR no ciclo'+(cycleTarget?' / meta do ciclo':'')+'">DSR ciclo</th><th scope="col" class="alert-col">Alerta</th></tr></thead><tbody>';
-    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+4)+'">Nenhum funcionário neste ciclo.</td></tr>';
+    h+='<th scope="col" class="dsr-col" title="DSR no ciclo'+(cycleTarget?' / meta do ciclo':'')+'">DSR ciclo</th></tr></thead><tbody>';
+    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+3)+'">Nenhum funcionário neste ciclo.</td></tr>';
     tEmps.forEach(e=>{
-      const an=analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget}),alerts=[];
-      if(an.dsr.missing)alerts.push('Faltam '+an.dsr.missing+' DSR');
-      days.filter(d=>inCycle(d)&&W(e.id,d)).forEach(d=>assessWork(e,d,W,S.settings.regras).restrictions.forEach(r=>alerts.push(r.short+' em '+fd(d).slice(0,5))));
+      const an=analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget});
       h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>';
       days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'';
         h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
-      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+cycleTarget:'')+'</td>'
-        +'<td class="alert-col'+(alerts.length?' has-alert':'')+'" title="'+esc(alerts.join(' · '))+'">'+(alerts.length?esc(alerts[0])+(alerts.length>1?' <small>+'+(alerts.length-1)+'</small>':''):'')+'</td></tr>';
+      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+cycleTarget:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
   }else{

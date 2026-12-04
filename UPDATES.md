@@ -2,7 +2,7 @@
 
 ## 2026-12-04 — tabela do ciclo
 
-- Nova aba **Tabela** (ao lado de Mensal e Semanal): planilha do ciclo com uma linha por colaborador — Colaborador, Sexo, um dia por coluna (letra do dia da semana + número) só do dia 16 ao dia 15, DSR do ciclo (concedidos/meta) e Alerta (DSR faltando, 7º dia seguido, domingos seguidos). Códigos T, F, FE e ⛔; triângulo no canto quando há detalhe. Clicar na célula abre o lançamento; as setas passam de ciclo em ciclo.
+- Nova aba **Tabela** (ao lado de Mensal e Semanal): planilha do ciclo com uma linha por colaborador — Colaborador, Sexo, um dia por coluna (letra do dia da semana + número) só do dia 16 ao dia 15, DSR do ciclo (concedidos/meta). Códigos T, F, FE e ⛔; triângulo no canto quando há detalhe. Clicar na célula abre o lançamento; as setas passam de ciclo em ciclo.
 
 ## 2026-12-04 — ciclos no mês e Visualizar colorido
 

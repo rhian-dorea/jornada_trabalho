@@ -790,6 +790,3 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .cycle-sheet th.nm { position: sticky; left: 0; z-index: 2; }
 .cycle-sheet thead th.nm { z-index: 5; }
 .cycle-sheet .dsr-col { width: 62px; min-width: 62px; }
-.cycle-sheet .alert-col { min-width: 170px; max-width: 240px; padding: 0 8px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
-.cycle-sheet td.alert-col.has-alert { background: var(--vw-alert-bg, #fcf1f2); color: var(--vw-alert, #b3122e); font-weight: 700; }
-.cycle-sheet td.alert-col small { font-weight: 800; }
