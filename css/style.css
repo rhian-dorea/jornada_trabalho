@@ -482,7 +482,7 @@ td.h { background: var(--fb); }
 .pill.warn { border-color: #f0c9a8; background: var(--warn-bg); color: var(--warn); }
 .pill.bad { border-color: #efb6c3; background: var(--dgb); color: var(--dg); }
 .gen-panel { padding: 18px; }
-.gen-controls { display: grid; grid-template-columns: minmax(0, 2fr) 150px minmax(0, 1.4fr) 150px 160px; gap: 12px; }
+.gen-controls { display: grid; grid-template-columns: minmax(0, 1.6fr) 240px minmax(0, 1.4fr) 150px 160px; gap: 12px; }
 .gen-controls label { margin-top: 0; }
 .gen-ops { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; padding: 9px 12px; border: 1px solid var(--bd); border-radius: 11px; }
 .gen-ops legend { padding: 0 6px; color: var(--mut); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
@@ -500,7 +500,7 @@ td.h { background: var(--fb); }
 .gen-compare-box p { margin: 6px 0 10px; color: var(--tx); font-size: 13px; line-height: 1.5; }
 .gen-compare-table { border-collapse: collapse; font-size: 13px; }
 .gen-compare-table th, .gen-compare-table td { padding: 5px 12px; border-bottom: 1px solid var(--bd); text-align: left; }
-.gen-compare-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.gen-compare-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .gen-grid-panel { overflow: hidden; }
 .gen-grid { max-height: 70vh; overflow: auto; }
 .gen-grid:focus-visible { outline: 3px solid #79a8db; outline-offset: -3px; }
@@ -523,7 +523,7 @@ td.h { background: var(--fb); }
 .gen-grid td.v-erro { background: var(--dgb); color: var(--dg); box-shadow: inset 0 0 0 2px var(--dg); }
 .gen-grid td.v-aviso { box-shadow: inset 0 0 0 2px #d9893f; }
 .gen-grid td.sx.f { color: #9b3b78; font-weight: 700; }
-.gen-grid td.n { font-variant-numeric: tabular-nums; font-weight: 700; }
+.gen-grid td.num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .gen-grid td.al { min-width: 52px; font-weight: 700; }
 .gen-grid td.al.ok { color: var(--ok); }
 .gen-grid td.al.warn { color: var(--warn); }
@@ -531,7 +531,7 @@ td.h { background: var(--fb); }
 .gen-grid tr.cov td, .gen-grid tr.cov th { background: var(--soft); font-weight: 700; }
 .gen-grid tr.cov td.low { background: var(--dgb); color: var(--dg); }
 .gen-alerts { margin-top: 14px; }
-.gen-alerts h3 { margin: 0 0 6px; color: var(--navy); font-size: 15px; }
+.gen-alerts h3 { margin: 0 0 6px; color: #fff; font-size: 15px; }
 .gen-alerts ul { max-height: 260px; overflow: auto; margin: 0; padding: 10px 14px 10px 30px; border: 1px solid var(--bd); border-radius: 12px; background: var(--card); font-size: 13px; }
 .gen-alerts li { margin: 3px 0; }
 .gen-alerts li.erro { color: var(--dg); }
@@ -553,3 +553,103 @@ td.h { background: var(--fb); }
 .analysis-goal { display: block; margin-top: 3px; color: var(--warn); font-size: 11px; }
 @media (max-width: 1000px) { .gen-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .gen-controls { grid-template-columns: 1fr; } .gen-grid .nm { min-width: 150px; } }
+
+/* Identidade R2 Telecom: degradê azul-escuro, logos Claro e R2 e destaque vermelho. */
+:root { --r2-red: #e30613; --r2-deep: #050f2b; --r2-navy: #0a2257; --r2-blue: #14408c; }
+html { background-color: var(--r2-deep); }
+body {
+  min-height: 100vh;
+  background-color: var(--r2-deep);
+  background-image:
+    radial-gradient(900px 520px at 100% -10%, rgba(38, 98, 200, .38), transparent 65%),
+    radial-gradient(700px 480px at -10% 110%, rgba(20, 64, 140, .45), transparent 65%),
+    linear-gradient(160deg, var(--r2-deep) 0%, var(--r2-navy) 50%, #0e2f6e 100%);
+  background-attachment: fixed;
+}
+header {
+  background: linear-gradient(115deg, rgba(3, 10, 30, .92), rgba(10, 34, 87, .85) 55%, rgba(20, 64, 140, .8));
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .28);
+}
+header { position: relative; min-height: 104px; overflow: hidden; }
+header > * { position: relative; z-index: 1; }
+/* Painel branco da logo, do canto esquerdo até a diagonal, com filete vermelho. */
+header::before, header::after {
+  position: absolute; top: 0; bottom: 0; left: 0; z-index: 0; content: '';
+  --logo-end: calc(max(24px, (100vw - 1380px) / 2 + 20px) + 178px);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 36px) 100%, 0 100%);
+}
+header::after { width: calc(var(--logo-end) + 10px); background: var(--r2-red); }
+header::before { z-index: 1; width: var(--logo-end); background: #fff; box-shadow: 0 0 30px rgba(0,0,0,.2); }
+header > .brand { z-index: 2; gap: 98px; }
+.nowrap { white-space: nowrap; }
+.brand-mark { display: flex; align-items: center; flex: none; }
+.brand-mark img { display: block; height: 62px; width: auto; }
+.brand-text h1, header h1 {
+  margin: 0;
+  font-family: Montserrat, "Segoe UI", Arial, sans-serif;
+  font-size: 27px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: .03em;
+}
+header p { margin-top: 6px; color: #aac0e2; font-size: 11.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+
+.main-nav, html[data-theme] body .main-nav.main-nav {
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(5, 15, 43, .6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+}
+.main-nav button, html[data-theme] body .main-nav button.main-nav-tab { color: #b9cbe8; background: transparent; }
+.main-nav button:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.main-nav button.active { color: #fff; }
+.main-nav button.active::after { background: var(--r2-red); }
+
+.page-heading h2 { color: #fff; }
+.page-heading p { color: #b9cbe8; }
+.page-heading .eyebrow { color: #ff6b74; }
+.panel { border-color: rgba(255, 255, 255, .1); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
+
+#ovLogin, #ovPassword {
+  background:
+    radial-gradient(900px 520px at 100% -10%, rgba(38, 98, 200, .4), transparent 65%),
+    linear-gradient(160deg, var(--r2-deep) 0%, var(--r2-navy) 55%, #0e2f6e 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.login-box { width: min(440px, 100%); padding: 30px; }
+.login-brand { display: grid; justify-items: center; gap: 12px; margin-bottom: 8px; text-align: center; }
+.login-logo { display: block; height: 78px; width: auto; margin-bottom: 4px; }
+.login-brand h2 { margin: 4px 0 0; color: var(--r2-navy); font-family: Montserrat, "Segoe UI", Arial, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: .03em; }
+.brand-accent { width: 48px; height: 4px; border-radius: 4px; background: var(--r2-red); }
+.login-brand p { margin: 0; color: var(--mut); }
+.login-box > div[style] { margin-top: 18px !important; }
+.login-box button.p { flex: 1; }
+html:not([data-theme="dark"]) .login-box button.p { background: var(--r2-navy); border-color: var(--r2-navy); }
+html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-red); color: #fff; }
+
+/* Quando o cabeçalho quebra em duas linhas, a logo fica em um cartão branco. */
+@media (max-width: 1120px) {
+  header { min-height: 0; }
+  header::before, header::after { display: none; }
+  header > .brand { gap: 18px; }
+  .brand-mark { padding: 9px 14px; border-radius: 12px; background: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.25); }
+  .brand-mark img { height: 46px; }
+  .brand-text h1, header h1 { font-size: 23px; }
+}
+@media (max-width: 760px) {
+  header { padding: 14px 16px; }
+  header > .brand { gap: 14px; }
+  .brand-mark { padding: 8px 12px; border-radius: 10px; }
+  .brand-mark img { height: 38px; }
+  .brand-text h1, header h1 { font-size: 17px; }
+  header p { margin-top: 4px; font-size: 10px; letter-spacing: .12em; }
+}
+@media (max-width: 420px) {
+  .brand-text h1, header h1 { font-size: 15px; letter-spacing: .02em; }
+  .login-box { padding: 22px; }
+  .login-logo { height: 64px; }
+  .login-brand h2 { font-size: 19px; }
+}

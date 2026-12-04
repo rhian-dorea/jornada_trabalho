@@ -21,6 +21,11 @@
 - Feriados estaduais e municipais cadastráveis em `config_escala.feriados`; não contam como DSR.
 - Testes JavaScript aprovados (ver `npm test`). Migração 017 validada em PostgreSQL 17 descartável, nos schemas completo (001–017, com os testes de setor) e legado, incluindo os casos de dezembro, o regime compensatório, a publicação em lote com troca folga↔trabalho, a importação e o rollback.
 
+## 2026-12-04 — identidade visual R2 Telecom
+
+- Título **CONTROLE JORNADA R2 TELECOM** maior, em Montserrat, no cabeçalho, no login e na aba do navegador. Somente a logo R2, em painel branco com corte diagonal e filete vermelho; em telas menores, em cartão branco. O nome da empresa salvo no banco deixa de substituir o título; nenhum dado foi alterado.
+- Fundo em degradê azul-escuro em todo o site e no login, com destaques em vermelho R2. Cartões, calendário e formulários continuam brancos.
+- Alteração somente visual: regras, contagens e gravações preservadas. 37 testes JavaScript aprovados; telas conferidas no computador e no celular.
 
 ## 2026-12-04 — login geral cadastra funcionários
 

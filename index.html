@@ -3,13 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Controle de Escalas e DSR</title>
-<link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
-<link rel="stylesheet" href="./css/style.css?v=setor-017-1">
+<title>Controle Jornada R2 Telecom</title>
+<link rel="icon" type="image/png" href="./assets/logo-r2.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="./css/style.css?v=r2-017-1">
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo"><img id="brandLogo" src="./assets/mark.svg" alt=""></div><div><h1 id="brandName">Controle de Escalas e DSR</h1><p>Planejamento de equipes</p></div></div>
+  <div class="brand"><div class="brand-mark"><img src="./assets/logo-r2.png" alt="R2 Telecom"></div><div class="brand-text"><h1 id="brandName">CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h1><p>Planejamento de equipes</p></div></div>
   <div class="head-actions"><span id="sync" role="status">Aguardando conexão</span><span id="user"></span><button id="bReload" hidden>Atualizar</button><button id="bOut" hidden>Sair</button></div>
 </header>
 <nav class="main-nav" id="mainNav" aria-label="Navegação principal" hidden>
@@ -30,7 +33,7 @@
     </section>
   </div>
   <section class="page-section" id="generatorPage" hidden>
-    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Escolha a equipe, o mês e o modelo de operação. O sistema distribui as folgas, confere as regras e só publica o que estiver dentro delas.</p></div><div class="page-heading-actions"><button id="bImport" hidden>Importar funcionários (.xlsx)</button></div></div>
+    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Escolha a equipe, o ciclo e o modelo de operação. O sistema distribui as folgas, confere as regras e só publica o que estiver dentro delas.</p></div><div class="page-heading-actions"><button id="bImport" hidden>Importar funcionários (.xlsx)</button></div></div>
     <div id="genRegime" class="gen-regime" aria-label="Regras ativas"></div>
     <section class="panel gen-panel">
       <div class="gen-controls">
@@ -65,9 +68,9 @@
 <div class="ov" id="ovImport"><div class="box import-box" role="dialog" aria-modal="true" aria-labelledby="iT"><div class="modal-heading"><div><span class="eyebrow">Funcionários</span><h2 id="iT">Importar planilha de ativos</h2></div><button class="icon-button" data-close="ovImport" aria-label="Fechar">×</button></div><p>Formato da planilha <b>ATIVOS CLARO BAHIA</b>: são lidas as colunas <b>Acesso</b> (matrícula), <b>Nome</b>, <b>Função</b>, <b>SETOR</b> e <b>Municipio</b>, de todas as abas. O município define os feriados municipais de cada pessoa. A filial vem da coluna Filial ou do nome da aba ("ATIVOS R2T ITABUNA" vira ITB), e a equipe vira "FILIAL · SETOR". Centro de custo, CPF, RG e as demais colunas são ignorados e não saem do seu computador. <b>Acrescente uma coluna "Sexo" (M/F)</b> na planilha antes de importar, ou preencha abaixo: quem ficar sem sexo não é importado. Quem já existe (mesmo Acesso, ou mesmo nome e equipe) é atualizado.</p><label for="iFile">Arquivo .xlsx</label><input id="iFile" type="file" accept=".xlsx,.xls,.csv"><div id="iSummary" class="import-summary" aria-live="polite"></div><div id="iPreview" class="import-preview"></div><div class="modal-footer"><button data-close="ovImport">Cancelar</button><button class="p" id="iConfirm" disabled>Importar</button></div></div></div>
 
 <div id="toast" role="status" aria-live="polite"></div>
-<div class="ov" id="ovLogin" style="display:flex"><form class="box" id="loginForm"><h2>Acessar Controle de Escalas</h2><p>Entre com sua conta autorizada.</p><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
-<div class="ov" id="ovPassword"><form class="box" id="passwordForm"><h2>Definir nova senha</h2><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
+<div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
+<div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=setor-017-1"></script>
+<script type="module" src="./js/app.js?v=r2-017-1"></script>
 </body>
 </html>

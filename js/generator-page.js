@@ -163,7 +163,7 @@ export function initGenerator(ctx) {
         return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
       }).join('');
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
-      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="n">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
     const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inPeriod ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
     $('#gGrid').innerHTML = `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
@@ -179,7 +179,7 @@ export function initGenerator(ctx) {
   function renderCompare() {
     if (G.variants.length < 2) { $('#gCompare').innerHTML = ''; return; }
     const diff = compareSchedules(G.variants[0].result, G.variants[1].result);
-    const rows = diff.days.map(d => `<tr><td>${pad(d.date.getDate())}/${pad(d.date.getMonth() + 1)} (${DWN[(d.date.getDay() + 6) % 7]})</td><td class="n">${d.base}</td><td class="n">${d.other}</td><td class="n">${d.other - d.base}</td></tr>`).join('');
+    const rows = diff.days.map(d => `<tr><td>${pad(d.date.getDate())}/${pad(d.date.getMonth() + 1)} (${DWN[(d.date.getDay() + 6) % 7]})</td><td class="num">${d.base}</td><td class="num">${d.other}</td><td class="num">${d.other - d.base}</td></tr>`).join('');
     $('#gCompare').innerHTML = `<div class="panel gen-compare-box"><span class="eyebrow">Comparação dezembro/2026</span>`
       + `<p><b>Só a lei</b>: 2 DSR em cada semana (Portaria 2.041, art. 4º, § 1º). Em 16–31/12 caem 4 DSR + o Natal; as folgas de 2 e 3/1 pertencem à semana de 28/12 a 3/1.<br>`
       + `<b>Meta da empresa</b>: a mesma escala com <b>+${diff.extraFolgas}</b> folga(s), uma por pessoa, no dia menos carregado de 28 a 31/12. É política interna, não exigência da Portaria.</p>`
