@@ -78,6 +78,8 @@ function info(e,d){
   if(blocked.length)return{c:'blocked',t:'⛔ Descanso obrigatório',detail:blocked.map(r=>r.short).join(' · ')};
   return{c:'z',t:'—',detail:''};
 }
+const SHEET_WD=['D','S','T','Q','Q','S','S'];
+const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'F',h:'FE',blocked:'⛔',z:''};
 const CELL_SHORT={t:'Trabalho',f:'Folga',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
 const visibleOn=d=>S.emps.filter(e=>e.ativo||st(e.id,d));
 const teamColors=['#173b69','#2d5c91','#426e8c','#58628c','#3c7182'];
@@ -154,6 +156,31 @@ function render(){
         +'<button type="button" class="day-action view" data-act="view" data-day="'+key(d)+'" aria-label="Visualizar funcionários salvos em '+fd(d)+': '+working.length+' trabalhando, '+off.length+' de folga">Visualizar</button></div></div>';
     }
     $('#view').innerHTML=h+'</div>';
+  }else if(mode==='t'){
+    // Tabela do ciclo no formato da planilha: semanas cheias de segunda a domingo em volta do ciclo (16 a 15).
+    const cycle=cycleStartingIn(D),s0=add(cycle.start,-mondayOffset(cycle.start)),last=add(cycle.end,6-mondayOffset(cycle.end));from=s0;to=last;
+    $('#ttl').textContent='Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
+    const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
+    const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
+    const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
+    const tEmps=S.emps.filter(e=>e.ativo||days.some(d=>st(e.id,d)));
+    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>F</b> Folga <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· colunas apagadas ficam fora do ciclo · passe o mouse para ver o detalhe</span></p>'
+      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
+    days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
+      h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
+    h+='<th scope="col" class="dsr-col" title="DSR no ciclo'+(cycleTarget?' / meta do ciclo':'')+'">DSR ciclo</th><th scope="col" class="alert-col">Alerta</th></tr></thead><tbody>';
+    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+4)+'">Nenhum funcionário neste ciclo.</td></tr>';
+    tEmps.forEach(e=>{
+      const an=analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget}),alerts=[];
+      if(an.dsr.missing)alerts.push('Faltam '+an.dsr.missing+' DSR');
+      days.filter(d=>inCycle(d)&&W(e.id,d)).forEach(d=>assessWork(e,d,W,S.settings.regras).restrictions.forEach(r=>alerts.push(r.short+' em '+fd(d).slice(0,5))));
+      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>';
+      days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'';
+        h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
+      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+cycleTarget:'')+'</td>'
+        +'<td class="alert-col'+(alerts.length?' has-alert':'')+'" title="'+esc(alerts.join(' · '))+'">'+(alerts.length?esc(alerts[0])+(alerts.length>1?' <small>+'+(alerts.length-1)+'</small>':''):'')+'</td></tr>';
+    });
+    $('#view').innerHTML=h+'</tbody></table></div>';
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
@@ -183,8 +210,8 @@ function render(){
     }
     $('#view').innerHTML=h+'</div>';
   }
-  $('#tM').className=mode==='m'?'on':'';$('#tW').className=mode==='w'?'on':'';
-  $('#tM').setAttribute('aria-pressed',String(mode==='m'));$('#tW').setAttribute('aria-pressed',String(mode==='w'));
+  for(const [id,value] of [['tM','m'],['tT','t'],['tW','w']]){$('#'+id).className=mode===value?'on':'';$('#'+id).setAttribute('aria-pressed',String(mode===value))}
+  $('.lg').hidden=mode==='t';
   /* Somente irregularidades reais permanecem visíveis; a validação continua no banco. */
   const A=[];
   S.emps.forEach(e=>{for(let d=from;+d<=+to;d=add(d,1)){
@@ -198,7 +225,7 @@ function render(){
 
 function bounds(){
   let first,last;
-  if(mode==='m'){
+  if(mode!=='w'){
     const f=new Date(D.getFullYear(),D.getMonth(),1), e=new Date(D.getFullYear(),D.getMonth()+1,0),cycleEnd=cycleStartingIn(D).end;
     // Carrega também o ciclo que começa neste mês (análise individual), até o domingo da última semana.
     const end=cycleEnd>e?cycleEnd:e;
@@ -466,9 +493,9 @@ const canGenerate=()=>['gestor','administrador','geral'].includes(role);
 const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}),refresh,toast,explain});
 $('#bNewEmployee').onclick=()=>{resetForm();$('#employeeFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fN').focus({preventScroll:true})};
 $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEventListener('change',renderEmployees);
-$('#tM').onclick=()=>{mode='m';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
-$('#pv').onclick=()=>{D=mode==='m'?new Date(D.getFullYear(),D.getMonth()-1,1):add(D,-7);refresh()};
-$('#nx').onclick=()=>{D=mode==='m'?new Date(D.getFullYear(),D.getMonth()+1,1):add(D,7);refresh()};
+$('#tM').onclick=()=>{mode='m';refresh()};$('#tT').onclick=()=>{mode='t';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
+$('#pv').onclick=()=>{D=mode!=='w'?new Date(D.getFullYear(),D.getMonth()-1,1):add(D,-7);refresh()};
+$('#nx').onclick=()=>{D=mode!=='w'?new Date(D.getFullYear(),D.getMonth()+1,1):add(D,7);refresh()};
 $('#td').onclick=()=>{D=today();refresh()};$('#bReload').onclick=refresh;
 $('#bCan').onclick=resetForm;
 $('#fR').addEventListener('change',()=>{updateOtherRoleVisibility();if(!$('#otherRoleWrap').hidden)$('#fROther').focus()});

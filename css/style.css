@@ -767,3 +767,29 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .view-tag.tag-dias { --tag: var(--vw-alert); --tag-bg: var(--vw-alert-bg); }
 .view-tag.tag-domingo, .view-tag.tag-domingo-aviso { --tag: var(--vw-sun); --tag-bg: var(--vw-sun-bg); }
 .view-tag.tag-semana { --tag: var(--vw-week); --tag-bg: var(--vw-week-bg); }
+
+/* Tabela do ciclo (aba Tabela): planilha com um colaborador por linha e os dias do ciclo em colunas. */
+.sheet-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; color: var(--mut); font-size: 11px; font-weight: 650; }
+.sheet-legend b { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 3px; background: var(--tb); color: var(--tbt); text-align: center; font-weight: 800; }
+.sheet-legend b:nth-of-type(2) { background: var(--fb); color: var(--fbt); }
+.sheet-legend b:nth-of-type(3) { background: var(--holiday-bg); color: var(--holiday-text); }
+.sheet-legend b.x { background: var(--dgb); color: var(--dg); }
+.cycle-sheet-wrap { overflow: auto; max-width: 100%; max-height: min(74vh, 900px); border: 1px solid var(--bd); border-radius: 12px; background: var(--card); }
+.cycle-sheet { min-width: 0; }
+.cycle-sheet th, .cycle-sheet td { height: 24px; }
+.cycle-sheet th.day-col, .cycle-sheet td.c { width: 30px; min-width: 30px; max-width: 30px; padding: 0; text-align: center; font-size: 10.5px; }
+.cycle-sheet th.day-col { padding: 4px 0; color: var(--mut); font-size: 9.5px; line-height: 1.15; letter-spacing: 0; }
+.cycle-sheet th.day-col b { display: block; color: var(--navy); font-size: 11px; }
+.cycle-sheet th.day-col.wkd, .cycle-sheet td.c.z.wkd { background: var(--weekend); }
+.cycle-sheet th.day-col.holiday-col { background: var(--holiday-bg); }
+.cycle-sheet th.day-col.today-col { background: var(--tb); box-shadow: inset 0 3px 0 var(--navy2); }
+.cycle-sheet .out-cycle { opacity: .4; }
+.cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a, #14408c); }
+.cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a, #14408c); }
+.cycle-sheet .sx-col { width: 40px; min-width: 40px; text-align: center; font-weight: 700; color: var(--mut); }
+.cycle-sheet th.nm { position: sticky; left: 0; z-index: 2; }
+.cycle-sheet thead th.nm { z-index: 5; }
+.cycle-sheet .dsr-col { width: 62px; min-width: 62px; }
+.cycle-sheet .alert-col { min-width: 170px; max-width: 240px; padding: 0 8px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
+.cycle-sheet td.alert-col.has-alert { background: var(--vw-alert-bg, #fcf1f2); color: var(--vw-alert, #b3122e); font-weight: 700; }
+.cycle-sheet td.alert-col small { font-weight: 800; }

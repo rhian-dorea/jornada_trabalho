@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-04 — tabela do ciclo
+
+- Nova aba **Tabela** (ao lado de Mensal e Semanal): planilha do ciclo com uma linha por colaborador — Colaborador, Sexo, um dia por coluna (letra do dia da semana + número) da segunda antes do dia 16 ao domingo depois do dia 15, DSR do ciclo (concedidos/meta) e Alerta (DSR faltando, 7º dia seguido, domingos seguidos). Códigos T, F, FE e ⛔; colunas fora do ciclo apagadas; triângulo no canto quando há detalhe. Clicar na célula abre o lançamento; as setas passam de ciclo em ciclo.
+
 ## 2026-12-04 — ciclos no mês e Visualizar colorido
 
 - Visão mensal: cada ciclo da escala (16 a 15, conforme `cycleStartDay`) tem um tom de fundo e uma faixa em relevo no topo dos dias, alternando marinho R2 e bronze; o dia 16 leva a etiqueta "Início de ciclo" e o dia 15, "Fim de ciclo", na cor do ciclo, além de uma borda lateral. Legenda acima do calendário com as datas de cada ciclo. Os botões Adicionar/Visualizar descem para duas linhas quando o dia fica estreito.
