@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-04 — DSR exato no ciclo
+
+- O gerador fecha cada pessoa com exatamente ⌈dias do ciclo × 2 ÷ 7⌉ DSR (16/12–15/01: 9). A folga excedente da semana que atravessa o fim do ciclo é levada para o ciclo seguinte (a semana mantém 2 DSR); quem fica abaixo ganha uma folga no dia menos carregado; semana com 3 DSR perde a folga a mais sem baixar a meta de dezembro.
+- Configurável em `config_escala.regras.dsr_ciclo` (`exato`, padrão, ou `livre`). A conferência avisa quem não fechar no alvo por causa de ajustes manuais. O resumo mostra a fórmula como "alvo do ciclo".
+
 ## 2026-12-04 — gestor por matrícula (migração 018)
 
 - Nova tabela `gestores` e coluna `funcionarios.gestor_id`. Cada gestor pode ter um login; o perfil `gestor` passa a ver e alterar a escala **somente** dos funcionários ligados a ele, em qualquer setor. Administrador, geral e consulta continuam como antes.

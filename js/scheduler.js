@@ -157,6 +157,69 @@ export function applyPeriodGoal(result, ranges, fixed = () => null) {
   return { ...result, codes, added };
 }
 
+/**
+ * Ajusta cada pessoa para fechar o ciclo com exatamente `target` DSR (política da empresa, ⌈dias × 2 ÷ 7⌉).
+ * Nunca tira DSR de uma semana (a lei exige 2 por semana): só MOVE folgas entre a parte de dentro e a de
+ * fora do ciclo nas semanas que atravessam a borda (ex.: 11–17/01 → a folga de 14/01 vai para 16/01).
+ * Se faltar DSR e não houver o que mover, acrescenta uma folga (folga a mais é sempre permitida).
+ * Não mexe em dias fixados, feriados, dias anteriores a 16/12/2026 nem faz trabalhar em dia sem operação;
+ * nunca cria mais de 6 dias seguidos e não tira folga de domingo.
+ * protect: metas por período que não podem cair abaixo do mínimo (ex.: 5 DSR de 16 a 31/12).
+ */
+export function fitCycleTarget(result, target, { fixed = () => null, history = () => '', protect = [] } = {}) {
+  const { days, employees } = result, codes = result.codes.map(row => [...row]), op = parseOps(result.ops || '1111111');
+  const weeks = Array.from({ length: days.length / 7 }, (_, w) => Array.from({ length: 7 }, (_, i) => w * 7 + i));
+  const boundary = weeks.filter(ix => ix.some(i => days[i].inPeriod) && ix.some(i => !days[i].inPeriod));
+  const unmet = [];
+  let moved = 0, added = 0;
+  // Pessoas sem trabalhar em cada dia: a folga acrescentada vai para o dia menos carregado.
+  const load = days.map((_, i) => codes.filter(row => !isWork(row[i])).length);
+  employees.forEach((e, pi) => {
+    const row = codes[pi], startRun = seed(e.id, days[0].date, history).run;
+    const free = i => !fixed(e.id, days[i].key) && !holidayFor(days[i].date, e.municipio) && days[i].date >= CHANGE_DATE;
+    const count = () => days.reduce((n, d, i) => n + (d.inPeriod && row[i] === 'F' ? 1 : 0), 0);
+    const runOk = () => { let r = startRun; for (const c of row) { r = isWork(c) ? r + 1 : 0; if (r > 6) return false; } return true; };
+    const trySwap = (fromList, toList) => {
+      for (const a of fromList) for (const b of toList) {
+        row[a] = 'T'; row[b] = 'F';
+        if (runOk()) return true;
+        row[a] = 'F'; row[b] = 'T';
+      }
+      return false;
+    };
+    const inRange = (r, i) => days[i].date >= r.from && days[i].date <= r.to;
+    const keepsGoals = i => protect.every(r => !inRange(r, i) ||
+      days.filter((d, j) => d.inPeriod && inRange(r, j) && row[j] === 'F').length - 1 >= r.required);
+    // Sobrou DSR no ciclo: (1) leva a folga para o lado de fora da semana de borda;
+    // (2) senão, tira a folga a mais de uma semana que tem 3 ou mais (ela continua com 2).
+    while (count() > target) {
+      let ok = boundary.some(ix => trySwap(
+        ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && days[i].dow !== 6 && keepsGoals(i)).reverse(),
+        ix.filter(i => !days[i].inPeriod && row[i] === 'T' && free(i))));
+      if (!ok) {
+        const surplus = weeks.filter(ix => ix.filter(i => row[i] === 'F').length > 2).flatMap(ix =>
+          ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && days[i].dow !== 6 && op[days[i].dow] && keepsGoals(i)));
+        for (const i of surplus.reverse()) { row[i] = 'T'; if (runOk()) { ok = true; load[i]--; break; } row[i] = 'F'; }
+      }
+      if (!ok) break;
+      moved++;
+    }
+    // Faltou DSR no ciclo: traz uma folga de fora (dia com operação) ou acrescenta uma folga a mais.
+    while (count() < target) {
+      let ok = boundary.some(ix => trySwap(
+        ix.filter(i => !days[i].inPeriod && row[i] === 'F' && free(i) && op[days[i].dow] && days[i].dow !== 6),
+        ix.filter(i => days[i].inPeriod && row[i] === 'T' && free(i))));
+      if (ok) { moved++; continue; }
+      const options = days.map((d, i) => i).filter(i => days[i].inPeriod && row[i] === 'T' && free(i));
+      if (!options.length) break;
+      const extra = options.reduce((a, b) => load[b] < load[a] || (load[b] === load[a] && b > a) ? b : a);
+      row[extra] = 'F'; load[extra]++; added++;
+    }
+    if (count() !== target) unmet.push(e.id);
+  });
+  return { ...result, codes, cycleTarget: target, moved, addedForTarget: added, unmet };
+}
+
 // Escala final do mês: regra semanal + metas que bloqueiam (regime compensatório ou meta obrigatória).
 export function buildSchedule(options) {
   const base = generateSchedule(options), policy = options.policy || getDsrPolicy();
@@ -169,7 +232,7 @@ export function buildSchedule(options) {
  * marcação por célula, cobertura diária e contagem de DSR no mês.
  */
 export function validateSchedule({ employees, days, codes, ops = '1111111', holidayOff = true, minPerDay = 0,
-  history = () => '', policy = getDsrPolicy() }) {
+  history = () => '', policy = getDsrPolicy(), cycleTarget = null }) {
   const op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4, { start, end } = periodOf(days);
   const issues = employees.map(() => []), flags = codes.map(row => row.map(() => ''));
   const mark = (pi, i, level) => { if (flags[pi][i] !== 'erro') flags[pi][i] = level; };
@@ -225,6 +288,10 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   const lowDays = days.map((d, i) => minPerDay > 0 && d.inPeriod && op[d.dow] === 1 && !(d.holiday && holidayOff) && coverage[i] < minPerDay);
   // Total de DSR no período (ciclo): informativo; o que bloqueia é a regra semanal.
   const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
+  // DSR exato no ciclo (política da empresa): aviso para quem não fechou no alvo.
+  if (cycleTarget) dsrCount.forEach((n, pi) => {
+    if (n !== cycleTarget) issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)` });
+  });
   const general = [];
   // Até 8h24 (42h em 5 dias) é a jornada adotada com base na liminar do STF: informada no topo, não é problema da escala.
   if (policy.jornadaMin > 504) general.push({ level: 'aviso', text: `Jornada acima de 8h24 por dia (${Math.floor(policy.jornadaMin / 60)}h${pad(policy.jornadaMin % 60)}): 5 dias passam de 42h por semana. Revise a jornada em config_escala.` });

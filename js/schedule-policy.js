@@ -7,7 +7,8 @@ export const uses5x2 = date => date >= CHANGE_DATE;
 // 'compensatorio' só com convenção ou acordo coletivo (art. 4º, §§ 3º e 4º).
 // metaDez: meta interna 1+1+5 de dezembro/2026 — 'obrigatoria', 'aviso' ou 'off'.
 // cycleStartDay: dia em que começa o ciclo da escala (16 → ciclo de 16 a 15 do mês seguinte; 1 → mês do calendário).
-export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
+// cycleDsr: 'exato' = cada pessoa fecha o ciclo com ⌈dias × 2 ÷ 7⌉ DSR (política da empresa); 'livre' = só a regra semanal.
+export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16, cycleDsr: 'exato' });
 
 export function normalizePolicy(value = {}) {
   const minutes = Number(value.jornadaMin), cycle = Number(value.cycleStartDay);
@@ -16,7 +17,8 @@ export function normalizePolicy(value = {}) {
     metaDez: ['obrigatoria', 'aviso', 'off'].includes(value.metaDez) ? value.metaDez : DEFAULT_POLICY.metaDez,
     comercio: value.comercio === true || value.comercio === 'true',
     jornadaMin: Number.isInteger(minutes) && minutes >= 240 && minutes <= 600 ? minutes : DEFAULT_POLICY.jornadaMin,
-    cycleStartDay: Number.isInteger(cycle) && cycle >= 1 && cycle <= 28 ? cycle : DEFAULT_POLICY.cycleStartDay
+    cycleStartDay: Number.isInteger(cycle) && cycle >= 1 && cycle <= 28 ? cycle : DEFAULT_POLICY.cycleStartDay,
+    cycleDsr: value.cycleDsr === 'livre' ? 'livre' : 'exato'
   };
 }
 
@@ -100,3 +102,7 @@ export function periodRanges(start, end, kind = 'enforced', current = policy) {
   }
   return out;
 }
+
+// DSR do ciclo pela fórmula da Portaria aplicada aos dias do ciclo: ⌈dias × 2 ÷ 7⌉ (31 dias → 9).
+export const cycleDsrTarget = (start, end) =>
+  Math.ceil((Math.round((end - start) / 86400000) + 1) * 2 / 7);

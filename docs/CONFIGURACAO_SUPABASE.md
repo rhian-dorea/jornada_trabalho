@@ -29,6 +29,7 @@
     - Se houver ACT/CCT com regime compensatório: `update public.config_escala set regras = regras || '{"regime_dsr":"compensatorio"}' where id = 1;`
     - Para tornar a meta de dezembro obrigatória: `update public.config_escala set regras = regras || '{"meta_dez_2026":"obrigatoria"}' where id = 1;`
     - Ciclo da escala: o padrão é do dia 16 ao dia 15 (`"dia_inicio_ciclo":16`). Para usar o mês do calendário: `... || '{"dia_inicio_ciclo":1}'`.
+    - DSR no ciclo: o padrão fecha cada pessoa com ⌈dias × 2 ÷ 7⌉ (`"dsr_ciclo":"exato"`). Para deixar só a regra semanal: `... || '{"dsr_ciclo":"livre"}'`.
     - Comércio (domingo a cada 3 semanas): `... || '{"comercio":true}'`. Jornada de 8h24: `... || '{"jornada_min":504}'` (só gera aviso de que depende de negociação).
     - Valores inválidos são recusados pelo banco. A tela relê a configuração em até um minuto ou ao clicar em **Atualizar**.
 11. **Reverter, se preciso.** **SQL Editor → New query**, cole [`sql/017_rollback.sql`](../sql/017_rollback.sql) e clique em **Run**. Ele volta ao comportamento da 013 sem apagar funcionários nem jornadas. Restaure o backup do passo 1 somente se dados tiverem sido afetados.
