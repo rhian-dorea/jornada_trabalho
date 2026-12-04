@@ -5,7 +5,7 @@ export function scheduleConfigFrom(row) {
   const rules = row?.regras || {};
   return {
     installed: Boolean(row),
-    policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: rules.dia_inicio_ciclo }),
+    policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: rules.dia_inicio_ciclo, cycleDsr: rules.dsr_ciclo }),
     feriados: Array.isArray(row?.feriados) ? row.feriados : []
   };
 }

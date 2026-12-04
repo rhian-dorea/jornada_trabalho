@@ -1,8 +1,8 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=gestor-018';
-import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=20261205-1';
-import { getDsrPolicy, periodRanges, cycleFor, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
+import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=dsr-ciclo-exato';
+import { getDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
@@ -68,7 +68,8 @@ export function initGenerator(ctx) {
       : 'Compensatório (ACT/CCT): média de 2 DSR por semana no mês e no máximo 6 dias seguidos';
     const meta = { aviso: 'aviso (não bloqueia)', obrigatoria: 'obrigatória', off: 'desligada' }[p.metaDez];
     $('#genRegime').innerHTML = `<span class="pill"><b>Regime:</b> ${esc(regime)}</span><span class="pill"><b>Meta dez/26 (1+1+5):</b> ${meta}</span>`
-      + `<span class="pill"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}</span>`
+      + `<span class="pill" title="${p.jornadaMin > 480 ? 'Acima de 8h por dia sem acordo coletivo: base na liminar do STF (ADIs 8041/8042), que ainda pode mudar no julgamento.' : ''}"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}${p.jornadaMin === 504 ? ' · 42h/semana (liminar STF)' : ''}</span>`
+      + `<span class="pill" title="${p.cycleDsr === 'exato' ? 'Política da empresa: cada pessoa fecha o ciclo com ⌈dias × 2 ÷ 7⌉ DSR. A folga que sobra na semana que atravessa o fim do ciclo vai para o ciclo seguinte (a semana continua com 2 DSR).' : 'Só a regra semanal: o total do ciclo varia por pessoa.'}"><b>DSR no ciclo:</b> ${p.cycleDsr === 'exato' ? 'exato pela fórmula' : 'livre'}</span>`
       + (p.comercio ? '<span class="pill">Comércio: domingo a cada 3 semanas</span>' : '')
       + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>');
   }
@@ -106,16 +107,20 @@ export function initGenerator(ctx) {
       const opts = { employees, start: cycle.start, end: cycle.end, ops: G.ops, preferTogether: $('#gTogether').checked,
         holidayOff: $('#gHoliday').checked, minPerDay: Number($('#gMin').value) || 0, fixed: fixed(days), history };
       const p = getDsrPolicy();
+      // DSR exato no ciclo (padrão): cada pessoa fecha com ⌈dias × 2 ÷ 7⌉, movendo folgas nas semanas de borda.
+      const target = p.cycleDsr === 'exato' ? cycleDsrTarget(cycle.start, cycle.end) : null;
+      const fit = (r, protect = []) => target ? fitCycleTarget(r, target, { fixed: opts.fixed, history, protect }) : r;
+      G.target = target;
       // Meta da empresa de dez/2026 (5 DSR em 16–31/12): só aparece no ciclo que a contém inteira.
       const goals = periodRanges(cycle.start, cycle.end, 'company').filter(r => r.from.getFullYear() === 2026 && r.from.getMonth() === 11 && r.from.getDate() === 16);
       if (goals.length && p.regime === 'semanal') {
-        const law = generateSchedule(opts), meta = applyPeriodGoal(law, goals, opts.fixed);
-        G.variants = [{ name: 'Só a lei (4 DSR em 16–31)', short: 'so-a-lei', result: { ...law, added: 0 } },
+        const law = fit({ ...generateSchedule(opts), added: 0 }), meta = fit(applyPeriodGoal(law, goals, opts.fixed), goals);
+        G.variants = [{ name: 'Só a lei (4 DSR em 16–31)', short: 'so-a-lei', result: law },
           { name: 'Meta da empresa (5 DSR em 16–31)', short: 'meta-empresa', result: meta }];
         if (G.active > 1 || !G.variants[G.active] || !G.compared) G.active = p.metaDez === 'obrigatoria' ? 1 : 0;
         G.compared = true;
       } else {
-        G.variants = [{ name: 'Escala', short: 'escala', result: buildSchedule(opts) }];
+        G.variants = [{ name: 'Escala', short: 'escala', result: fit(buildSchedule(opts)) }];
         G.active = 0; G.compared = false;
       }
       G.opts = opts;
@@ -126,7 +131,7 @@ export function initGenerator(ctx) {
   }
 
   function check(result) {
-    return validateSchedule({ ...result, ops: G.opts.ops, holidayOff: G.opts.holidayOff, minPerDay: G.opts.minPerDay, history });
+    return validateSchedule({ ...result, ops: G.opts.ops, holidayOff: G.opts.holidayOff, minPerDay: G.opts.minPerDay, history, cycleTarget: G.target });
   }
 
   function renderEmpty() {
@@ -146,12 +151,16 @@ export function initGenerator(ctx) {
     }).join('');
     const withErr = v.issues.filter(list => list.some(x => x.level === 'erro')).length;
     const withWarn = v.issues.filter(list => list.some(x => x.level === 'aviso') && !list.some(x => x.level === 'erro')).length;
-    const avg = employees.length ? v.dsrCount.reduce((a, b) => a + b, 0) / employees.length : 0;
+    const totalDsr = v.dsrCount.reduce((a, b) => a + b, 0), avg = employees.length ? totalDsr / employees.length : 0;
+    // Referência da fórmula da Portaria (dias × 2 ÷ 7, arredondado para cima). Só informativa: sem ACT/CCT vale 2 DSR por semana.
+    const cycleDays = days.filter(d => d.inPeriod).length, formula = cycleDays * 2 / 7;
+    const br = (n, dec = 2) => n.toFixed(dec).replace('.', ',');
     $('#gSummary').innerHTML = `<span class="pill"><b>${employees.length}</b> pessoas</span>`
       + `<span class="pill ${withErr ? 'bad' : 'ok'}"><b>${withErr}</b> com erro</span>`
       + `<span class="pill ${withWarn ? 'warn' : ''}"><b>${withWarn}</b> só com aviso</span>`
       + `<span class="pill ${v.lowDays.some(Boolean) ? 'warn' : 'ok'}"><b>${v.lowDays.filter(Boolean).length}</b> dias abaixo do mínimo</span>`
-      + `<span class="pill"><b>${avg.toFixed(1).replace('.', ',')}</b> DSR médio no ciclo (informativo)</span>`
+      + `<span class="pill ${G.target ? 'ok' : ''}" title="Fórmula da Portaria MTE 2.041/2026, art. 4º, § 4º, aplicada aos dias do ciclo. ${G.target ? 'Configurado como alvo exato do ciclo (política da empresa).' : 'Só referência: sem acordo coletivo vale 2 DSR em cada semana.'}"><b>Fórmula:</b> ${cycleDays} dias × 2 ÷ 7 = ${br(formula)} → <b>${Math.ceil(formula)}</b> DSR ${G.target ? '(alvo do ciclo, cada pessoa)' : '(referência)'}</span>`
+      + `<span class="pill" title="Média do que o gerador distribuiu: total de DSR no ciclo dividido pelo número de pessoas. Varia por pessoa (8, 9 ou 10) conforme a última semana do ciclo cai dentro ou fora dele."><b>Média distribuída:</b> ${br(avg, 1)} DSR por pessoa (${totalDsr} DSR ÷ ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'})</span>`
       + (G.man.size ? `<span class="pill"><b>${G.man.size}</b> ajustes manuais</span>` : '');
     renderCompare();
     const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inPeriod ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo (informativo: a regra é 2 por semana)">DSR ciclo</th><th scope="col">Alertas</th></tr>`;
@@ -342,7 +351,6 @@ export function initGenerator(ctx) {
   return {
     show() {
       fillTeams(); renderRegime(); fillCycles();
-      $('#bImport').hidden = !['administrador', 'geral'].includes(ctx.state().role);
       if (G.variants.length) render();
     },
     refreshData() { fillTeams(); renderRegime(); fillCycles(); }

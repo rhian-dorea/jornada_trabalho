@@ -68,7 +68,7 @@ Sem acordo ou convenção coletiva, a partir de 16/12/2026 vale a **Portaria MTE
 
 **Feriados municipais por pessoa:** o cadastro guarda o município (coluna Municipio da planilha de ativos). Um feriado cadastrado com município vale só para quem trabalha lá; sem município, vale para todos.
 
-**Ciclo da escala: do dia 16 ao dia 15 do mês seguinte** (o primeiro é 16/12/2026 a 15/01/2027; `dia_inicio_ciclo` em `config_escala`). Gerar escala, exportação, publicação e análise individual trabalham por ciclo. O total de DSR do ciclo (8, 9 ou 10, conforme caem as semanas) é **informativo**: o que bloqueia continua sendo a semana de segunda a domingo, inclusive a que atravessa o fim do ciclo.
+**Ciclo da escala: do dia 16 ao dia 15 do mês seguinte** (o primeiro é 16/12/2026 a 15/01/2027; `dia_inicio_ciclo` em `config_escala`). Gerar escala, exportação, publicação e análise individual trabalham por ciclo. Por padrão (`dsr_ciclo: exato`), o gerador fecha **cada pessoa com exatamente ⌈dias × 2 ÷ 7⌉ DSR no ciclo** (31 dias → 9; 28 dias → 8): a folga que sobra na semana que atravessa o fim do ciclo vai para o ciclo seguinte, e quem fica abaixo ganha uma folga a mais. Isso é política da empresa; o que o banco bloqueia continua sendo 2 DSR em cada semana de segunda a domingo.
 
 Até 15/12/2026 continua a meta histórica de 4 DSR por mês. Em todos os casos, sete dias seguidos são bloqueados, mulheres não trabalham dois domingos seguidos e feriado não conta como DSR. Homens recebem aviso no 4º domingo seguido trabalhado (3º no comércio).
 

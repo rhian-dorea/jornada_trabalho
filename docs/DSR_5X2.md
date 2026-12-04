@@ -25,7 +25,10 @@ Semanas do ciclo 1:  14–20/12 (conta 16–20) · 21–27/12 · 28/12–03/01 �
 ```
 
 - A regra legal continua semanal. Uma semana dividida entre dois ciclos é conferida inteira: ao gerar o ciclo seguinte, o que já foi publicado de 11 a 15/01 é mantido e as folgas que faltam caem em 16 e 17/01.
-- O total de DSR do ciclo é só informativo. No seg–sex, o ciclo 1 tem **8 DSR** (19, 20, 26 e 27/12; 2, 3, 9 e 10/01), além do Natal e do 1º/1 como feriados. A fórmula ⌈31 × 2 ÷ 7⌉ = 9 vale para **mês-calendário** e só no regime compensatório; aplicá-la ao ciclo seria regra interna.
+- **DSR exato no ciclo (padrão, `dsr_ciclo: exato`):** o gerador fecha cada pessoa com ⌈dias do ciclo × 2 ÷ 7⌉ DSR (31 dias → **9**; 28 dias → **8**). Sem acordo coletivo, essa fórmula não é exigência da Portaria (ela vale para mês-calendário no regime compensatório): é política da empresa.
+  - Quem ficaria com **10** tem a folga da semana que atravessa o fim do ciclo (ex.: 14/01) levada para o lado de fora (16 ou 17/01). A semana 11–17/01 continua com 2 DSR, e essa folga conta no ciclo seguinte. Nenhum DSR é perdido.
+  - Quem ficaria com **8** (ex.: seg–sex, com 19, 20, 26, 27/12 e 2, 3, 9, 10/01) ganha uma folga a mais no dia com menos gente de folga.
+  - Se ajustes manuais impedirem o alvo, a conferência mostra um aviso para a pessoa. Com `dsr_ciclo: livre`, vale só a regra semanal e o total varia de 8 a 10.
 - A meta da empresa de dezembro (5 DSR de 16 a 31/12) cabe inteira no ciclo 1 e continua como aviso (ou obrigatória, se configurada).
 
 ## Com ACT/CCT (`regime_dsr = compensatorio`)

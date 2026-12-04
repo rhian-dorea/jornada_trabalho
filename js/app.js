@@ -7,7 +7,7 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261205-1';
 import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy } from './schedule-policy.js?v=20261205-1';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=20261205-1';
+import { initGenerator } from './generator-page.js?v=dsr-ciclo-exato';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -308,7 +308,7 @@ function openDay(ds,selectedId){
 }
 // Cadastro: administrador (próprio setor), geral (qualquer setor) e gestor (funcionários ligados a ele, migração 019).
 const canManageEmployees=()=>['administrador','geral','gestor'].includes(role);
-// Trocar o gestor de um funcionário: só administrador e geral (definir_gestor).
+// Trocar o gestor (definir_gestor) e importar a planilha (importar_funcionarios): só administrador e geral.
 const canChooseManager=()=>role==='administrador'||role==='geral';
 function renderEmployees(){
   const query=$('#empSearch').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
@@ -323,6 +323,8 @@ function cfg(){
   renderEmployees();
   $('#employeeFormPanel').hidden=!canManageEmployees();
   $('#bNewEmployee').hidden=!canManageEmployees();
+  // Importar a planilha de ativos: só administrador (próprio setor) e geral (todos), como em importar_funcionarios.
+  $('#bImport').hidden=!canChooseManager();
   configureSectorField();
   configureManagerField();
   updateOtherRoleVisibility();
