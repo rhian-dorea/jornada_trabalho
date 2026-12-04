@@ -707,3 +707,42 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .week-table .dsr-col { width: 46px; min-width: 46px; text-align: center; font-weight: 800; color: var(--fbt); }
 .week-table tbody .dsr-col.pending { background: var(--dgb); color: var(--dg); }
 .week-table td.today-col { box-shadow: inset 1px 0 0 var(--navy2), inset -1px 0 0 var(--navy2); }
+
+/* Ciclos da escala (16 a 15): cada ciclo tem um tom e uma faixa em relevo no topo dos dias. */
+:root { --cyc-a: #2f6fd6; --cyc-a-tint: rgba(47,111,214,.075); --cyc-b: #8a4fd8; --cyc-b-tint: rgba(138,79,216,.085); }
+.cycle-legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.cycle-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 6px; border: 1px solid var(--bd); border-radius: 999px; background: var(--card); color: var(--navy); font-size: 11px; font-weight: 750; }
+.cycle-chip i { width: 22px; height: 8px; border-radius: 4px; background: linear-gradient(180deg, color-mix(in srgb, var(--cyc) 55%, #fff), var(--cyc)); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.cycle-chip.cyc-a, .cal .d.cyc-a { --cyc: var(--cyc-a); --cyc-tint: var(--cyc-a-tint); }
+.cycle-chip.cyc-b, .cal .d.cyc-b { --cyc: var(--cyc-b); --cyc-tint: var(--cyc-b-tint); }
+.cal .d { position: relative; }
+.cal .d.cyc-a, .cal .d.cyc-b { background-image: linear-gradient(var(--cyc-tint), var(--cyc-tint)); padding-top: 14px; }
+.cal .d.cyc-a::before, .cal .d.cyc-b::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cyc) 55%, #fff) 0%, var(--cyc) 70%); box-shadow: 0 1px 2px rgba(0,0,0,.22); }
+.cal .d.cyc-start::before { left: 5px; border-radius: 4px 0 0 4px; }
+.cal .d.cyc-end::before { right: 5px; border-radius: 0 4px 4px 0; }
+.cal .d.cyc-start { box-shadow: inset 3px 0 0 var(--cyc); }
+.cal .d.cyc-end { box-shadow: inset -3px 0 0 var(--cyc); }
+
+/* Visualizar: filtros e cartões coloridos por situação e por regra. */
+.view-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 12px; }
+.view-filter { padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 750; border: 1px solid var(--bd); background: var(--soft); color: var(--mut); }
+.view-filter b { font-size: 12px; }
+.view-filter.on { box-shadow: 0 0 0 2px var(--navy2); }
+.vf-work { background: var(--tb); color: var(--tbt); border-color: #cbdcf0; }
+.vf-off { background: var(--fb); color: var(--fbt); border-color: #d2e8cf; }
+.vf-holiday { background: var(--holiday-bg); color: var(--holiday-text); }
+.vf-dias, .vf-alert { background: var(--dgb); color: var(--dg); border-color: #f0cbd3; }
+.vf-domingo { background: #f1eafd; color: #6236b3; border-color: #dccbf6; }
+.vf-semana { background: #e3f4f4; color: #17716f; border-color: #c4e5e4; }
+.view-list li.vs-work { background: var(--tb); border-left-color: var(--brand); }
+.view-list li.vs-off { background: var(--fb); border-left-color: var(--fbt); }
+.view-list li.vs-holiday-off { background: var(--holiday-bg); border-left-color: var(--holiday-text); }
+.view-list li.vs-alert { background: var(--dgb); border-color: #f0cbd3; border-left-color: var(--dg); }
+.view-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.view-tag { padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; }
+.view-tag.tag-dias { background: var(--dg); color: #fff; }
+.view-tag.tag-domingo { background: #6236b3; color: #fff; }
+.view-tag.tag-domingo-aviso { background: #f1eafd; color: #6236b3; }
+.view-tag.tag-semana { background: #17716f; color: #fff; }
+.view-tag.tag-outro { background: var(--soft); color: var(--mut); }

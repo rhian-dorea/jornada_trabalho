@@ -5,7 +5,7 @@ import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
-import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
+import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
 import { initGenerator } from './generator-page.js?v=analise-ciclo';
 
@@ -131,16 +131,20 @@ function render(){
   if(mode==='m'){
     $('#ttl').textContent=MN[m]+' '+y;
     const f=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),wks=Math.ceil((mondayOffset(f)+nd)/7);from=f;to=new Date(y,m,nd);
-    let h='<div class="cal">'+[1,2,3,4,5,6,0].map(i=>'<div class="h">'+WD[i]+'</div>').join('');
+    // Ciclos (16 a 15): tom e faixa em relevo próprios, alternando entre dois estilos; legenda fora dos dias.
+    const cycleOf=d=>{const c=cycleFor(d);return{...c,css:'cyc-'+((c.start.getFullYear()*12+c.start.getMonth())%2?'b':'a')}};
+    let h='<div class="cycle-legend" aria-label="Ciclos da escala">'+[...new Map([...Array(wks*7)].map((_,i)=>cycleOf(add(f,i-mondayOffset(f)))).map(c=>[+c.start,c])).values()]
+      .map(c=>'<span class="cycle-chip '+c.css+'"><i aria-hidden="true"></i>Ciclo '+fd(c.start).slice(0,5)+' a '+fd(c.end).slice(0,5)+'</span>').join('')+'</div>';
+    h+='<div class="cal">'+[1,2,3,4,5,6,0].map(i=>'<div class="h">'+WD[i]+'</div>').join('');
     for(let i=0;i<wks*7;i++){
-      const d=add(f,i-mondayOffset(f));
+      const d=add(f,i-mondayOffset(f)),cyc=cycleOf(d);
       const emps=visibleOn(d),working=emps.filter(e=>st(e.id,d)==='T'),off=emps.filter(e=>st(e.id,d)==='F'),holidayOff=emps.filter(e=>st(e.id,d)==='H'||!st(e.id,d)&&holidayOf(e,d)&&restReasonsOn(e,d).length).map(e=>({employee:e,reasons:restReasonsOn(e,d)}));
       const workEntries=working.map(e=>({employee:e,warnings:assessWork(e,d,W,S.settings.regras).restrictions}));
       const blocked=emps.filter(e=>st(e.id,d)!=='T').map(e=>({employee:e,reasons:restrictionsOn(e,d)})).filter(x=>x.reasons.length);
       const warnings=workEntries.filter(x=>x.warnings.length).length;
       const cover=coverageGap(d,S.emps,W,S.settings);
       const holiday=holidayOn(d);
-      h+='<div class="d '+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span><span class="weekday">'+WD[d.getDay()]+'</span></div>'
+      h+='<div class="d '+cyc.css+' '+(+d===+cyc.start?'cyc-start ':'')+(+d===+cyc.end?'cyc-end ':'')+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span><span class="weekday">'+WD[d.getDay()]+'</span></div>'
         +(showCoverageAlert(working.length,cover.missing)?'<span class="coverage-alert" title="Cobertura mínima: '+cover.minimum+' · Trabalhando: '+cover.count+'">⛔ Faltam '+cover.missing+'</span>':'')
         +(holiday?'<span class="holiday" title="'+esc(holiday.nome)+'">◆ Feriado · '+esc(holiday.nome)+'</span>':'')
         +daySummary([{count:working.length,one:'trabalha',many:'trabalham',css:'work'},{count:off.length,one:'folga',many:'folgas',css:'off'},
@@ -320,24 +324,43 @@ function openView(ds){
   const d=fromKey(ds);
   modalReturnFocus=document.activeElement;
   $('#vT').textContent=WD[d.getDay()]+', '+fd(d);
-  $('#vSearch').value='';$('#vB').dataset.d=ds;$('#vEdit').hidden=!canLaunch();
+  $('#vSearch').value='';$('#vB').dataset.d=ds;$('#vB').dataset.filter='all';$('#vEdit').hidden=!canLaunch();
   renderViewRows();
   $('#ovView').style.display='flex';$('#vSearch').focus();
 }
+// Etiquetas de regra com cor própria: 7º dia seguido, domingos seguidos, 5×2.
+const REASON_TAG={dias:'tag-dias','domingo':'tag-domingo','domingo-aviso':'tag-domingo-aviso',semana:'tag-semana'};
+const VIEW_FILTERS=[['all','Todos'],['work','Trabalho'],['off','Folga'],['holiday','Feriado'],['dias','7 dias seguidos'],['domingo','Domingos seguidos'],['semana','5×2 (2 DSR na semana)'],['alert','Trabalhando sem o descanso']];
+function viewEntries(d){
+  return visibleOn(d).filter(e=>rawSt(e.id,d)).map(e=>{
+    const c=st(e.id,d)||rawSt(e.id,d);
+    const a=c==='T'?assessWork(e,d,W,S.settings.regras):null;
+    const reasons=c==='T'?[...a.restrictions,...a.warnings]:restReasonsOn(e,d);
+    const kinds=new Set(reasons.map(r=>r.kind==='domingo-aviso'?'domingo':r.kind));
+    return{e,c,reasons,kinds,alert:c==='T'&&a.restrictions.length>0};
+  });
+}
+const viewMatches=(x,f)=>f==='all'||f==='work'&&x.c==='T'||f==='off'&&x.c==='F'||f==='holiday'&&x.c==='H'||f==='alert'&&x.alert||x.kinds.has(f);
 function renderViewRows(){
   const ds=$('#vB').dataset.d;if(!ds)return;
-  const d=fromKey(ds),query=plain($('#vSearch').value);
-  const saved=visibleOn(d).filter(e=>rawSt(e.id,d)).map(e=>({e,c:st(e.id,d)||rawSt(e.id,d)}));
-  const groups=[['T','● Trabalho','work','trabalhando'],['F','✓ Folga','off','de folga'],['H','◆ Feriado não trabalhado','holiday-off','em feriado não trabalhado']];
-  $('#vSummary').innerHTML='<span>'+saved.length+' salvo'+(saved.length===1?'':'s')+'</span>'+groups.map(([c,,css,text])=>{const n=saved.filter(x=>x.c===c).length;return n?'<span class="summary-'+css+'">'+n+' '+text+'</span>':''}).join('');
+  const d=fromKey(ds),query=plain($('#vSearch').value),filter=$('#vB').dataset.filter||'all';
+  const saved=viewEntries(d);
+  // Filtros coloridos com a contagem do dia; zero fica oculto (exceto Todos).
+  $('#vSummary').innerHTML=VIEW_FILTERS.map(([f,label])=>{const n=saved.filter(x=>viewMatches(x,f)).length;
+    return n||f==='all'?'<button type="button" class="view-filter vf-'+f+(f===filter?' on':'')+'" data-vf="'+f+'" aria-pressed="'+(f===filter)+'"><b>'+n+'</b> '+label+'</button>':''}).join('');
   if(!saved.length){$('#vB').innerHTML='<div class="empty">Nenhum funcionário salvo neste dia.</div>';return}
+  const groups=[['T','● Trabalho','work'],['F','✓ Folga','off'],['H','◆ Feriado não trabalhado','holiday-off']];
   const html=groups.map(([c,label,css])=>{
-    const list=saved.filter(x=>x.c===c&&(!query||[x.e.name,x.e.role,x.e.equipe,x.e.matricula].some(v=>plain(v).includes(query)))).map(x=>x.e).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+    const list=saved.filter(x=>x.c===c&&viewMatches(x,filter)&&(!query||[x.e.name,x.e.role,x.e.equipe,x.e.matricula].some(v=>plain(v).includes(query))))
+      .sort((a,b)=>(b.alert-a.alert)||(b.reasons.length-a.reasons.length)||a.e.name.localeCompare(b.e.name,'pt-BR'));
     if(!list.length)return '';
-    return '<section class="view-group '+css+'"><h3>'+label+' · '+list.length+'</h3><ul class="view-list">'+list.map(e=>'<li style="--team-color:'+colorFor(e)+'"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul></section>';
+    return '<section class="view-group '+css+'"><h3>'+label+' · '+list.length+'</h3><ul class="view-list">'+list.map(x=>{
+      const tags=x.reasons.map(r=>'<span class="view-tag '+(REASON_TAG[r.kind]||'tag-outro')+'" title="'+esc(r.message||r.short)+'">'+esc(r.short)+'</span>').join('');
+      return '<li class="vs-'+css+(x.alert?' vs-alert':'')+'"><b>'+esc(x.e.name)+'</b><small>'+esc([x.e.role,x.e.equipe,x.e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small>'+(tags?'<span class="view-tags">'+tags+'</span>':'')+'</li>'}).join('')+'</ul></section>';
   }).join('');
-  $('#vB').innerHTML=html||'<div class="empty">Nenhum funcionário encontrado para esta busca.</div>';
+  $('#vB').innerHTML=html||'<div class="empty">Nenhum funcionário encontrado para este filtro.</div>';
 }
+$('#vSummary').addEventListener('click',ev=>{const b=ev.target.closest('[data-vf]');if(!b)return;$('#vB').dataset.filter=b.dataset.vf;renderViewRows()});
 $('#vSearch').addEventListener('input',renderViewRows);
 $('#vEdit').onclick=()=>{const ds=$('#vB').dataset.d,back=modalReturnFocus;$('#ovView').style.display='none';openDay(ds);modalReturnFocus=back};
 // Cadastro: administrador (próprio setor), geral (qualquer setor) e gestor (funcionários ligados a ele, migração 019).
