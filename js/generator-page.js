@@ -146,12 +146,16 @@ export function initGenerator(ctx) {
     }).join('');
     const withErr = v.issues.filter(list => list.some(x => x.level === 'erro')).length;
     const withWarn = v.issues.filter(list => list.some(x => x.level === 'aviso') && !list.some(x => x.level === 'erro')).length;
-    const avg = employees.length ? v.dsrCount.reduce((a, b) => a + b, 0) / employees.length : 0;
+    const totalDsr = v.dsrCount.reduce((a, b) => a + b, 0), avg = employees.length ? totalDsr / employees.length : 0;
+    // Referência da fórmula da Portaria (dias × 2 ÷ 7, arredondado para cima). Só informativa: sem ACT/CCT vale 2 DSR por semana.
+    const cycleDays = days.filter(d => d.inPeriod).length, formula = cycleDays * 2 / 7;
+    const br = (n, dec = 2) => n.toFixed(dec).replace('.', ',');
     $('#gSummary').innerHTML = `<span class="pill"><b>${employees.length}</b> pessoas</span>`
       + `<span class="pill ${withErr ? 'bad' : 'ok'}"><b>${withErr}</b> com erro</span>`
       + `<span class="pill ${withWarn ? 'warn' : ''}"><b>${withWarn}</b> só com aviso</span>`
       + `<span class="pill ${v.lowDays.some(Boolean) ? 'warn' : 'ok'}"><b>${v.lowDays.filter(Boolean).length}</b> dias abaixo do mínimo</span>`
-      + `<span class="pill"><b>${avg.toFixed(1).replace('.', ',')}</b> DSR médio no ciclo (informativo)</span>`
+      + `<span class="pill" title="Referência da Portaria MTE 2.041/2026, art. 4º, § 4º (regime compensatório com ACT/CCT, mês-calendário). Não bloqueia: sem acordo coletivo vale 2 DSR em cada semana."><b>Fórmula:</b> ${cycleDays} dias × 2 ÷ 7 = ${br(formula)} → <b>${Math.ceil(formula)}</b> DSR (referência)</span>`
+      + `<span class="pill" title="Média do que o gerador distribuiu: total de DSR no ciclo dividido pelo número de pessoas. Varia por pessoa (8, 9 ou 10) conforme a última semana do ciclo cai dentro ou fora dele."><b>Média distribuída:</b> ${br(avg, 1)} DSR por pessoa (${totalDsr} DSR ÷ ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'})</span>`
       + (G.man.size ? `<span class="pill"><b>${G.man.size}</b> ajustes manuais</span>` : '');
     renderCompare();
     const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inPeriod ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo (informativo: a regra é 2 por semana)">DSR ciclo</th><th scope="col">Alertas</th></tr>`;
