@@ -17,14 +17,12 @@ export function hasExtendedSchedule(employee) {
 export function assessWork(employee, date, isWorking, rules = {}, includeFuture = false) {
   const restrictions = [];
   const warnings = [];
-  const extended = hasExtendedSchedule(employee);
   let before = 0, after = 0;
   while (isWorking(employee.id, next(date, -before - 1))) before++;
   // Avaliar um lançamento considera os dois lados; jornadas existentes usam o ciclo até a data.
   if (includeFuture) while (isWorking(employee.id, next(date, after + 1))) after++;
   const days = before + after + 1;
-  const configuredDays = Number(extended ? rules.dias_lideranca ?? 7 : rules.dias ?? 6);
-  const maxDays = Math.min(6,configuredDays);
+  const maxDays = 6;
   const maxSundays = 1;
   if (days > maxDays)
     restrictions.push({ kind: 'dias', short: `${maxDays + 1}º dia seguido`,

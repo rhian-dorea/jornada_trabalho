@@ -36,7 +36,7 @@ test('DSR soma folga e descansos, conta data com dois motivos uma vez e ignora v
   assert.equal(corrected.missing,1);
 });
 
-test('todos os funcionários começam com quatro DSR pendentes; feriado sozinho não conta', () => {
+test('meses anteriores a dezembro conservam a meta de quatro DSR', () => {
   for(const role of ['Despachante','Analista','Supervisor','Coordenador']){
     const result = monthlyDsr({...employee,role},date(2026,11,1),()=>'',()=>[]);
     assert.equal(result.granted,0);
@@ -62,7 +62,7 @@ test('feriado vazio com regra de descanso não soma DSR mensal, semanal nem desc
 });
 
 test('mínimo mensal reserva o número exigido em meses de 28, 29, 30 e 31 dias', () => {
-  for(const [year,month] of [[2025,2],[2024,2],[2026,11],[2026,12],[2027,2],[2028,2]]){
+  for(const [year,month] of [[2025,2],[2024,2],[2026,11],[2027,1],[2027,2],[2027,4],[2028,2]]){
     const days=new Date(year,month,0).getDate();
     const required=requiredMonthlyDsr(date(year,month,1));
     const eligible=Array.from({length:days},(_,i)=>date(year,month,i+1)).filter(d=>!holidayFor(d));
@@ -70,14 +70,30 @@ test('mínimo mensal reserva o número exigido em meses de 28, 29, 30 e 31 dias'
     const working=(_id,d)=>eligible.slice(0,available-1).some(x=>+x===+d);
     assert.equal(validateMonthlyDsrWork(employee,eligible[available-1],working),'');
     const filled=(_id,d)=>eligible.slice(0,available).some(x=>+x===+d);
-    assert.match(validateMonthlyDsrWork(employee,eligible[available],filled),new RegExp(`${required} folgas DSR`));
+    assert.match(validateMonthlyDsrWork(employee,eligible[available],filled),new RegExp(`${required} DSR`));
     assert.equal(validateMonthlyDsrWork(employee,eligible[0],filled),'');
   }
 });
 
-test('transição: nove DSR desde dezembro inteiro, inclusive fevereiro; antes são quatro', () => {
+test('metas proporcionais incluem as duas pontas do período e fevereiro bissexto', () => {
   assert.equal(requiredMonthlyDsr(date(2026,11,30)),4);
-  for(const d of [date(2026,12,1),date(2026,12,15),date(2026,12,16),date(2027,2,1)])assert.equal(requiredMonthlyDsr(d),9);
+  for(const day of [1,15,16,31]) assert.equal(requiredMonthlyDsr(date(2026,12,day)),7);
+  assert.equal(requiredMonthlyDsr(date(2027,2,1)),8);
+  for(const d of [date(2028,2,1),date(2027,4,1),date(2027,1,1)]) assert.equal(requiredMonthlyDsr(d),9);
+});
+
+test('dezembro exige 1 + 1 + 5 por período e permite descanso adicional no dia 15', () => {
+  const month=date(2026,12,1), rests=new Set([7,14,16,17,18,19,31]);
+  const read=(_id,d)=>rests.has(d.getDate())?'F':'';
+  const result=()=>monthlyDsr(employee,month,read,()=>[]);
+  assert.equal(result().missing,0);
+  rests.delete(14); rests.add(15); rests.add(25);
+  assert.equal(result().granted,7);
+  assert.equal(result().missing,1);
+  assert.equal(result().compliant,false);
+  const work=(_id,d)=>![7,14,15,16,17,18,19,31].includes(d.getDate());
+  for (const day of [7,14,31]) assert.match(validateMonthlyDsrWork(employee,date(2026,12,day),work),/Bloqueado/);
+  assert.equal(validateMonthlyDsrWork(employee,date(2026,12,15),work),'');
 });
 
 test('9 DSR mais um feriado não trabalhado são 10 dias sem trabalho, sem DSR extra', () => {
@@ -104,6 +120,17 @@ test('Brisa pode trabalhar o sexto dia; sétimo consecutivo continua bloqueado',
   assert.equal(validate5x2Work(employee,date(2026,12,20),read),'');
   assert.equal(weeklyDsr(employee,date(2026,12,20),read,()=>[]).required,0);
   assert.equal(validate5x2Work(employee,date(2026,12,20),read,'H'),'');
+});
+test('Brisa em 18/12: permite o sexto dia e identifica o intervalo se 19 já estiver lançado',()=>{
+  const brisa={id:'brisa',name:'Brisa',sex:'F'}, target=date(2026,12,18);
+  const days=new Set([13,14,15,16,17]);
+  const read=(_id,d)=>d.getMonth()===11 && days.has(d.getDate())?'T':'';
+  assert.equal(validateMonthlyDsrWork(brisa,target,(id,d)=>read(id,d)==='T',read),'');
+  assert.equal(validate5x2Work(brisa,target,read),'');
+  days.add(19);
+  assert.match(validate5x2Work(brisa,target,read),/13\/12\/26 a 19\/12\/26/);
+  days.delete(13);
+  assert.equal(validate5x2Work(brisa,target,read),'');
 });
 test('seis dias cruzando o ano são permitidos; edição que une sete é bloqueada',()=>{
   const dates=['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01'];

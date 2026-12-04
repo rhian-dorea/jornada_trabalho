@@ -80,6 +80,7 @@ test('escala da imagem: folga em 24 e 28 elimina aviso de dias no dia 29', () =>
 test('cinco e seis dias são permitidos; sétimo é bloqueado', () => {
   const five = new Set(['2026-11-01','2026-11-02','2026-11-03','2026-11-04','2026-11-05']);
   assert.equal(validateWork({...emp,sex:'M'},date('2026-11-06'),work(five)), '');
+  assert.equal(validateWork({...emp,name:'Brisa',sex:'F'},date('2026-11-06'),work(five),{dias:5}), '');
   five.add('2026-11-06');
   assert.match(validateWork({...emp,sex:'M'},date('2026-11-07'),work(five)),/7 dias/);
 });

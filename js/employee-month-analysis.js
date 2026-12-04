@@ -1,6 +1,6 @@
 import { holidayFor } from './holidays.js';
 import { calendarStatus, isDsrDate } from './dsr-date.js';
-import { monthlyDsr } from './monthly-dsr.js';
+import { monthlyDsr } from './monthly-dsr.js?v=20261204-3';
 import { summarizeEmployeeMonth } from './monthly-summary.js';
 
 export function analyzeEmployeeMonth(employee, date, statusAt, reasonsAt) {

@@ -1,10 +1,11 @@
-import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261204-1';
+import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261204-3';
 import { calendarStatus } from './dsr-date.js?v=20261204-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings } from './data.js';
-import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261204-1';
+import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261204-2';
 import { defaults, normalizeSettings, coverageGap } from './settings.js';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261204-1';
+import { validateMonthlyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261204-3';
+import { dsrPeriods } from './schedule-policy.js?v=20261204-3';
 import { holidayFor } from './holidays.js?v=20261204-1';
 
 const $ = s => document.querySelector(s);
@@ -92,7 +93,8 @@ function renderMonthSummary(){
   const dates=Array.from({length:days},(_,i)=>new Date(y,m,i+1));
   const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeeMonth(e,D,st,restReasonsOn)}));
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+MN[m]+' '+y+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
-  const note='<p class="month-summary-note">Distribuição mensal: até 6 dias seguidos; o 7º é bloqueado. Feriado nacional nunca soma DSR, mesmo com Folga, 7 dias ou 2 domingos. Datas sem lançamento não confirmam ausência. Mínimo: 4 DSR até novembro/2026; 9 desde dezembro/2026.</p>';
+  const targets=dsrPeriods(D).filter(p=>p.required).map(p=>p.required+' DSR entre os dias '+p.start+' e '+p.end);
+  const note='<p class="month-summary-note">Meta individual: '+targets.join(' · ')+'. Feriados nacionais ficam fora da contagem. Cada período tem sua própria meta.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
     const detailKey=e.id+'|'+y+'-'+m;

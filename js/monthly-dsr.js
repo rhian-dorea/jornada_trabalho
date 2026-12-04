@@ -1,34 +1,37 @@
-import { requiredMonthlyDsr, weekDates, uses5x2 } from './schedule-policy.js?v=20261204-1';
+import { dsrPeriods, weekDates, uses5x2 } from './schedule-policy.js?v=20261204-3';
 import { isDsrDate } from './dsr-date.js';
 import { holidayFor } from './holidays.js';
 
 export function monthlyDsr(employee, date, statusAt, restrictionsAt) {
   const year = date.getFullYear(), month = date.getMonth();
-  const days = new Date(year, month + 1, 0).getDate();
-  const required = requiredMonthlyDsr(date);
-  let granted = 0, worked = 0;
-  for (let day = 1; day <= days; day++) {
-    const current = new Date(year, month, day), status = statusAt(employee.id, current);
-    if (holidayFor(current) || status === 'T' || status === 'H') worked++;
-    else if (isDsrDate(employee,current,statusAt,restrictionsAt)) granted++;
+  let required = 0, granted = 0, missing = 0, available = 0;
+  for (const period of dsrPeriods(date)) {
+    let rests = 0;
+    for (let day = period.start; day <= period.end; day++) {
+      const current = new Date(year, month, day), status = statusAt(employee.id, current);
+      if (holidayFor(current) || status === 'T' || status === 'H') continue;
+      available++;
+      if (isDsrDate(employee,current,statusAt,restrictionsAt)) rests++;
+    }
+    granted += rests;
+    required += period.required;
+    missing += Math.max(0, period.required - rests);
   }
-  // Um descanso com dois motivos continua sendo uma única data de DSR.
-  return { required, granted, missing: Math.max(0, required - granted),
-    available: days - worked, compliant: granted >= required };
+  return { required, granted, missing, available, compliant: missing === 0 };
 }
 
 export function validateMonthlyDsrWork(employee, date, isWorking, statusAt = () => '') {
   const year = date.getFullYear(), month = date.getMonth();
-  const days = new Date(year, month + 1, 0).getDate();
-  const required = requiredMonthlyDsr(date);
+  const { start, end, required } = dsrPeriods(date).find(period => date.getDate() <= period.end);
+  const days = end - start + 1;
   let worked = 0;
-  for (let day = 1; day <= days; day++) {
+  for (let day = start; day <= end; day++) {
     const current = new Date(year, month, day);
     if (holidayFor(current) || isWorking(employee.id, current) || statusAt(employee.id, current) === 'H') worked++;
   }
   const proposed = worked + (holidayFor(date) || isWorking(employee.id, date) || statusAt(employee.id, date) === 'H' ? 0 : 1);
   return days - proposed < required
-    ? `Bloqueado: ${employee.name} precisa de pelo menos ${required} folgas DSR neste mês. Este lançamento deixaria somente ${days - proposed} dias disponíveis para DSR.` : '';
+    ? `Bloqueado: ${employee.name} precisa de ${required} DSR entre os dias ${start} e ${end}. Este lançamento deixaria ${days - proposed} dias disponíveis para DSR.` : '';
 }
 
 export function weeklyDsr(employee, date, statusAt, restrictionsAt) {
@@ -49,7 +52,10 @@ export function validate5x2Work(employee, date, statusAt, proposedStatus='T') {
     // Também protege edições anteriores à transição que afetem um ciclo posterior.
     for(let offset=-6;offset<=0;offset++){
       const window=Array.from({length:7},(_,i)=>new Date(date.getFullYear(),date.getMonth(),date.getDate()+offset+i));
-      if(uses5x2(window[6])&&window.every(d=>status(d)==='T'))return `Bloqueado: ${employee.name} não pode trabalhar sete dias consecutivos na escala 5×2.`;
+      if (uses5x2(window[6]) && window.every(d => status(d) === 'T')) {
+        const format = d => d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'2-digit' });
+        return `Bloqueado: com este lançamento, ${employee.name} trabalharia sete dias consecutivos, de ${format(window[0])} a ${format(window[6])}.`;
+      }
     }
   }
   return '';

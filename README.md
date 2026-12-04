@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> Esta documentação descreve a branch `codex/dsr-quatro-folgas-mensais`. Recursos novos dependem das migrações 007, 008 e 009. Publicar o código não executa scripts SQL nem substitui os dados cadastrados no banco.
+> A regra por período requer as migrações até 013. Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -46,7 +46,7 @@ Após uma gravação, os dados são recarregados. A aba visível também sincron
 | Trabalho | Lançamento gravado | Não | Não |
 | Folga | Lançamento gravado | Sim, fora de feriado | Sim |
 | Descanso obrigatório | Cálculo da escala | Sim, fora de feriado | Sim |
-| Feriado não trabalhado | Lançamento individual gravado | Não | Sim |
+| Feriado não trabalhado | Folga registrada ou descanso obrigatório calculado em feriado | Não | Sim |
 | Apenas o feriado no cabeçalho | Calendário nacional | Não | Não |
 | Vazio sem descanso calculado | Nenhum lançamento | Não | Não confirmado |
 
@@ -54,19 +54,21 @@ Dois motivos de descanso no mesmo dia não duplicam o total. **9 DSR + 1 feriado
 
 O descanso calculado não grava uma folga no banco. Ele pode mudar quando a escala muda. Nos dias de descanso calculado ou de exceção, a interface desabilita o lançamento de Folga porque o estado já está indicado; registros antigos podem ser corrigidos.
 
-## Regras desta branch
+## Quando a escala aceita o sexto dia
 
 | Período | Mínimo mensal por funcionário | Validação semanal |
 | --- | --- | --- |
-| Até novembro/2026 | 4 DSR | Regras anteriores de sequência e domingos |
-| Dezembro/2026 inteiro | 9 DSR, por decisão da empresa | Regra 5×2 a partir de 16/12/2026 |
-| Janeiro/2027 em diante | 9 DSR, inclusive fevereiro | Distribuição mensal compensatória; até seis dias consecutivos |
+| Até novembro/2026 | 4 DSR | Até seis dias consecutivos |
+| Dezembro/2026 | 7 DSR em três períodos (1 + 1 + 5) | Dia 15 sem meta própria |
+| Janeiro/2027 em diante | 8 DSR em meses de 28 dias e 9 nos demais | Até seis dias consecutivos |
+
+Em dezembro/2026, cada funcionário precisa de um DSR de 01 a 07, um de 08 a 14 e cinco de 16 a 31. O dia 15 não gera meta adicional. Nos meses seguintes, a meta é o número de dias do mês multiplicado por 2/7 e arredondado para cima.
 
 A conferência atual é mensal, sem trava fixa de cinco dias de Trabalho por semana. O sexto dia pode ser lançado se não criar sete dias consecutivos nem violar outra regra. Não se cria DSR automático apenas por já haver cinco dias na semana. Para habilitar no banco existente, aplicar `sql/012_dsr_compensacao_mensal.sql` após 011.
 
 Todos os cargos têm bloqueio de sete dias consecutivos. O revezamento que impede dois domingos consecutivos aplica-se somente às mulheres, sem exceção por cargo; homens não recebem esse bloqueio. As verificações incluem viradas de mês e ano e inserções retroativas.
 
-**Limite mensal e aprovação no sistema não comprovam conformidade trabalhista.** As metas de 4/9, o tratamento de dezembro inteiro e as exceções antigas são regras do produto. O [guia legal](docs/GUIA_OPERACIONAL_E_LEGAL.md) explica as diferenças, as fontes e o que a aplicação ainda não valida.
+A distribuição de folgas entre semanas pressupõe acordo ou convenção coletiva aplicável à empresa. O [guia legal](docs/GUIA_OPERACIONAL_E_LEGAL.md) apresenta as fontes e o alcance das validações.
 
 ### Por que uma data sem aviso pode bloquear Trabalho?
 
@@ -90,7 +92,7 @@ Podem existir vários administradores, cada um com sua própria conta no Supabas
 
 **Requisitos:** projeto Supabase configurado, servidor HTTP local e acesso à CDN do SDK. Node.js é necessário para os testes, não para compilar a aplicação.
 
-1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique os scripts **001 a 010 na ordem**. Em banco existente com 001–006, aplique somente **007, 008, 009 e depois 010** em homologação antes da produção.
+1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 013**, na ordem. Em instalações existentes, execute as pendentes. A 012 remove a trava semanal antiga e a 013 atualiza a meta de DSR por período.
 2. Configure a URL e a **chave publicável** em `js/config.js`. Nunca inclua senha de banco ou chave `service_role` no frontend.
 3. Crie a conta inicial no Supabase Auth e seu perfil Administrador.
 4. Inicie um servidor na raiz:
@@ -136,26 +138,7 @@ A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR m
 | `js/schedule-policy.js`, `js/monthly-dsr.js` | Datas de transição e DSR |
 | `js/holidays.js`, `js/monthly-summary.js` | Feriados nacionais e totais |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
-| `sql/001_…` a `sql/008_…` | Schema, permissões, auditoria e validações |
+| `sql/001_…` a `sql/013_…` | Schema, permissões, auditoria e validações |
 | `docs/`, `tests/` | Guias, fontes e testes |
 
 O HTML original com dados de demonstração permanece fora do versionamento.
-
-
-## Atualização de 25/11/2026 — análise individual e regras uniformes
-
-O calendário fica acima da análise mensal. Cada funcionário tem listas separadas de datas DSR e feriados, com totais próprios e indicação de feriado trabalhado, não trabalhado ou sem lançamento. Nenhuma data de feriado entra em DSR.
-
-Sete dias consecutivos são bloqueados para todos os cargos, inclusive antes da transição 5×2. Dois domingos consecutivos são bloqueados somente para mulheres, sem exceção de cargo. Homens não têm bloqueio de domingos consecutivos. Ambas as verificações cruzam o mês e o ano e consideram lançamentos retroativos.
-
-Em feriado de descanso, o motivo de sete dias ou dois domingos permanece visível, mas o dia é classificado como feriado e soma zero DSR. Ao marcar Folga num feriado, o novo registro é salvo como `feriado`. O estado dos registros antigos é apresentado corretamente sem reescrevê-los.
-
-Aplicar `sql/010_seis_dias_domingos_mulheres.sql` após 009 para alinhar a validação do banco. Esta atualização substitui as descrições anteriores de exceções por cargo. As metas mensais de 4/9 e a data da etapa 5×2 permanecem as já definidas.
-
-## Correção de 04/12/2026 — distribuição compensatória mensal
-
-O sistema deixa de impor cinco dias de trabalho por semana fixa. Permite o sexto dia, mas rejeita o sétimo consecutivo. A distribuição do DSR é acompanhada no mês; o total semanal passa a ser apenas informativo. Continuam a exclusão de feriados do DSR, o bloqueio dominical para mulheres e os mínimos internos de quatro/nove definidos pela empresa. Nove fixos em fevereiro continuam uma escolha interna mais exigente que o exemplo proporcional de oito.
-
-A regra geral oficial prevê dois repousos por semana; a distribuição diferente ao longo do mês depende de acordo ou convenção coletiva, preservando a média de repousos. O modelo solicitado pressupõe esse enquadramento, cuja existência o aplicativo não verifica. Não se deve apresentar a permissão do sexto dia como autorização legal incondicional. Referências verificadas em 04/12/2026: [MTE, explicação oficial](https://www.gov.br/trabalho-e-emprego/pt-br/noticias-e-conteudo/2026/novembro/governo-federal-publica-portaria-com-regras-complementares-para-aplicacao-da-escala-5x2) e [EC 141/2026, art. 7º, § 2º](https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc141.htm).
-
-Aplicar somente a nova migração `012_dsr_compensacao_mensal.sql` em instalações que já possuem 007–011. Ela substitui o gatilho da meta mensal para retirar o bloqueio semanal, sem apagar ou reescrever jornadas. O arquivo de teste `tests/monthly_compensation.sql` é apenas para banco descartável.
