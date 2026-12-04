@@ -15,7 +15,7 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Cadastrar feriados estaduais e municipais (requer a 017) | [cadastrar_feriados.sql](../sql/admin/cadastrar_feriados.sql) |
 | Ver quais migrações já estão aplicadas | [verificar_migracoes.sql](../sql/admin/verificar_migracoes.sql) |
 | Importar a planilha Matrícula → Gestor (requer a 018) | [importar_gestores.sql](../sql/admin/importar_gestores.sql) |
-| Ligar um gestor ao login dele | [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql) |
+| Ligar o e-mail (login) de um ou vários gestores | [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql) |
 | Trocar o gestor de um funcionário | [trocar_gestor.sql](../sql/admin/trocar_gestor.sql) |
 | Ver gestores, logins e funcionários sem gestor | [listar_gestores.sql](../sql/admin/listar_gestores.sql) |
 
@@ -83,7 +83,7 @@ Com a [migração 018](../sql/018_gestor_por_matricula.sql), cada funcionário p
 
 1. Aplique a 018 no SQL Editor.
 2. Importe a planilha com [importar_gestores.sql](../sql/admin/importar_gestores.sql): troque as linhas de exemplo pelos pares matrícula/gestor. A ligação é feita pela matrícula, ignorando zeros à esquerda (o Excel os remove quando a coluna é numérica). O resultado lista os funcionários por gestor e as matrículas da planilha que não existem no banco. Pode ser executado de novo sem duplicar.
-3. Crie a conta de cada gestor em **Authentication → Users → Add user** e ligue-a com [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql) (e-mail + nome do gestor). O login passa ao perfil `gestor`.
+3. Crie a conta de cada gestor em **Authentication → Users → Add user** e ligue-a com [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql): uma linha `('e-mail', 'NOME DO GESTOR')` por gestor, um ou vários de uma vez, com o nome exato de listar_gestores.sql. A coluna `situacao` mostra, linha a linha, se ligou ou se o e-mail/gestor não foi encontrado (essas linhas não alteram nada). O login passa ao perfil `gestor`; um e-mail fica com um gestor só.
 4. Confira com [listar_gestores.sql](../sql/admin/listar_gestores.sql). Funcionários ativos sem gestor não aparecem para nenhum login de gestor.
 
 No aplicativo, a lista de funcionários mostra o gestor de cada pessoa, e a busca aceita o nome do gestor. Administrador (no próprio setor) e geral (em qualquer setor) trocam o gestor em **Funcionários → Editar → Gestor**; novos cadastros já podem sair com gestor. Desativar um gestor (`gestores.ativo = false`) retira o acesso do login dele sem mudar os funcionários.
