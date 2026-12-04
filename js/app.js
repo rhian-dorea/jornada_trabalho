@@ -43,8 +43,6 @@ function applyBrand(){
   document.documentElement.style.setProperty('--brand',color);
   const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
   document.documentElement.style.setProperty('--brand-text',rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722>.179?'#111827':'#ffffff');
-  $('#brandName').textContent=s.nome||defaults.nome;
-  $('#brandLogo').src=s.logo_url&&/^https:\/\//i.test(s.logo_url)?s.logo_url:'./assets/mark.svg';
 }
 function showPage(nextPage){
   if(!user)return;

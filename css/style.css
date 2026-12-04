@@ -474,3 +474,89 @@ td.h { background: var(--fb); }
 .month-summary .analysis-detail-table .analysis-day.rule-alert { color: var(--dg); background: var(--dgb); }
 .month-summary .analysis-detail-table .analysis-empty { padding: 20px; color: var(--mut); font-weight: 400; white-space: normal; }
 @media(max-width:1000px) { .analysis-detail-grid { grid-template-columns: 1fr; gap: 12px; } }
+
+/* Identidade R2 Telecom: degradê azul-escuro, logos Claro e R2 e destaque vermelho. */
+:root { --r2-red: #e30613; --r2-deep: #050f2b; --r2-navy: #0a2257; --r2-blue: #14408c; }
+html { background-color: var(--r2-deep); }
+body {
+  min-height: 100vh;
+  background-color: var(--r2-deep);
+  background-image:
+    radial-gradient(900px 520px at 100% -10%, rgba(38, 98, 200, .38), transparent 65%),
+    radial-gradient(700px 480px at -10% 110%, rgba(20, 64, 140, .45), transparent 65%),
+    linear-gradient(160deg, var(--r2-deep) 0%, var(--r2-navy) 50%, #0e2f6e 100%);
+  background-attachment: fixed;
+}
+header {
+  background: linear-gradient(115deg, rgba(3, 10, 30, .92), rgba(10, 34, 87, .85) 55%, rgba(20, 64, 140, .8));
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .28);
+}
+.brand { gap: 16px; }
+.brand-logos {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .22);
+}
+.brand-logos img { display: block; width: auto; }
+.brand-logos .logo-claro { height: 38px; }
+.brand-logos .logo-r2 { height: 30px; }
+header h1 { font-size: 20px; font-weight: 800; letter-spacing: .04em; }
+header p { color: #b9cbe8; }
+.brand-text { position: relative; padding-left: 16px; }
+.brand-text::before { position: absolute; top: 3px; bottom: 3px; left: 0; width: 3px; border-radius: 3px; background: var(--r2-red); content: ''; }
+
+.main-nav, html[data-theme] body .main-nav.main-nav {
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(5, 15, 43, .6);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+}
+.main-nav button, html[data-theme] body .main-nav button.main-nav-tab { color: #b9cbe8; background: transparent; }
+.main-nav button:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.main-nav button.active { color: #fff; }
+.main-nav button.active::after { background: var(--r2-red); }
+
+.page-heading h2 { color: #fff; }
+.page-heading p { color: #b9cbe8; }
+.page-heading .eyebrow { color: #ff6b74; }
+.panel { border-color: rgba(255, 255, 255, .1); box-shadow: 0 18px 50px rgba(0, 0, 0, .28); }
+
+#ovLogin, #ovPassword {
+  background:
+    radial-gradient(900px 520px at 100% -10%, rgba(38, 98, 200, .4), transparent 65%),
+    linear-gradient(160deg, var(--r2-deep) 0%, var(--r2-navy) 55%, #0e2f6e 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.login-box { width: min(440px, 100%); padding: 30px; }
+.login-brand { display: grid; justify-items: center; gap: 12px; margin-bottom: 8px; text-align: center; }
+.login-brand .brand-logos { box-shadow: none; padding: 4px 8px; }
+.login-brand .logo-claro { height: 52px; }
+.login-brand .logo-r2 { height: 40px; }
+.login-brand h2 { margin: 6px 0 0; color: var(--r2-navy); font-size: 19px; font-weight: 800; letter-spacing: .04em; }
+.brand-accent { width: 48px; height: 4px; border-radius: 4px; background: var(--r2-red); }
+.login-brand p { margin: 0; color: var(--mut); }
+.login-box > div[style] { margin-top: 18px !important; }
+.login-box button.p { flex: 1; }
+html:not([data-theme="dark"]) .login-box button.p { background: var(--r2-navy); border-color: var(--r2-navy); }
+html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-red); color: #fff; }
+
+@media (max-width: 760px) {
+  header .brand-logos { gap: 9px; padding: 6px 10px; }
+  header .brand-logos .logo-claro { height: 32px; }
+  header .brand-logos .logo-r2 { height: 25px; }
+  header h1 { font-size: 16px; }
+}
+@media (max-width: 420px) {
+  .brand { gap: 12px; }
+  .brand-text { padding-left: 12px; }
+  header h1 { font-size: 14px; letter-spacing: .02em; }
+  .login-box { padding: 22px; }
+}

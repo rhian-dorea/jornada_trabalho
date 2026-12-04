@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-04 — identidade visual R2 Telecom
+
+- Título **CONTROLE JORNADA R2 TELECOM** no cabeçalho, no login e na aba do navegador, com as logos Claro e R2 em cartão branco. O nome da empresa salvo no banco deixa de substituir o título; nenhum dado foi alterado.
+- Fundo em degradê azul-escuro em todo o site e no login, com destaques em vermelho R2. Cartões, calendário e formulários continuam brancos.
+- Alteração somente visual: regras, contagens e gravações preservadas. 37 testes JavaScript aprovados; telas conferidas no computador e no celular.
+
 ## 2026-12-04 — login geral cadastra funcionários
 
 - O login geral volta a ter o formulário de funcionários: nome, sexo, cargo, matrícula, setor e situação. O campo **Setor** é uma lista com os setores existentes e a opção **+ Adicionar outro setor**, no mesmo formato do Cargo.

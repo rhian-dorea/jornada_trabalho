@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Controle de Escalas e DSR</title>
-<link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
-<link rel="stylesheet" href="./css/style.css?v=20261204-1">
+<title>Controle Jornada R2 Telecom</title>
+<link rel="icon" type="image/png" href="./assets/logo-r2.png">
+<link rel="stylesheet" href="./css/style.css?v=r2-design-1">
 </head>
 <body>
 <header>
-  <div class="brand"><div class="logo"><img id="brandLogo" src="./assets/mark.svg" alt=""></div><div><h1 id="brandName">Controle de Escalas e DSR</h1><p>Planejamento de equipes</p></div></div>
+  <div class="brand"><div class="brand-logos"><img src="./assets/logo-claro.png" alt="Claro" class="logo-claro"><img src="./assets/logo-r2.png" alt="R2 Telecom" class="logo-r2"></div><div class="brand-text"><h1 id="brandName">CONTROLE JORNADA R2 TELECOM</h1><p>Planejamento de equipes</p></div></div>
   <div class="head-actions"><span id="sync" role="status">Aguardando conexão</span><span id="user"></span><button id="bReload" hidden>Atualizar</button><button id="bOut" hidden>Sair</button></div>
 </header>
 <nav class="main-nav" id="mainNav" aria-label="Navegação principal" hidden>
@@ -41,9 +41,9 @@
 <div class="ov" id="ovDay"><div class="box day-box" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="modal-heading"><div><span class="eyebrow">Lançamentos do dia</span><h2 id="dT"></h2></div><button class="icon-button" data-close="ovDay" aria-label="Fechar">×</button></div><div id="dSummary" class="day-summary"></div><div class="day-tools"><div><label for="dSearch">Buscar funcionário</label><input id="dSearch" type="search" placeholder="Digite um nome" autocomplete="off"></div><div><label for="dFilter">Mostrar</label><select id="dFilter"><option value="all">Todos</option><option value="work">Trabalho</option><option value="off">Folga</option><option value="holiday">Feriado não trabalhado</option><option value="blocked">Descanso obrigatório</option><option value="exception">Avisos</option><option value="empty">Sem lançamento</option></select></div></div><div id="dB"></div><div class="modal-footer"><button data-close="ovDay">Fechar</button></div></div></div>
 
 <div id="toast" role="status" aria-live="polite"></div>
-<div class="ov" id="ovLogin" style="display:flex"><form class="box" id="loginForm"><h2>Acessar Controle de Escalas</h2><p>Entre com sua conta autorizada.</p><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
-<div class="ov" id="ovPassword"><form class="box" id="passwordForm"><h2>Definir nova senha</h2><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
+<div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><div class="brand-logos"><img src="./assets/logo-claro.png" alt="Claro" class="logo-claro"><img src="./assets/logo-r2.png" alt="R2 Telecom" class="logo-r2"></div><h2>CONTROLE JORNADA R2 TELECOM</h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
+<div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><div class="brand-logos"><img src="./assets/logo-claro.png" alt="Claro" class="logo-claro"><img src="./assets/logo-r2.png" alt="R2 Telecom" class="logo-r2"></div><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=geral-016-2"></script>
+<script type="module" src="./js/app.js?v=r2-design-1"></script>
 </body>
 </html>
