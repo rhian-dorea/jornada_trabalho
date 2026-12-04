@@ -83,5 +83,26 @@ test('formato ATIVOS CLARO BAHIA: Acesso vira matrícula, SETOR (não o centro d
   assert.deepEqual(importPayload(result.items), []);
   assert.ok(!JSON.stringify(result.items).includes('000.000.000-00'));
   assert.equal(filialFromSheet('ATIVOS R2T ITABUNA'), 'ITB');
-  assert.equal(filialFromSheet('Ativos 2026 Feira de Santana'), 'FEIRA DE SANTANA');
+  assert.equal(filialFromSheet('Ativos 2026 Feira de Santana'), '');
+});
+
+test('aba com nome livre ("Excel - Ativos - Cadastro Tiago") não vira prefixo; a filial digitada vale para todos', () => {
+  const sheets = [{ name: 'Excel - Ativos - Cadastro Tiago', rows: [
+    ['Matricula', 'NOME COMPLETO', 'cargo', 'setor', 'MUNICÍPIO', 'SEXO'],
+    ['600001', 'PESSOA TESTE', 'EMENDADOR DE FIBRA OPTICA', 'CLARO GPON CONST. E MANUT. REDES EUNAPOLIS - REDE', 'EUNAPOLIS', 'M'],
+    ['600002', 'OUTRA PESSOA', 'INSTALADOR', 'CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'TEIXEIRA DE FREITAS', 'F']] }];
+  assert.equal(filialFromSheet('Excel - Ativos - Cadastro Tiago'), '');
+  const auto = parseSheets(sheets);
+  assert.equal(auto.filial, '');
+  assert.deepEqual(auto.errors, []);
+  assert.deepEqual(auto.items.map(x => x.equipe), ['CLARO GPON CONST. E MANUT. REDES EUNAPOLIS - REDE', 'CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE']);
+  const itb = parseSheets(sheets, { filial: 'itb' });
+  assert.equal(itb.filial, 'ITB');
+  assert.deepEqual(itb.items.map(x => [x.equipe, x.municipio, x.sexo]), [
+    ['ITB · CLARO GPON CONST. E MANUT. REDES EUNAPOLIS - REDE', 'EUNAPOLIS', 'M'],
+    ['ITB · CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'TEIXEIRA DE FREITAS', 'F']]);
+  // Planilha com coluna Filial: o campo não se aplica.
+  assert.equal(parseSheets([{ name: 'Plan1', rows: [['Filial', 'Nome', 'Setor', 'Sexo'], ['PGU', 'X', 'REDE', 'M']] }]).filial, null);
+  // Aba reconhecida continua detectando sozinha.
+  assert.equal(parseSheets([{ name: 'ATIVOS R2T ITABUNA', rows: [['Acesso', 'Nome', 'SETOR', 'Sexo'], ['1', 'Y', 'REDE', 'F']] }]).items[0].equipe, 'ITB · REDE');
 });

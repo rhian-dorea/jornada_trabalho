@@ -2,7 +2,7 @@
 //   Acesso | Nome | Função | Centro-de-custo | SETOR | Municipio   (aba "ATIVOS R2T ITABUNA")
 // Só nome, sexo, função, filial/setor, matrícula (Acesso) e município são usados. Colunas como CPF e RG
 // são ignoradas e nunca saem do navegador.
-const norm = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const norm = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
 const compact = value => norm(value).replace(/[^a-z0-9]/g, '');
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
@@ -18,12 +18,14 @@ const ALIASES = {
 };
 export const REQUIRED_COLUMNS = ['nome', 'sexo'];
 
-// Quando não há coluna Filial, ela vem do nome da aba ("ATIVOS R2T ITABUNA" → ITB).
-const FILIAL_SIGLAS = { 'ITABUNA': 'ITB', 'PORTO SEGURO': 'PGU' };
+// Quando não há coluna Filial, ela só vem do nome da aba se a aba for reconhecida
+// ("ATIVOS R2T ITABUNA" → ITB, "ATIVOS R2T PORTO SEGURO" → PGU). Abas com outros nomes
+// ("Excel - Ativos - Cadastro Tiago", "Plan1") não viram prefixo: a tela pede a filial.
+const FILIAL_SIGLAS = { 'ITABUNA': 'ITB', 'ITB': 'ITB', 'PORTO SEGURO': 'PGU', 'PGU': 'PGU' };
 export function filialFromSheet(name) {
-  const city = clean(String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+  const city = clean(String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
     .replace(/\b(ATIVOS?|R2T|FILIAL|CLARO|BAHIA|NOVEMBRO|DEZEMBRO|\d{4})\b/g, ' '));
-  return FILIAL_SIGLAS[city] || city;
+  return FILIAL_SIGLAS[city] || '';
 }
 
 export function normalizeSex(value) {
@@ -46,8 +48,11 @@ function mapHeader(row) {
 
 export const teamName = (filial, setor) => [clean(filial).toUpperCase(), clean(setor)].filter(Boolean).join(' · ');
 
-/** rows: matriz de uma aba, como sheet_to_json(..., {header:1}). sheet: nome da aba. */
-export function parseRoster(rows, { sheet = '' } = {}) {
+/**
+ * rows: matriz de uma aba, como sheet_to_json(..., {header:1}). sheet: nome da aba.
+ * filial: prefixo do setor quando a planilha não tem coluna Filial (null = detectar pelo nome da aba; '' = sem prefixo).
+ */
+export function parseRoster(rows, { sheet = '', filial = null } = {}) {
   const result = { columns: {}, missing: [], items: [], errors: [], warnings: [] };
   const where = linha => (sheet ? `${sheet}, linha ${linha}` : `Linha ${linha}`);
   const headerAt = rows.slice(0, 15).findIndex(row => 'nome' in mapHeader(row || []));
@@ -55,7 +60,8 @@ export function parseRoster(rows, { sheet = '' } = {}) {
   const map = mapHeader(rows[headerAt]);
   result.columns = map;
   result.missing = REQUIRED_COLUMNS.filter(field => !(field in map));
-  const sheetFilial = 'filial' in map ? '' : filialFromSheet(sheet);
+  const sheetFilial = 'filial' in map ? '' : clean(filial ?? filialFromSheet(sheet)).toUpperCase();
+  result.filial = 'filial' in map ? null : sheetFilial;
   const cell = (row, field) => field in map ? row[map[field]] : '';
   for (let r = headerAt + 1; r < rows.length; r++) {
     const row = rows[r] || [], linha = r + 1, nome = clean(cell(row, 'nome'));
@@ -77,11 +83,13 @@ export function parseRoster(rows, { sheet = '' } = {}) {
 }
 
 /** Todas as abas: sheets = [{name, rows}]. Abas sem cabeçalho são ignoradas se outra tiver. */
-export function parseSheets(sheets) {
-  const parsed = sheets.map(({ name, rows }) => parseRoster(rows, { sheet: sheets.length > 1 || name ? name : '' }));
+export function parseSheets(sheets, { filial = null } = {}) {
+  const parsed = sheets.map(({ name, rows }) => parseRoster(rows, { sheet: sheets.length > 1 || name ? name : '', filial }));
   const valid = parsed.filter(p => !(p.missing.includes('nome')));
   const used = valid.length ? valid : parsed;
   const result = { columns: used[0]?.columns || {}, missing: [...new Set(used.flatMap(p => p.missing))], items: [],
+    // Filial usada como prefixo (null = a planilha tem coluna Filial; '' = sem prefixo).
+    filial: used.some(p => p.filial === null) ? null : (used.map(p => p.filial).find(Boolean) || ''),
     errors: used.flatMap(p => p.errors), warnings: used.flatMap(p => p.warnings) };
   const seen = new Map();
   for (const item of used.flatMap(p => p.items)) {
