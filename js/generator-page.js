@@ -342,7 +342,6 @@ export function initGenerator(ctx) {
   return {
     show() {
       fillTeams(); renderRegime(); fillCycles();
-      $('#bImport').hidden = !['administrador', 'geral'].includes(ctx.state().role);
       if (G.variants.length) render();
     },
     refreshData() { fillTeams(); renderRegime(); fillCycles(); }
