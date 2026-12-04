@@ -1,5 +1,6 @@
 -- Execute após a 015. Crie antes a conta em Authentication → Users → Add user.
--- Login geral: consulta todos os setores, sem alterar escala nem funcionários. Não tem setor.
+-- Login geral: consulta todos os setores e cadastra funcionários em qualquer um (com a 016).
+-- Não lança escala. Não tem setor.
 -- 0 linhas no resultado: o e-mail não existe no Auth e nada foi gravado.
 -- Erro de chave duplicada em perfis: a conta já tem perfil; use tornar_geral.sql.
 insert into public.perfis (id, nome, perfil, ativo)

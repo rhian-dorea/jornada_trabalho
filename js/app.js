@@ -286,22 +286,32 @@ function openDay(ds,selectedId){
   $('#dB').dataset.d=ds;$('#dB').dataset.employee=selectedId||'';renderDayRows(ds);$('#ovDay').style.display='flex';
   if(opening){const selected=selectedId?$('#dB [data-e="'+selectedId+'"][data-s="T"]:not(:disabled)')||$('#dB [data-e="'+selectedId+'"][data-s="F"]:not(:disabled)'):null;(selected||$('#dSearch')).focus()}
 }
+const canManageEmployees=()=>role==='administrador'||role==='geral';
 function renderEmployees(){
   const query=$('#empSearch').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
   const status=$('#empStatus').value;
   const visible=S.emps.filter(e=>(status==='all'||status==='active'&&e.ativo||status==='inactive'&&!e.ativo)&&
     (!query||[e.name,e.role,e.equipe,e.matricula].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query))));
   $('#employeeCount').textContent=visible.length+' de '+S.emps.length+' funcionário'+(S.emps.length===1?'':'s');
-  $('#list').innerHTML=visible.length?visible.map(e=>'<div class="employee-item'+(e.ativo?'':' inactive')+'"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><div class="employee-item-info"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe].filter(Boolean).join(' · ')||'Sem cargo ou equipe')+'</small></div><span class="employee-state '+(e.ativo?'active':'')+'">'+(e.ativo?'Ativo':'Desativado')+'</span>'+(role==='administrador'?'<button data-ed="'+e.id+'">Editar</button>':'')+'</div>').join(''):'<div class="empty">Nenhum funcionário encontrado.</div>';
+  $('#list').innerHTML=visible.length?visible.map(e=>'<div class="employee-item'+(e.ativo?'':' inactive')+'"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><div class="employee-item-info"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe].filter(Boolean).join(' · ')||'Sem cargo ou equipe')+'</small></div><span class="employee-state '+(e.ativo?'active':'')+'">'+(e.ativo?'Ativo':'Desativado')+'</span>'+(canManageEmployees()?'<button data-ed="'+e.id+'">Editar</button>':'')+'</div>').join(''):'<div class="empty">Nenhum funcionário encontrado.</div>';
 }
 function cfg(){
   populateRoleOptions();
   renderEmployees();
-  $('#employeeFormPanel').hidden=role!=='administrador';
-  $('#bNewEmployee').hidden=role!=='administrador';
+  $('#employeeFormPanel').hidden=!canManageEmployees();
+  $('#bNewEmployee').hidden=!canManageEmployees();
+  configureSectorField();
   updateOtherRoleVisibility();
 }
 const defaultRoles=['Despachante','Supervisor','Coordenador','Analista'];
+function configureSectorField(){
+  const chooses=role==='geral',field=$('#fE');
+  field.readOnly=!chooses;
+  field.placeholder=chooses?'Escolha ou digite o setor':'Setor atribuído ao seu login';
+  $('#fELabel').textContent=chooses?'Setor':'Setor do login';
+  const sectors=[...new Set(S.emps.map(e=>(e.equipe||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  $('#sectorOptions').replaceChildren(...(chooses?sectors.map(name=>new Option(name)):[]));
+}
 function populateRoleOptions(){
   const select=$('#fR'),current=select.value;
   const extra=[...new Set(S.emps.map(e=>e.role).filter(Boolean))]
@@ -312,7 +322,7 @@ function populateRoleOptions(){
   select.value=current;
 }
 function updateOtherRoleVisibility(){
-  $('#otherRoleWrap').hidden=role!=='administrador'||$('#fR').value!=='__other__';
+  $('#otherRoleWrap').hidden=!canManageEmployees()||$('#fR').value!=='__other__';
 }
 function selectRole(value){
   populateRoleOptions();
@@ -351,7 +361,7 @@ $('#td').onclick=()=>{D=today();refresh()};$('#bReload').onclick=refresh;
 $('#bCan').onclick=resetForm;
 $('#fR').addEventListener('change',()=>{updateOtherRoleVisibility();if(!$('#otherRoleWrap').hidden)$('#fROther').focus()});
 $('#list').addEventListener('click',ev=>{
-  const b=ev.target.closest('[data-ed]');if(!b||role!=='administrador')return;
+  const b=ev.target.closest('[data-ed]');if(!b||!canManageEmployees())return;
   const e=S.emps.find(x=>x.id===b.dataset.ed);if(!e)return;
   editId=e.id;$('#fN').value=e.nome;$('#fS').value=e.sexo;selectRole(canonicalRole(e.cargo));
   $('#fM').value=e.matricula||'';$('#fE').value=e.equipe||'';$('#fA').value=String(e.ativo);
@@ -360,6 +370,7 @@ $('#list').addEventListener('click',ev=>{
 $('#bAdd').onclick=async()=>{
   const name=$('#fN').value.trim(),active=$('#fA').value==='true';
   if(!name){toast('Informe o nome.');return}
+  if(role==='geral'&&!$('#fE').value.trim()){toast('Informe o setor.');$('#fE').focus();return}
   const cargo=canonicalRole($('#fR').value==='__other__'?$('#fROther').value:$('#fR').value);
   if($('#fR').value==='__other__'&&!cargo){toast('Informe o novo cargo.');return}
   if(cargo.length>40){toast('O cargo deve ter até 40 caracteres.');return}

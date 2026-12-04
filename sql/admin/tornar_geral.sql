@@ -1,5 +1,5 @@
 -- Execute após a 015. Passa um login existente para o perfil geral:
--- consulta todos os setores, sem alterar escala nem funcionários.
+-- consulta todos os setores e cadastra funcionários em qualquer um (com a 016); não lança escala.
 -- O vínculo com o setor antigo é removido e aparece em setor_removido.
 -- 0 linhas no resultado: o e-mail não existe ou a conta ainda não tem perfil (use criar_login_geral.sql).
 -- Para voltar a um setor: update public.perfis set perfil = 'gestor' (ou outro) e adicionar_ao_grupo.sql.

@@ -10,14 +10,14 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Mudar o setor de um login | [transferir_login.sql](../sql/admin/transferir_login.sql) |
 | Cadastrar funcionários em um setor | [adicionar_funcionarios.sql](../sql/admin/adicionar_funcionarios.sql) |
 | Mudar o setor de um funcionário | [mover_funcionario.sql](../sql/admin/mover_funcionario.sql) |
-| Cadastrar um login geral (consulta todos os setores) | [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) |
+| Cadastrar um login geral (todos os setores) | [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) |
 | Passar um login existente para geral | [tornar_geral.sql](../sql/admin/tornar_geral.sql) |
 
 ## O que é um setor
 
 Não há tabela de setores. O setor é o texto da coluna `equipe` em `funcionarios` (pessoas da escala) e em `perfil_equipes` (logins). Um login só enxerga funcionários cujo setor tem **exatamente** o mesmo texto: maiúsculas, acentos e espaços contam. `Equipe A` e `equipe a` são setores diferentes, e um login com grafia errada entra no aplicativo e vê a escala vazia, sem erro. Os scripts aplicam `btrim` para remover espaços nas pontas; o restante da grafia é responsabilidade de quem executa. Por isso, comece sempre por [listar_setores.sql](../sql/admin/listar_setores.sql) e copie o nome da lista.
 
-Desde a [migração 014](../sql/014_acesso_por_setor.sql), cada login tem um único setor, inclusive o administrador. Um administrador não vê nem cadastra funcionários de outro setor. A exceção é o [login geral](#login-geral), que consulta todos os setores sem alterar nada.
+Desde a [migração 014](../sql/014_acesso_por_setor.sql), cada login tem um único setor, inclusive o administrador. Um administrador não vê nem cadastra funcionários de outro setor. A exceção é o [login geral](#login-geral), que consulta todos os setores e cadastra funcionários em qualquer um deles.
 
 ## Criar um setor
 
@@ -37,7 +37,7 @@ Desde a [migração 014](../sql/014_acesso_por_setor.sql), cada login tem um ún
 | `gestor` | Altera a escala; não cadastra funcionários |
 | `funcionario` | Somente consulta. Em bancos sem a migração 006, use o nome legado `visualizacao` |
 
-Para consultar todos os setores, use o [login geral](#login-geral) em vez deste script.
+Para acessar todos os setores, use o [login geral](#login-geral) em vez deste script.
 
 O script é para contas sem perfil: a chave primária de `perfis` impede sobrescrever um perfil existente por engano. Se o resultado vier com 0 linhas, o e-mail não existe no Auth. Podem existir vários administradores, inclusive no mesmo setor.
 
@@ -55,12 +55,12 @@ Para mudar o setor de um login, use [transferir_login.sql](../sql/admin/transfer
 
 ## Login geral
 
-O perfil `geral` consulta funcionários e escalas de **todos** os setores, inclusive funcionários legados sem setor, e não altera nada: não lança Trabalho/Folga nem cadastra funcionários. Não tem setor próprio. Requer a [migração 015](../sql/015_login_geral.sql).
+O perfil `geral` consulta funcionários e escalas de **todos** os setores, inclusive funcionários legados sem setor. Ele também cadastra e edita funcionários de qualquer setor: nome, sexo, cargo, matrícula, setor e situação. Não lança Trabalho/Folga. Não tem setor próprio. Requer as migrações [015](../sql/015_login_geral.sql) e [016](../sql/016_geral_cadastra_funcionarios.sql).
 
 - Conta nova: crie o usuário em **Authentication → Users → Add user** e execute [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) com o e-mail.
 - Login existente: execute [tornar_geral.sql](../sql/admin/tornar_geral.sql) com o e-mail. O vínculo com o setor antigo é removido e aparece na coluna `setor_removido`.
 
-No aplicativo, o login geral vê todos os setores no mesmo calendário; o setor aparece ao lado do nome de cada pessoa. Para devolver o login a um setor:
+No aplicativo, o login geral vê todos os setores no mesmo calendário; o setor aparece ao lado do nome de cada pessoa. Em **Funcionários**, o campo **Setor** sugere os setores existentes e aceita um nome novo. Confira a grafia: um nome diferente cria outro setor. Para devolver o login a um setor:
 
 ```sql
 update public.perfis set perfil = 'gestor'

@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-04 — login geral cadastra funcionários
+
+- O login geral volta a ter o formulário de funcionários: nome, sexo, cargo, matrícula, setor e situação. O campo **Setor** fica editável, sugere os setores existentes e aceita um nome novo.
+- Migração 016: `salvar_funcionario` aceita o perfil geral em qualquer setor e exige o setor. Administrador continua restrito ao próprio setor; lançamento de escala continua fechado ao login geral.
+- `tests/login_geral.sql` e `tests/acesso_por_setor.sql` aprovados em PostgreSQL 17 descartável com as migrações 001 a 016; 37 testes JavaScript aprovados.
+
 ## 2026-12-04 — login geral
 
 - Novo perfil `geral` (migração 015): consulta funcionários e escalas de todos os setores, sem lançar jornadas nem cadastrar funcionários. Não usa vínculo de setor.
