@@ -27,7 +27,7 @@ export const journeys = (start, end) => all('jornadas', 'id,funcionario_id,data,
 export const allJourneys = () => all('jornadas', 'id,funcionario_id,data,situacao', q => q.order('data').order('id'));
 export const saveEmployee = payload => db.rpc('salvar_funcionario', payload).then(check);
 export const saveJourney = payload => db.rpc('salvar_jornada', payload).then(check);
-export const companySettings = async () => check(await db.from('empresas').select('id,nome,logo_url,cor_primaria,tema,regras,cobertura,feriados').limit(1).maybeSingle());
+export const companySettings = async () => check(await db.rpc('configuracao_do_setor'));
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);
 export const migrateLocal = (origin, emps, rec) => db.rpc('migrar_local', {
   p_origem: origin, p_funcionarios: emps, p_jornadas: rec

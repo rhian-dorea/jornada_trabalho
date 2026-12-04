@@ -1,6 +1,6 @@
 import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261204-3';
 import { calendarStatus } from './dsr-date.js?v=20261204-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings } from './data.js';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings } from './data.js?v=setor-014';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261204-2';
 import { defaults, normalizeSettings, coverageGap } from './settings.js';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';

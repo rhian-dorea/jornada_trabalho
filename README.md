@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> A regra por período requer as migrações até 013. Publicar o site não executa o SQL no Supabase.
+> A regra por período requer as migrações até 013; o isolamento dos setores requer a 014. Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -78,13 +78,15 @@ Exemplo da Lara: Trabalho em **16–19/11 e 21–23/11**. Trabalhar também no d
 
 ## Acesso e cargos
 
+[Comandos SQL para cadastrar logins e vincular setores](docs/LOGINS_E_GRUPOS.md).
+
 | Perfil de acesso | Permissões |
 | --- | --- |
-| Administrador | Consulta a instalação, cadastra/edita funcionários e altera jornadas |
+| Administrador | Consulta e administra os funcionários e jornadas do próprio setor |
 | Gestor | Consulta e altera jornadas das equipes autorizadas; não cadastra funcionários |
 | Funcionário (`funcionario`; legado `visualizacao`) | Consulta as equipes autorizadas |
 
-Perfil de acesso e cargo são campos diferentes. O cadastro oferece **Despachante, Supervisor, Coordenador e Analista**, com opção para outros cargos. Funcionários sem equipe ficam disponíveis apenas ao Administrador até receberem uma equipe.
+Perfil de acesso e cargo são campos diferentes. O cadastro oferece **Despachante, Supervisor, Coordenador e Analista**, com opção para outros cargos. Funcionários legados sem setor precisam ser classificados pelo operador do banco para aparecer na escala.
 
 Podem existir vários administradores, cada um com sua própria conta no Supabase Auth e perfil ativo em `public.perfis`. Criar contas, promover Gestor a Administrador e atribuir equipes são operações feitas no Supabase, conforme o guia de configuração.
 
@@ -92,7 +94,7 @@ Podem existir vários administradores, cada um com sua própria conta no Supabas
 
 **Requisitos:** projeto Supabase configurado, servidor HTTP local e acesso à CDN do SDK. Node.js é necessário para os testes, não para compilar a aplicação.
 
-1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 013**, na ordem. Em instalações existentes, execute as pendentes. A 012 remove a trava semanal antiga e a 013 atualiza a meta de DSR por período.
+1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 014**, na ordem. Em instalações existentes, execute as pendentes. A 012 remove a trava semanal antiga e a 013 atualiza a meta de DSR por período.
 2. Configure a URL e a **chave publicável** em `js/config.js`. Nunca inclua senha de banco ou chave `service_role` no frontend.
 3. Crie a conta inicial no Supabase Auth e seu perfil Administrador.
 4. Inicie um servidor na raiz:
@@ -138,7 +140,7 @@ A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR m
 | `js/schedule-policy.js`, `js/monthly-dsr.js` | Datas de transição e DSR |
 | `js/holidays.js`, `js/monthly-summary.js` | Feriados nacionais e totais |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
-| `sql/001_…` a `sql/013_…` | Schema, permissões, auditoria e validações |
+| `sql/001_…` a `sql/014_…` | Schema, permissões, auditoria e validações |
 | `docs/`, `tests/` | Guias, fontes e testes |
 
 O HTML original com dados de demonstração permanece fora do versionamento.
