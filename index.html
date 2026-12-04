@@ -46,7 +46,7 @@
       <fieldset class="gen-ops"><legend>Dias de operação</legend><div id="gOpsBox"></div></fieldset>
       <div class="gen-options"><label class="gen-check"><input type="checkbox" id="gTogether" checked> Preferir as 2 folgas juntas</label><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
       <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Publicar esta versão</button><span id="gMsg" role="status"></span></div>
-      <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ folga; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado. Dias fora do ciclo e dias anteriores a "Publicar a partir de" são só referência: o que já está gravado neles é mantido.</p>
+      <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ folga; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado. A grade mostra só os dias do ciclo; folgas da semana que cruza a borda (ex.: 16 e 17/01) contam no ciclo vizinho. Dias anteriores a "Publicar a partir de" aparecem esmaecidos e não são publicados: o que já está gravado neles é mantido.</p>
     </section>
     <div id="gVariants" class="tabs gen-variants" role="group" aria-label="Versões da escala" hidden></div>
     <div id="gCompare"></div>
@@ -73,6 +73,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=tabela-sem-alerta"></script>
+<script type="module" src="./js/app.js?v=tabela-meta-dez-off"></script>
 </body>
 </html>
