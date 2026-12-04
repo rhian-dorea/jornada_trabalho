@@ -12,6 +12,8 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Mudar o setor de um funcionário | [mover_funcionario.sql](../sql/admin/mover_funcionario.sql) |
 | Cadastrar um login geral (todos os setores) | [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) |
 | Passar um login existente para geral | [tornar_geral.sql](../sql/admin/tornar_geral.sql) |
+| Cadastrar feriados estaduais e municipais (requer a 017) | [cadastrar_feriados.sql](../sql/admin/cadastrar_feriados.sql) |
+| Ver quais migrações já estão aplicadas | [verificar_migracoes.sql](../sql/admin/verificar_migracoes.sql) |
 
 ## O que é um setor
 

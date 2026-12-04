@@ -13,6 +13,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 | Entender DSR, feriados, bloqueios e referências legais | [Guia operacional e legal](docs/GUIA_OPERACIONAL_E_LEGAL.md) |
 | Conferir a implementação da transição 5×2 | [DSR mensal e transição](docs/DSR_5X2.md) |
 | Preparar banco, contas e equipes (inclui o passo a passo da 017) | [Configuração do Supabase](docs/CONFIGURACAO_SUPABASE.md) |
+| Cadastrar feriados estaduais e municipais (pendente após a 017) | [Feriados da empresa](#feriados-da-empresa-pendente-após-aplicar-a-017) e [`sql/admin/cadastrar_feriados.sql`](sql/admin/cadastrar_feriados.sql) |
 | Publicar e manter a instalação | [Implantação, backup e manutenção](docs/IMPLANTACAO.md) |
 | Consultar validações técnicas | [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md) e [matriz de homologação](tests/VALIDACAO_SUPABASE.md) |
 | Ver o histórico | [Atualizações](UPDATES.md) |
@@ -78,6 +79,39 @@ Até 15/12/2026 continua a meta histórica de 4 DSR por mês. Em todos os casos,
 O calendário mostra o ciclo anterior à data. Ao tentar lançar Trabalho, a validação considera também os trabalhos posteriores: preencher um intervalo pode unir duas sequências.
 
 Exemplo da Lara: Trabalho em **16–19/11 e 21–23/11**. Trabalhar também no dia 20 produziria **oito dias seguidos, de 16 a 23**, apesar das folgas em 14 e 24. Se o dia 22 for descanso, trabalhar no dia 20 poderá formar apenas seis dias, de 16 a 21, desde que as demais regras sejam atendidas.
+
+## Feriados da empresa (pendente após aplicar a 017)
+
+> **A fazer:** depois de aplicar a migração 017 no Supabase, conferir a configuração e cadastrar os feriados estaduais e municipais. Sem isso, só os feriados nacionais são considerados. Script pronto: [`sql/admin/cadastrar_feriados.sql`](sql/admin/cadastrar_feriados.sql).
+
+1. Conferir a configuração (**SQL Editor → New query → Run**):
+
+   ```sql
+   select regras, feriados from public.config_escala;
+   ```
+
+   O padrão esperado é `regime_dsr: semanal`, `meta_dez_2026: aviso` e `dia_inicio_ciclo: 16`.
+
+2. Cadastrar os feriados (datas municipais confirmadas pelo RH):
+
+   ```sql
+   update public.config_escala set feriados = '[
+     {"data":"2027-07-02","nome":"Independência da Bahia"},
+     {"data":"AAAA-MM-DD","nome":"Feriado municipal","municipio":"FEIRA DE SANTANA"}
+   ]'::jsonb where id = 1;
+   ```
+
+   Feriado **sem** `municipio` vale para todos; **com** `municipio`, vale só para quem trabalha lá (conforme a coluna `municipio` do cadastro, importada da planilha de ativos; maiúsculas e acentos não importam). Feriado não conta como DSR.
+
+3. Para acrescentar um feriado sem apagar os outros:
+
+   ```sql
+   update public.config_escala
+   set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome do feriado","municipio":"ITABUNA"}]'::jsonb
+   where id = 1;
+   ```
+
+O banco recusa datas fora do formato `AAAA-MM-DD`, nome vazio ou município vazio. A tela relê a configuração em até um minuto ou ao clicar em **Atualizar**.
 
 ## Acesso e cargos
 
