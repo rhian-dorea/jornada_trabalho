@@ -539,6 +539,9 @@ td.h { background: var(--fb); }
 .gen-alerts p.ok { color: var(--ok); }
 .import-box { width: min(980px, 100%); }
 .import-summary p { margin: 8px 0; font-size: 13px; }
+#iPrefixWrap { margin-top: 10px; }
+#iPrefixWrap input { max-width: 220px; }
+.import-hint { display: block; margin-top: 4px; color: var(--mut); font-size: 12px; }
 .import-summary .warn { color: var(--warn); }
 .import-summary .error { color: var(--dg); }
 .import-summary .note { color: var(--mut); }

@@ -200,7 +200,7 @@ export function initGenerator(ctx) {
     try {
       const XLSX = await loadSheetJS();
       const team = $('#gTeam').value === ALL ? 'todas' : $('#gTeam').value;
-      const safeName = team.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
+      const safeName = team.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
       const sheets = (G.variants.length > 1 ? G.variants : [G.variants[G.active]]).map(x => ({ name: x.name.split(' (')[0], rows: scheduleRows(x.result) }));
       downloadWorkbook(XLSX, sheets, `escala_${safeName}_${$('#gCycle').value}.xlsx`);
       message('Planilha exportada.');
@@ -244,8 +244,9 @@ export function initGenerator(ctx) {
   // Administrador importa só o próprio setor (migração 014); o login geral, qualquer setor.
   const inScope = item => !G.sectors || G.sectors.includes(item.equipe);
   async function openImport() {
-    G.roster = null;
+    G.roster = null; G.sheets = null;
     G.sectors = ctx.state().role === 'administrador' ? await mySectors().catch(() => null) : null;
+    $('#iPrefix').value = ''; $('#iPrefixWrap').hidden = true;
     $('#iFile').value = ''; $('#iSummary').innerHTML = ''; $('#iPreview').innerHTML = ''; $('#iConfirm').disabled = true;
     $('#ovImport').style.display = 'flex'; $('#iFile').focus();
   }
@@ -254,7 +255,11 @@ export function initGenerator(ctx) {
     $('#iSummary').textContent = 'Lendo planilha…';
     try {
       const XLSX = await loadSheetJS();
-      G.roster = parseSheets(workbookSheets(XLSX, await file.arrayBuffer()));
+      G.sheets = workbookSheets(XLSX, await file.arrayBuffer());
+      G.roster = parseSheets(G.sheets);
+      // Prefixo de filial é opcional: por padrão o setor fica exatamente como na planilha.
+      $('#iPrefixWrap').hidden = false;
+      $('#iPrefix').value = '';
       renderImport();
     } catch (error) { G.roster = null; $('#iSummary').innerHTML = `<p class="error">${esc(error.message || 'Não foi possível ler o arquivo.')}</p>`; }
   }
@@ -325,6 +330,14 @@ export function initGenerator(ctx) {
     renderImportSummary();
   });
   $('#iConfirm').onclick = confirmImport;
+  // Trocar a filial refaz a leitura e mantém o sexo escolhido na prévia, linha a linha.
+  $('#iPrefix').addEventListener('input', () => {
+    if (!G.sheets) return;
+    const chosen = new Map((G.roster?.items || []).map(x => [`${x.aba}|${x.linha}`, x.sexo]));
+    G.roster = parseSheets(G.sheets, { filial: $('#iPrefix').value });
+    for (const x of G.roster.items) if (!x.sexo && chosen.get(`${x.aba}|${x.linha}`)) x.sexo = chosen.get(`${x.aba}|${x.linha}`);
+    renderImport();
+  });
 
   return {
     show() {

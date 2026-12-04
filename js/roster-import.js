@@ -1,15 +1,14 @@
 // Leitura da planilha de ativos (.xlsx/.xls), no formato "ATIVOS CLARO BAHIA":
 //   Acesso | Nome | Função | Centro-de-custo | SETOR | Municipio   (aba "ATIVOS R2T ITABUNA")
-// Só nome, sexo, função, filial/setor, matrícula (Acesso) e município são usados. Colunas como CPF e RG
+// Só nome, sexo, função, setor, matrícula (Acesso) e município são usados. Colunas como CPF e RG
 // são ignoradas e nunca saem do navegador.
-const norm = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const norm = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
 const compact = value => norm(value).replace(/[^a-z0-9]/g, '');
 const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 
 // Ordem = prioridade. "Centro-de-custo" é código numérico e não é usado como setor.
 const ALIASES = {
   nome: ['nome', 'nomecompleto', 'colaborador', 'nomedocolaborador', 'funcionario', 'nomedofuncionario', 'empregado'],
-  filial: ['filial', 'unidade'],
   setor: ['setor', 'departamento', 'area', 'lotacao', 'equipe'],
   cargo: ['funcao', 'cargo', 'funcaocargo', 'cargofuncao'],
   sexo: ['sexo', 'genero', 'sexomf'],
@@ -18,13 +17,8 @@ const ALIASES = {
 };
 export const REQUIRED_COLUMNS = ['nome', 'sexo'];
 
-// Quando não há coluna Filial, ela vem do nome da aba ("ATIVOS R2T ITABUNA" → ITB).
-const FILIAL_SIGLAS = { 'ITABUNA': 'ITB', 'PORTO SEGURO': 'PGU' };
-export function filialFromSheet(name) {
-  const city = clean(String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
-    .replace(/\b(ATIVOS?|R2T|FILIAL|CLARO|BAHIA|NOVEMBRO|DEZEMBRO|\d{4})\b/g, ' '));
-  return FILIAL_SIGLAS[city] || city;
-}
+// O setor gravado é o SETOR da planilha, como está (ex.: "CLARO GPON INSTALAÇÃO EUNAPOLIS - HOME CONNECT").
+// Um prefixo de filial só entra se for digitado na tela de importação (campo opcional).
 
 export function normalizeSex(value) {
   const v = norm(value);
@@ -46,8 +40,11 @@ function mapHeader(row) {
 
 export const teamName = (filial, setor) => [clean(filial).toUpperCase(), clean(setor)].filter(Boolean).join(' · ');
 
-/** rows: matriz de uma aba, como sheet_to_json(..., {header:1}). sheet: nome da aba. */
-export function parseRoster(rows, { sheet = '' } = {}) {
+/**
+ * rows: matriz de uma aba, como sheet_to_json(..., {header:1}). sheet: nome da aba.
+ * filial: prefixo opcional do setor, digitado na tela ('' ou null = setor exatamente como na planilha).
+ */
+export function parseRoster(rows, { sheet = '', filial = null } = {}) {
   const result = { columns: {}, missing: [], items: [], errors: [], warnings: [] };
   const where = linha => (sheet ? `${sheet}, linha ${linha}` : `Linha ${linha}`);
   const headerAt = rows.slice(0, 15).findIndex(row => 'nome' in mapHeader(row || []));
@@ -55,17 +52,18 @@ export function parseRoster(rows, { sheet = '' } = {}) {
   const map = mapHeader(rows[headerAt]);
   result.columns = map;
   result.missing = REQUIRED_COLUMNS.filter(field => !(field in map));
-  const sheetFilial = 'filial' in map ? '' : filialFromSheet(sheet);
+  const prefix = clean(filial ?? '').toUpperCase();
+  result.filial = prefix;
   const cell = (row, field) => field in map ? row[map[field]] : '';
   for (let r = headerAt + 1; r < rows.length; r++) {
     const row = rows[r] || [], linha = r + 1, nome = clean(cell(row, 'nome'));
     if (!nome) continue;
     const cargo = clean(cell(row, 'cargo'));
-    const equipe = teamName(cell(row, 'filial') || sheetFilial, cell(row, 'setor'));
+    const equipe = teamName(prefix, cell(row, 'setor'));
     const municipio = clean(cell(row, 'municipio')).toUpperCase() || null;
     const item = { linha, aba: sheet, nome, sexo: normalizeSex(cell(row, 'sexo')), cargo, equipe, matricula: clean(cell(row, 'matricula')) || null, municipio };
     if (nome.length > 60) { result.errors.push({ linha, text: `${where(linha)}: nome com mais de 60 caracteres.` }); continue; }
-    if (equipe.length > 80) { result.errors.push({ linha, text: `${where(linha)}: filial · setor com mais de 80 caracteres.` }); continue; }
+    if (equipe.length > 80) { result.errors.push({ linha, text: `${where(linha)}: setor com mais de 80 caracteres.` }); continue; }
     if (municipio && municipio.length > 80) { result.errors.push({ linha, text: `${where(linha)}: município com mais de 80 caracteres.` }); continue; }
     if (cargo.length > 40) {
       item.cargo = cargo.slice(0, 40).trim();
@@ -77,11 +75,12 @@ export function parseRoster(rows, { sheet = '' } = {}) {
 }
 
 /** Todas as abas: sheets = [{name, rows}]. Abas sem cabeçalho são ignoradas se outra tiver. */
-export function parseSheets(sheets) {
-  const parsed = sheets.map(({ name, rows }) => parseRoster(rows, { sheet: sheets.length > 1 || name ? name : '' }));
+export function parseSheets(sheets, { filial = null } = {}) {
+  const parsed = sheets.map(({ name, rows }) => parseRoster(rows, { sheet: sheets.length > 1 || name ? name : '', filial }));
   const valid = parsed.filter(p => !(p.missing.includes('nome')));
   const used = valid.length ? valid : parsed;
   const result = { columns: used[0]?.columns || {}, missing: [...new Set(used.flatMap(p => p.missing))], items: [],
+    filial: clean(filial ?? '').toUpperCase(),
     errors: used.flatMap(p => p.errors), warnings: used.flatMap(p => p.warnings) };
   const seen = new Map();
   for (const item of used.flatMap(p => p.items)) {

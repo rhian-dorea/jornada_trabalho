@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-05 — setor importado sem prefixo
+
+- O setor de cada funcionário importado fica exatamente como na coluna SETOR da planilha (ex.: "CLARO GPON INSTALAÇÃO EUNAPOLIS - HOME CONNECT"). O nome da aba ou uma coluna Filial não viram mais prefixo; o campo "Prefixo de filial" da importação é opcional e vem vazio.
+- Corrige a importação da planilha com aba "Excel - Ativos - Cadastro Tiago", que gravava o setor como "EXCEL - - CADASTRO TIAGO · …" e recusava 5 linhas por passar de 80 caracteres. Reimportar o mesmo arquivo corrige os setores pela matrícula.
+
 ## 2026-12-05 — município e feriados municipais
 
 - `funcionarios.municipio` (migração 017): importado da coluna Municipio da planilha ATIVOS CLARO BAHIA e exibido no cadastro, na análise, no gerador e na exportação.
