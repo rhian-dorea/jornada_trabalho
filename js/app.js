@@ -157,14 +157,14 @@ function render(){
     }
     $('#view').innerHTML=h+'</div>';
   }else if(mode==='t'){
-    // Tabela do ciclo no formato da planilha: semanas cheias de segunda a domingo em volta do ciclo (16 a 15).
-    const cycle=cycleStartingIn(D),s0=add(cycle.start,-mondayOffset(cycle.start)),last=add(cycle.end,6-mondayOffset(cycle.end));from=s0;to=last;
+    // Tabela do ciclo no formato da planilha: só os dias do ciclo (16 a 15).
+    const cycle=cycleStartingIn(D),s0=cycle.start,last=cycle.end;from=s0;to=last;
     $('#ttl').textContent='Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
     const tEmps=S.emps.filter(e=>e.ativo||days.some(d=>st(e.id,d)));
-    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>F</b> Folga <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· colunas apagadas ficam fora do ciclo · passe o mouse para ver o detalhe</span></p>'
+    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>F</b> Folga <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
