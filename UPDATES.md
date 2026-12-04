@@ -1,5 +1,13 @@
 # Atualizações
 
+## 2026-12-04 — sexto dia e distribuição mensal compensatória
+
+- Removida a trava fixa de cinco dias/duas folgas em cada semana de calendário, tanto no frontend quanto no novo gatilho SQL 012. O sexto dia pode ser planejado; sete consecutivos continuam bloqueados.
+- Removido descanso 5×2 automático gerado apenas por haver cinco dias ocupados na semana. Indicador semanal torna-se informativo; meta mensal, domingos para mulheres e exclusão de feriados preservados.
+- Fontes oficiais MTE e EC 141/2026 conferidas: a distribuição compensatória pressupõe acordo/convenção coletiva; o aplicativo não confirma esse enquadramento.
+- 35 testes JavaScript aprovados. Migração 012 validada por RPC em PostgreSQL 17 descartável, incluindo sexto dia, sétimo e sequência interrompida.
+
+
 ## 2026-11-27 — compatibilidade com banco sem empresa_id
 
 - Corrigida a validação 010 que exigia `funcionarios.empresa_id` e `empresas`, mesmo em instalações anteriores à migração multiempresa.

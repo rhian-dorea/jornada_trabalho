@@ -60,9 +60,9 @@ O descanso calculado não grava uma folga no banco. Ele pode mudar quando a esca
 | --- | --- | --- |
 | Até novembro/2026 | 4 DSR | Regras anteriores de sequência e domingos |
 | Dezembro/2026 inteiro | 9 DSR, por decisão da empresa | Regra 5×2 a partir de 16/12/2026 |
-| Janeiro/2027 em diante | 9 DSR, inclusive fevereiro | Dois DSR por semana de segunda a domingo |
+| Janeiro/2027 em diante | 9 DSR, inclusive fevereiro | Distribuição mensal compensatória; até seis dias consecutivos |
 
-A semana de transição é **14–20/12/2026**: seus descansos anteriores a 16/12 entram na conferência semanal. O código bloqueia lançamentos que consumam as datas necessárias para atingir o mínimo. Enquanto as folgas não forem lançadas ou calculadas como descanso obrigatório, o indicador permanece pendente. Não existe geração automática de uma escala completa.
+A conferência atual é mensal, sem trava fixa de cinco dias de Trabalho por semana. O sexto dia pode ser lançado se não criar sete dias consecutivos nem violar outra regra. Não se cria DSR automático apenas por já haver cinco dias na semana. Para habilitar no banco existente, aplicar `sql/012_dsr_compensacao_mensal.sql` após 011.
 
 Todos os cargos têm bloqueio de sete dias consecutivos. O revezamento que impede dois domingos consecutivos aplica-se somente às mulheres, sem exceção por cargo; homens não recebem esse bloqueio. As verificações incluem viradas de mês e ano e inserções retroativas.
 
@@ -151,3 +151,11 @@ Sete dias consecutivos são bloqueados para todos os cargos, inclusive antes da 
 Em feriado de descanso, o motivo de sete dias ou dois domingos permanece visível, mas o dia é classificado como feriado e soma zero DSR. Ao marcar Folga num feriado, o novo registro é salvo como `feriado`. O estado dos registros antigos é apresentado corretamente sem reescrevê-los.
 
 Aplicar `sql/010_seis_dias_domingos_mulheres.sql` após 009 para alinhar a validação do banco. Esta atualização substitui as descrições anteriores de exceções por cargo. As metas mensais de 4/9 e a data da etapa 5×2 permanecem as já definidas.
+
+## Correção de 04/12/2026 — distribuição compensatória mensal
+
+O sistema deixa de impor cinco dias de trabalho por semana fixa. Permite o sexto dia, mas rejeita o sétimo consecutivo. A distribuição do DSR é acompanhada no mês; o total semanal passa a ser apenas informativo. Continuam a exclusão de feriados do DSR, o bloqueio dominical para mulheres e os mínimos internos de quatro/nove definidos pela empresa. Nove fixos em fevereiro continuam uma escolha interna mais exigente que o exemplo proporcional de oito.
+
+A regra geral oficial prevê dois repousos por semana; a distribuição diferente ao longo do mês depende de acordo ou convenção coletiva, preservando a média de repousos. O modelo solicitado pressupõe esse enquadramento, cuja existência o aplicativo não verifica. Não se deve apresentar a permissão do sexto dia como autorização legal incondicional. Referências verificadas em 04/12/2026: [MTE, explicação oficial](https://www.gov.br/trabalho-e-emprego/pt-br/noticias-e-conteudo/2026/novembro/governo-federal-publica-portaria-com-regras-complementares-para-aplicacao-da-escala-5x2) e [EC 141/2026, art. 7º, § 2º](https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc141.htm).
+
+Aplicar somente a nova migração `012_dsr_compensacao_mensal.sql` em instalações que já possuem 007–011. Ela substitui o gatilho da meta mensal para retirar o bloqueio semanal, sem apagar ou reescrever jornadas. O arquivo de teste `tests/monthly_compensation.sql` é apenas para banco descartável.

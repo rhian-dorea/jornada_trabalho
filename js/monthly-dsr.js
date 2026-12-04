@@ -1,4 +1,4 @@
-import { requiredMonthlyDsr, weekDates, uses5x2 } from './schedule-policy.js';
+import { requiredMonthlyDsr, weekDates, uses5x2 } from './schedule-policy.js?v=20261204-1';
 import { isDsrDate } from './dsr-date.js';
 import { holidayFor } from './holidays.js';
 
@@ -32,23 +32,19 @@ export function validateMonthlyDsrWork(employee, date, isWorking, statusAt = () 
 }
 
 export function weeklyDsr(employee, date, statusAt, restrictionsAt) {
-  const dates=weekDates(date), required=uses5x2(dates[6])?2:0;
+  const dates=weekDates(date), required=0; // Distribuição compensatória: total semanal é informativo.
   const granted=dates.filter(d=>isDsrDate(employee,d,statusAt,restrictionsAt)).length;
   return { required, granted, missing:Math.max(0,required-granted) };
 }
 
-export function weeklyRestRestrictions(employee, date, statusAt) {
-  if(!uses5x2(date)||statusAt(employee.id,date)||holidayFor(date))return [];
-  const unavailable=weekDates(date).filter(d=>holidayFor(d)||['T','H'].includes(statusAt(employee.id,d))).length;
-  return unavailable===5 ? [{kind:'semana',short:'Escala 5×2',message:`Descanso obrigatório: os outros cinco dias da semana de ${employee.name} já estão ocupados por trabalho ou feriado não trabalhado; esta data deve ser DSR.`}] : [];
+export function weeklyRestRestrictions() {
+  // Cinco dias na semana não tornam os dois dias restantes DSR obrigatórios.
+  return [];
 }
 
 export function validate5x2Work(employee, date, statusAt, proposedStatus='T') {
-  const dates=weekDates(date);
   const same=d=>d.getFullYear()===date.getFullYear()&&d.getMonth()===date.getMonth()&&d.getDate()===date.getDate();
   const status=d=>same(d)?proposedStatus:statusAt(employee.id,d);
-  const unavailable=dates.filter(d=>holidayFor(d)||['T','H'].includes(status(d))).length;
-  if(uses5x2(dates[6])&&unavailable>5)return `Bloqueado: a escala 5×2 exige dois DSR na semana para ${employee.name}. Feriado não trabalhado não substitui DSR.`;
   if(proposedStatus==='T'){
     // Também protege edições anteriores à transição que afetem um ciclo posterior.
     for(let offset=-6;offset<=0;offset++){

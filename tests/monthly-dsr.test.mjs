@@ -93,16 +93,24 @@ test('9 DSR mais um feriado não trabalhado são 10 dias sem trabalho, sem DSR e
   assert.equal(summarizeEmployeeMonth(employee,dates,coinciding,()=>[]).notWorked,9);
 });
 
-test('5x2 reserva dois DSR por semana a partir de 16/12, incluindo semana entre meses', () => {
-  const read=(_id,d)=>d.getDay()>=1&&d.getDay()<=5?'T':'';
-  assert.match(validate5x2Work(employee,date(2026,12,19),read),/dois DSR/);
-  assert.equal(validate5x2Work(employee,date(2026,12,12),read),'');
-  assert.match(validate5x2Work(employee,date(2027,1,2),read),/dois DSR/);
-  const reasons=(e,d)=>weeklyRestRestrictions(e,d,read);
-  assert.equal(weeklyDsr(employee,date(2027,1,2),read,reasons).granted,2);
-  assert.equal(weeklyRestRestrictions(employee,date(2026,12,12),read).length,0);
-  assert.equal(weeklyRestRestrictions(employee,date(2027,1,2),read)[0].kind,'semana');
-  assert.match(validate5x2Work(employee,date(2027,1,2),read,'H'),/dois DSR/);
+test('Brisa pode trabalhar o sexto dia; sétimo consecutivo continua bloqueado', () => {
+  const records=new Map(Array.from({length:5},(_,i)=>[`2026-12-${14+i}`,'T']));
+  const read=(_id,d)=>records.get(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)||'';
+  assert.equal(validate5x2Work({...employee,name:'Brisa'},date(2026,12,19),read),'');
+  assert.deepEqual(weeklyRestRestrictions(employee,date(2026,12,19),read),[]);
+  records.set('2026-12-19','T');
+  assert.match(validate5x2Work(employee,date(2026,12,20),read),/sete dias consecutivos/);
+  records.set('2026-12-17','F');
+  assert.equal(validate5x2Work(employee,date(2026,12,20),read),'');
+  assert.equal(weeklyDsr(employee,date(2026,12,20),read,()=>[]).required,0);
+  assert.equal(validate5x2Work(employee,date(2026,12,20),read,'H'),'');
+});
+test('seis dias cruzando o ano são permitidos; edição que une sete é bloqueada',()=>{
+  const dates=['2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01'];
+  const read=(_id,d)=>dates.includes(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)?'T':'';
+  assert.equal(validate5x2Work(employee,date(2027,1,2),read),'');
+  dates.push('2027-01-02');
+  assert.match(validate5x2Work(employee,date(2027,1,3),read),/sete dias/);
 });
 
 test('feriados nacionais incluem 20/11 a partir de 2024; calendário não inventa pontos facultativos', () => {

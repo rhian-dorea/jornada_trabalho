@@ -1,11 +1,11 @@
-import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261125-dsr7';
-import { calendarStatus } from './dsr-date.js?v=20261125-dsr7';
+import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261204-1';
+import { calendarStatus } from './dsr-date.js?v=20261204-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings } from './data.js';
-import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261125-dsr7';
+import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261204-1';
 import { defaults, normalizeSettings, coverageGap } from './settings.js';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261125-dsr7';
-import { holidayFor } from './holidays.js?v=20261125-dsr7';
+import { validateMonthlyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261204-1';
+import { holidayFor } from './holidays.js?v=20261204-1';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -92,7 +92,7 @@ function renderMonthSummary(){
   const dates=Array.from({length:days},(_,i)=>new Date(y,m,i+1));
   const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeeMonth(e,D,st,restReasonsOn)}));
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+MN[m]+' '+y+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
-  const note='<p class="month-summary-note">Feriado nacional nunca soma DSR, mesmo com Folga, 7 dias ou 2 domingos. Datas sem lançamento não confirmam ausência. Mínimo: 4 DSR até novembro/2026; 9 desde dezembro/2026.</p>';
+  const note='<p class="month-summary-note">Distribuição mensal: até 6 dias seguidos; o 7º é bloqueado. Feriado nacional nunca soma DSR, mesmo com Folga, 7 dias ou 2 domingos. Datas sem lançamento não confirmam ausência. Mínimo: 4 DSR até novembro/2026; 9 desde dezembro/2026.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
     const detailKey=e.id+'|'+y+'-'+m;
@@ -146,7 +146,7 @@ function render(){
     if(!weekEmps.length)h+='<tr><td class="empty" colspan="8">Nenhum funcionário corresponde aos filtros desta semana.</td></tr>';
     weekEmps.forEach(e=>{
       const dsrWeek=weeklyDsr(e,s0,st,restrictionsOn);
-      h+='<tr><th scope="row" class="nm employee-row-header"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span class="employee-name"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small>'+(dsrWeek.required?'<small class="week-dsr '+(dsrWeek.missing?'pending':'complete')+'">'+(dsrWeek.missing?'⚠':'✓')+' DSR semanal '+dsrWeek.granted+'/'+dsrWeek.required+'</small>':'')+'</span></th>';
+      h+='<tr><th scope="row" class="nm employee-row-header"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span class="employee-name"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small>'+'<small class="week-dsr">'+dsrWeek.granted+' DSR nesta semana</small>'+'</span></th>';
       for(let i=0;i<7;i++){const d=add(s0,i),o=info(e,d),holiday=holidayOn(d);
         h+='<td class="c '+o.c+(+d===+t?' today-col':'')+(holiday?' holiday-col':'')+'" style="--team-color:'+colorFor(e)+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(o.detail||o.t)+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'"><span class="cell-status">'+o.t+'</span>'+(o.detail?'<small class="cell-detail">'+esc(o.detail.split(' · ').map(x=>x.includes('5×2')?'↻ 5×2':x.includes('domingo')?'⚠ '+(x.match(/\d+/)?.[0]||'2')+' dom.':'⚠ '+(x.match(/\d+/)?.[0]||'7')+' dias').join(' '))+'</small>':'')+'</td>'}
       h+='</tr>';
