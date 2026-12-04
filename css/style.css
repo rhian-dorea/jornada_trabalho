@@ -667,9 +667,24 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .day-count.blocked { background: var(--dgb); color: var(--dg); border-color: var(--dg); }
 .day-count.warning { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .day-count.holiday-off { background: var(--soft); color: var(--mut); border-color: var(--mut); }
-.day-open { display: block; margin-top: 6px; color: var(--mut); font-size: 10px; font-weight: 700; opacity: 0; transition: opacity .14s; }
-.cal .d:hover .day-open, .cal .d:focus-visible .day-open { opacity: 1; }
-@media (hover: none) { .day-open { opacity: 1; } }
+.day-actions { display: flex; gap: 4px; margin-top: 7px; }
+.day-action { flex: 1 1 0; min-width: 0; padding: 4px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 750; line-height: 1.2; white-space: nowrap; }
+.day-action.add { background: var(--brand); border-color: var(--brand); color: var(--brand-text, #fff); }
+.day-action.add:hover { filter: brightness(1.12); background: var(--brand); }
+.cal .d.o .day-actions { display: none; }
+/* Modal Visualizar: lista só de leitura, agrupada por situação. */
+.view-tools { grid-template-columns: minmax(0, 1fr); }
+.view-group + .view-group { margin-top: 4px; }
+.view-group.work h3 { color: var(--tbt); }
+.view-group.off h3 { color: var(--fbt); }
+.view-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.view-list li { display: flex; flex-direction: column; min-width: 0; padding: 6px 9px; border: 1px solid var(--bd); border-left: 3px solid var(--team-color, var(--brand)); border-radius: 7px; background: var(--card); }
+.view-group.off .view-list li { border-left-color: var(--fbt); }
+.view-group.holiday-off .view-list li { border-left-color: var(--mut); }
+.view-list b { color: var(--navy); font-size: 12.5px; overflow-wrap: anywhere; }
+.view-list small { color: var(--mut); font-size: 10.5px; overflow-wrap: anywhere; }
+.day-summary .summary-holiday-off { background: var(--soft); color: var(--mut); }
+.view-box .modal-footer { gap: 8px; }
 @media (max-width: 760px) { .cal .d { min-height: 104px; } }
 @media (max-width: 520px) { .cal .d { min-height: 0; } }
 

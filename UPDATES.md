@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-04 — dia do mês: Adicionar e Visualizar
+
+- Cada dia da visão mensal tem dois botões: **+ Adicionar** (o modal de lançamento de sempre; só gestor e administrador) e **Visualizar** (lista só de leitura com todos os funcionários salvos naquele dia, separados em Trabalho, Folga e Feriado não trabalhado, com busca por nome, cargo, setor ou matrícula). Do Visualizar dá para ir direto ao Adicionar.
+
 ## 2026-12-04 — visão mensal e semanal compactas
 
 - Visão mensal: cada dia mostra só as contagens (trabalham, folgas, descansos necessários, avisos de exceção e feriados não trabalhados). Os nomes abrem no modal do dia, com busca e filtro, ao clicar.

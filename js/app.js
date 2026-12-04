@@ -138,13 +138,14 @@ function render(){
       const warnings=workEntries.filter(x=>x.warnings.length).length;
       const cover=coverageGap(d,S.emps,W,S.settings);
       const holiday=holidayOn(d);
-      h+='<div class="d '+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'" tabindex="0" role="button" aria-label="Abrir dia '+key(d)+': '+working.length+' trabalhando, '+off.length+' de folga, '+blocked.length+' com descanso necessário, '+warnings+' avisos de exceção"><div class="day-head"><span class="n">'+d.getDate()+'</span><span class="weekday">'+WD[d.getDay()]+'</span></div>'
+      h+='<div class="d '+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span><span class="weekday">'+WD[d.getDay()]+'</span></div>'
         +(showCoverageAlert(working.length,cover.missing)?'<span class="coverage-alert" title="Cobertura mínima: '+cover.minimum+' · Trabalhando: '+cover.count+'">⛔ Faltam '+cover.missing+'</span>':'')
         +(holiday?'<span class="holiday" title="'+esc(holiday.nome)+'">◆ Feriado · '+esc(holiday.nome)+'</span>':'')
         +daySummary([{count:working.length,one:'trabalha',many:'trabalham',css:'work'},{count:off.length,one:'folga',many:'folgas',css:'off'},
           {count:blocked.length,one:'descanso necessário',many:'descansos necessários',css:'blocked'},{count:warnings,one:'aviso de exceção',many:'avisos de exceção',css:'warning'},
           {count:holidayOff.length,one:'feriado não trabalhado',many:'feriados não trabalhados',css:'holiday-off'}])
-        +((working.length||off.length||blocked.length||holidayOff.length)?'<span class="day-open">Ver nomes</span>':'')+'</div>';
+        +'<div class="day-actions">'+(canLaunch()?'<button type="button" class="day-action add" data-act="add" data-day="'+key(d)+'" aria-label="Adicionar funcionário em '+fd(d)+'">+ Adicionar</button>':'')
+        +'<button type="button" class="day-action view" data-act="view" data-day="'+key(d)+'" aria-label="Visualizar funcionários salvos em '+fd(d)+': '+working.length+' trabalhando, '+off.length+' de folga">Visualizar</button></div></div>';
     }
     $('#view').innerHTML=h+'</div>';
   }else{
@@ -306,6 +307,35 @@ function openDay(ds,selectedId){
   $('#dB').dataset.d=ds;$('#dB').dataset.employee=selectedId||'';renderDayRows(ds);$('#ovDay').style.display='flex';
   if(opening){const selected=selectedId?$('#dB [data-e="'+selectedId+'"][data-s="T"]:not(:disabled)')||$('#dB [data-e="'+selectedId+'"][data-s="F"]:not(:disabled)'):null;(selected||$('#dSearch')).focus()}
 }
+// Lançar Trabalho/Folga: gestor e administrador (o banco confere o acesso a cada funcionário).
+const canLaunch=()=>role==='gestor'||role==='administrador';
+const plain=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+// Visualizar: lista só de leitura com quem tem lançamento salvo no dia, separado por situação.
+function openView(ds){
+  if(!ds)return;
+  const d=fromKey(ds);
+  modalReturnFocus=document.activeElement;
+  $('#vT').textContent=WD[d.getDay()]+', '+fd(d);
+  $('#vSearch').value='';$('#vB').dataset.d=ds;$('#vEdit').hidden=!canLaunch();
+  renderViewRows();
+  $('#ovView').style.display='flex';$('#vSearch').focus();
+}
+function renderViewRows(){
+  const ds=$('#vB').dataset.d;if(!ds)return;
+  const d=fromKey(ds),query=plain($('#vSearch').value);
+  const saved=visibleOn(d).filter(e=>rawSt(e.id,d)).map(e=>({e,c:st(e.id,d)||rawSt(e.id,d)}));
+  const groups=[['T','● Trabalho','work','trabalhando'],['F','✓ Folga','off','de folga'],['H','◆ Feriado não trabalhado','holiday-off','em feriado não trabalhado']];
+  $('#vSummary').innerHTML='<span>'+saved.length+' salvo'+(saved.length===1?'':'s')+'</span>'+groups.map(([c,,css,text])=>{const n=saved.filter(x=>x.c===c).length;return n?'<span class="summary-'+css+'">'+n+' '+text+'</span>':''}).join('');
+  if(!saved.length){$('#vB').innerHTML='<div class="empty">Nenhum funcionário salvo neste dia.</div>';return}
+  const html=groups.map(([c,label,css])=>{
+    const list=saved.filter(x=>x.c===c&&(!query||[x.e.name,x.e.role,x.e.equipe,x.e.matricula].some(v=>plain(v).includes(query)))).map(x=>x.e).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+    if(!list.length)return '';
+    return '<section class="view-group '+css+'"><h3>'+label+' · '+list.length+'</h3><ul class="view-list">'+list.map(e=>'<li style="--team-color:'+colorFor(e)+'"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul></section>';
+  }).join('');
+  $('#vB').innerHTML=html||'<div class="empty">Nenhum funcionário encontrado para esta busca.</div>';
+}
+$('#vSearch').addEventListener('input',renderViewRows);
+$('#vEdit').onclick=()=>{const ds=$('#vB').dataset.d,back=modalReturnFocus;$('#ovView').style.display='none';openDay(ds);modalReturnFocus=back};
 // Cadastro: administrador (próprio setor), geral (qualquer setor) e gestor (funcionários ligados a ele, migração 019).
 const canManageEmployees=()=>['administrador','geral','gestor'].includes(role);
 // Trocar o gestor (definir_gestor) e importar a planilha (importar_funcionarios): só administrador e geral.
@@ -382,6 +412,8 @@ function selectRole(value){
 function resetForm(){editId=null;for(const id of ['fN','fM','fE','fROther','fEOther'])$('#'+id).value='';$('#fR').value='';$('#fESel').value='';$('#fG').value='';updateOtherSectorVisibility();$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
 $('#view').addEventListener('click',ev=>{
   if(ev.target.id==='retryLoad'){refresh();return}
+  const act=ev.target.closest('[data-act]');
+  if(act){if(act.dataset.act==='view')openView(act.dataset.day);else openDay(act.dataset.day);return}
   const c=ev.target.closest('[data-e]'),dy=ev.target.closest('[data-day]');
   if(c)openDay(c.dataset.d,c.dataset.e);
   else if(dy)openDay(dy.dataset.day);
@@ -392,10 +424,11 @@ $('#dSearch').addEventListener('input',()=>renderDayRows($('#dB').dataset.d));
 $('#dFilter').addEventListener('change',()=>renderDayRows($('#dB').dataset.d));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.close).style.display='none';modalReturnFocus?.focus()});
 document.addEventListener('keydown',ev=>{
-  if($('#ovDay').style.display!=='flex')return;
-  if(ev.key==='Escape'){$('#ovDay').style.display='none';modalReturnFocus?.focus();return}
+  const open=['ovDay','ovView'].find(id=>$('#'+id).style.display==='flex');
+  if(!open)return;
+  if(ev.key==='Escape'){$('#'+open).style.display='none';modalReturnFocus?.focus();return}
   if(ev.key!=='Tab')return;
-  const items=[...$('#ovDay').querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')].filter(x=>x.offsetParent!==null);
+  const items=[...$('#'+open).querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')].filter(x=>x.offsetParent!==null);
   if(!items.length)return;
   if(ev.shiftKey&&document.activeElement===items[0]){ev.preventDefault();items.at(-1).focus()}
   else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus()}
