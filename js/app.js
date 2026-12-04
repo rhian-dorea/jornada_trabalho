@@ -1,6 +1,6 @@
 import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=20261205-1';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig } from './data.js?v=setor-017';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager } from './data.js?v=gestor-018';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
@@ -217,8 +217,8 @@ async function refresh(){
   try{
     const todayKey=key(today());
     const optional=error=>{if(['42P01','42883','PGRST116','PGRST202','PGRST205'].includes(error.code))return null;throw error};
-    const [emps,periodRecords,p,settings,todayRecords,scheduleRow]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
-      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional)]);
+    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
+      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional)]);
     const schedule=scheduleConfigFrom(scheduleRow);
     setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);
     const records=periodRecords.concat(todayRecords);
@@ -230,8 +230,10 @@ async function refresh(){
       (rec[r.funcionario_id]??={})[r.data]=({trabalho:'T',folga:'F',feriado:'H'})[r.situacao]||'';
       versions[`${r.funcionario_id}|${r.data}`]=r.atualizado_em;
     }
-    const mapped=emps.map(e=>({...e,name:e.nome,sex:e.sexo,role:canonicalRole(e.cargo)}));
+    const managerNames=new Map((managerRows||[]).map(m=>[m.id,m.nome]));
+    const mapped=emps.map(e=>({...e,name:e.nome,sex:e.sexo,role:canonicalRole(e.cargo),gestor:managerNames.get(e.gestor_id)||''}));
     S={emps:mapped,byId:new Map(mapped.map(e=>[e.id,e])),rec,versions,settings:normalizeSettings(settings||{}),schedule,
+      managers:managerRows||null,managerById:new Map((managerRows||[]).map(m=>[m.id,m])),
       empVersions:Object.fromEntries(emps.map(e=>[e.id,e.atualizado_em]))};
     applyBrand();
     $('#bGenerate').hidden=!canGenerate();
@@ -309,9 +311,9 @@ function renderEmployees(){
   const query=$('#empSearch').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
   const status=$('#empStatus').value;
   const visible=S.emps.filter(e=>(status==='all'||status==='active'&&e.ativo||status==='inactive'&&!e.ativo)&&
-    (!query||[e.name,e.role,e.equipe,e.matricula].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query))));
+    (!query||[e.name,e.role,e.equipe,e.matricula,e.gestor].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query))));
   $('#employeeCount').textContent=visible.length+' de '+S.emps.length+' funcionário'+(S.emps.length===1?'':'s');
-  $('#list').innerHTML=visible.length?visible.map(e=>'<div class="employee-item'+(e.ativo?'':' inactive')+'"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><div class="employee-item-info"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe,e.municipio].filter(Boolean).join(' · ')||'Sem cargo ou equipe')+'</small></div><span class="employee-state '+(e.ativo?'active':'')+'">'+(e.ativo?'Ativo':'Desativado')+'</span>'+(canManageEmployees()?'<button data-ed="'+e.id+'">Editar</button>':'')+'</div>').join(''):'<div class="empty">Nenhum funcionário encontrado.</div>';
+  $('#list').innerHTML=visible.length?visible.map(e=>'<div class="employee-item'+(e.ativo?'':' inactive')+'"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><div class="employee-item-info"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe,e.municipio,e.gestor&&'Gestor: '+e.gestor].filter(Boolean).join(' · ')||'Sem cargo ou equipe')+'</small></div><span class="employee-state '+(e.ativo?'active':'')+'">'+(e.ativo?'Ativo':'Desativado')+'</span>'+(canManageEmployees()?'<button data-ed="'+e.id+'">Editar</button>':'')+'</div>').join(''):'<div class="empty">Nenhum funcionário encontrado.</div>';
 }
 function cfg(){
   populateRoleOptions();
@@ -319,9 +321,17 @@ function cfg(){
   $('#employeeFormPanel').hidden=!canManageEmployees();
   $('#bNewEmployee').hidden=!canManageEmployees();
   configureSectorField();
+  configureManagerField();
   updateOtherRoleVisibility();
 }
 const defaultRoles=['Despachante','Supervisor','Coordenador','Analista'];
+// Campo Gestor (migração 018). Sem a tabela de gestores, o campo fica oculto.
+function configureManagerField(selected=$('#fG').value){
+  $('#managerWrap').hidden=!S.managers;
+  const options=(S.managers||[]).filter(m=>m.ativo||m.id===selected);
+  $('#fG').replaceChildren(new Option('Sem gestor',''),...options.map(m=>new Option(m.ativo?m.nome:m.nome+' (inativo)',m.id)));
+  $('#fG').value=options.some(m=>m.id===selected)?selected:'';
+}
 const sectorChooser=()=>role==='geral';
 function configureSectorField(){
   const chooses=sectorChooser(),select=$('#fESel'),current=select.value;
@@ -364,7 +374,7 @@ function selectRole(value){
   else{$('#fR').value='__other__';$('#fROther').value=value}
   updateOtherRoleVisibility();
 }
-function resetForm(){editId=null;for(const id of ['fN','fM','fE','fROther','fEOther'])$('#'+id).value='';$('#fR').value='';$('#fESel').value='';updateOtherSectorVisibility();$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
+function resetForm(){editId=null;for(const id of ['fN','fM','fE','fROther','fEOther'])$('#'+id).value='';$('#fR').value='';$('#fESel').value='';$('#fG').value='';updateOtherSectorVisibility();$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
 $('#view').addEventListener('click',ev=>{
   if(ev.target.id==='retryLoad'){refresh();return}
   const c=ev.target.closest('[data-e]'),dy=ev.target.closest('[data-day]');
@@ -402,7 +412,7 @@ $('#list').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-ed]');if(!b||!canManageEmployees())return;
   const e=S.emps.find(x=>x.id===b.dataset.ed);if(!e)return;
   editId=e.id;$('#fN').value=e.nome;$('#fS').value=e.sexo;selectRole(canonicalRole(e.cargo));
-  $('#fM').value=e.matricula||'';selectSector(e.equipe||'');$('#fA').value=String(e.ativo);
+  $('#fM').value=e.matricula||'';selectSector(e.equipe||'');configureManagerField(e.gestor_id||'');$('#fA').value=String(e.ativo);
   $('#bAdd').textContent='Salvar alterações';$('#fT').textContent='Editar funcionário';$('#bCan').hidden=false;$('#fN').focus();
 });
 $('#bAdd').onclick=async()=>{
@@ -418,7 +428,12 @@ $('#bAdd').onclick=async()=>{
   const payload={p_id:editId,p_nome:name,p_sexo:$('#fS').value,p_cargo:cargo,
     p_matricula:$('#fM').value.trim()||null,p_equipe:setor||null,p_ativo:active,
     p_versao:editId?S.empVersions[editId]:null};
-  await mutate(async()=>{await saveEmployee(payload);resetForm()});
+  const managerId=$('#fG').value||null;
+  await mutate(async()=>{
+    const saved=await saveEmployee(payload);
+    if(S.managers&&saved?.id&&(saved.gestor_id||null)!==managerId)await setManager(saved.id,managerId);
+    resetForm();
+  });
 };
 async function showSession(){
   const {data:{user:current},error}=await db.auth.getUser();

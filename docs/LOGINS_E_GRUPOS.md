@@ -14,6 +14,10 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Passar um login existente para geral | [tornar_geral.sql](../sql/admin/tornar_geral.sql) |
 | Cadastrar feriados estaduais e municipais (requer a 017) | [cadastrar_feriados.sql](../sql/admin/cadastrar_feriados.sql) |
 | Ver quais migrações já estão aplicadas | [verificar_migracoes.sql](../sql/admin/verificar_migracoes.sql) |
+| Importar a planilha Matrícula → Gestor (requer a 018) | [importar_gestores.sql](../sql/admin/importar_gestores.sql) |
+| Ligar um gestor ao login dele | [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql) |
+| Trocar o gestor de um funcionário | [trocar_gestor.sql](../sql/admin/trocar_gestor.sql) |
+| Ver gestores, logins e funcionários sem gestor | [listar_gestores.sql](../sql/admin/listar_gestores.sql) |
 
 ## O que é um setor
 
@@ -36,7 +40,7 @@ Desde a [migração 014](../sql/014_acesso_por_setor.sql), cada login tem um ún
 | Perfil | Acesso no próprio setor |
 | --- | --- |
 | `administrador` | Cadastra funcionários e altera a escala |
-| `gestor` | Altera a escala; não cadastra funcionários |
+| `gestor` | Altera a escala **somente dos funcionários ligados a ele**, em qualquer setor; não cadastra funcionários. Com a 018, o setor do login não vale para o gestor: veja [Gestor por matrícula](#gestor-por-matrícula) |
 | `funcionario` | Somente consulta. Em bancos sem a migração 006, use o nome legado `visualizacao` |
 
 Para acessar todos os setores, use o [login geral](#login-geral) em vez deste script.
@@ -72,6 +76,17 @@ returning id, nome, perfil;
 ```
 
 Em seguida, execute [adicionar_ao_grupo.sql](../sql/admin/adicionar_ao_grupo.sql) com o setor.
+
+## Gestor por matrícula
+
+Com a [migração 018](../sql/018_gestor_por_matricula.sql), cada funcionário pode ter um gestor (tabela `gestores`, coluna `funcionarios.gestor_id`) e cada gestor pode ter um login. Um login com perfil `gestor` vê e altera a escala **somente** dos funcionários ligados a ele, mesmo que estejam em setores diferentes. O vínculo do gestor com um setor em `perfil_equipes` deixa de dar acesso. Administrador continua com o próprio setor; geral continua vendo todos; o perfil de consulta continua vendo o próprio setor.
+
+1. Aplique a 018 no SQL Editor.
+2. Importe a planilha com [importar_gestores.sql](../sql/admin/importar_gestores.sql): troque as linhas de exemplo pelos pares matrícula/gestor. A ligação é feita pela matrícula, ignorando zeros à esquerda (o Excel os remove quando a coluna é numérica). O resultado lista os funcionários por gestor e as matrículas da planilha que não existem no banco. Pode ser executado de novo sem duplicar.
+3. Crie a conta de cada gestor em **Authentication → Users → Add user** e ligue-a com [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql) (e-mail + nome do gestor). O login passa ao perfil `gestor`.
+4. Confira com [listar_gestores.sql](../sql/admin/listar_gestores.sql). Funcionários ativos sem gestor não aparecem para nenhum login de gestor.
+
+No aplicativo, a lista de funcionários mostra o gestor de cada pessoa, e a busca aceita o nome do gestor. Administrador (no próprio setor) e geral (em qualquer setor) trocam o gestor em **Funcionários → Editar → Gestor**; novos cadastros já podem sair com gestor. Desativar um gestor (`gestores.ativo = false`) retira o acesso do login dele sem mudar os funcionários.
 
 ## Adicionar funcionários a um setor
 

@@ -1,4 +1,4 @@
--- Banco de teste com migrações 001–017 e auth.uid() lendo request.jwt.claim.sub.
+-- Banco de teste com migrações 001–018 e auth.uid() lendo request.jwt.claim.sub.
 -- A fixture de auth.users contém apenas id. Não executar no projeto Supabase.
 -- Confere a migração 017 no modelo de setores: publicação por gestor/administrador do setor,
 -- login geral sem publicar, importação por setor e regra semanal sem ACT/CCT.
@@ -57,7 +57,14 @@ begin
   if (select count(*) from public.funcionarios) <> 3 then raise exception 'Falha: admin enxerga outro setor'; end if;
 end $$;
 
--- Gestor publica o seg–sex de dezembro (4 DSR em 16–31) no próprio setor; não publica em outro.
+-- 018: o gestor publica para os funcionários ligados a ele (Ana e Bruno), não por setor.
+reset role;
+insert into public.gestores(id,nome,usuario_id) values
+  ('30000000-0000-4000-8000-0000000000a2','Gestor ITB','30000000-0000-4000-8000-000000000002');
+update public.funcionarios set gestor_id='30000000-0000-4000-8000-0000000000a2' where matricula in ('7001','7002');
+set local role authenticated;
+
+-- Gestor publica o seg–sex de dezembro (4 DSR em 16–31) para os seus; não publica para outros.
 set local request.jwt.claim.sub='30000000-0000-4000-8000-000000000002';
 do $$
 declare v jsonb; v_bruno uuid; v_ana uuid; v_caio uuid;
