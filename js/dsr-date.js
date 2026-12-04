@@ -1,4 +1,4 @@
-import { holidayFor } from './holidays.js';
+import { holidayFor } from './holidays.js?v=20261205-1';
 
 // Política da empresa: feriados nacionais não entram no DSR, inclusive Folgas antigas.
 export const calendarStatus = (status,date) => status === 'F' && holidayFor(date) ? 'H' : status;

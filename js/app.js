@@ -1,12 +1,13 @@
-import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261204-3';
-import { calendarStatus } from './dsr-date.js?v=20261204-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings } from './data.js?v=setor-014';
-import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261204-2';
-import { defaults, normalizeSettings, coverageGap } from './settings.js';
+import { analyzeEmployeeMonth } from './employee-month-analysis.js?v=20261205-1';
+import { calendarStatus } from './dsr-date.js?v=20261205-1';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig } from './data.js?v=setor-017';
+import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261204-3';
-import { dsrPeriods } from './schedule-policy.js?v=20261204-3';
-import { holidayFor } from './holidays.js?v=20261204-1';
+import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=20261205-1';
+import { enforcedPeriods, goalPeriods, setDsrPolicy, getDsrPolicy } from './schedule-policy.js?v=20261205-1';
+import { holidayFor, setCompanyHolidays } from './holidays.js?v=20261205-1';
+import { initGenerator } from './generator-page.js?v=20261205-1';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -33,7 +34,9 @@ const st=(id,d)=>{
 const restrictionsOn=(e,d)=>st(e.id,d)||holidayOn(d)?[]:[...workRestrictions(e,d,W,S.settings.regras),...weeklyRestRestrictions(e,d,st)];
 const holidayOn=d=>holidayFor(d);
 const warningsOn=(e,d)=>workWarnings(e,d,W,S.settings.regras);
-const check=(e,d)=>validateMonthlyDsrWork(e,d,W,st)||validate5x2Work(e,d,st)||validateWork(e,d,W,S.settings.regras);
+// Avisos informativos (domingo dos homens) não impedem lançar Folga para corrigir a escala.
+const blockingWarningsOn=(e,d)=>warningsOn(e,d).filter(w=>w.kind!=='domingo-aviso');
+const check=(e,d)=>validateMonthlyDsrWork(e,d,W,st)||validateWeeklyDsrWork(e,d,W,st)||validate5x2Work(e,d,st)||validateWork(e,d,W,S.settings.regras);
 function toast(m,ok=false){const t=$('#toast');t.style.background=ok?'var(--ok)':'';t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',5200)}
 function applyBrand(){
   const s=S.settings;
@@ -49,12 +52,14 @@ function applyBrand(){
 function showPage(nextPage){
   if(!user)return;
   page=nextPage;
-  for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['employees','employeesPage','bEmployees']]){
+  if(page==='generator'&&!canGenerate())page='schedule';
+  for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['generator','generatorPage','bGenerate'],['employees','employeesPage','bEmployees']]){
     $('#'+id).hidden=name!==page;
     $('#'+button).classList.toggle('active',name===page);
     if(name===page)$('#'+button).setAttribute('aria-current','page');else $('#'+button).removeAttribute('aria-current');
   }
   if(page==='employees')cfg();
+  if(page==='generator')generator.show();
   window.scrollTo({top:0,behavior:'instant'});
 }
 const criticalRest=reasons=>reasons.some(r=>r.kind==='dias'||r.kind==='domingo');
@@ -93,8 +98,13 @@ function renderMonthSummary(){
   const dates=Array.from({length:days},(_,i)=>new Date(y,m,i+1));
   const entries=S.emps.filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...analyzeEmployeeMonth(e,D,st,restReasonsOn)}));
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+MN[m]+' '+y+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
-  const targets=dsrPeriods(D).filter(p=>p.required).map(p=>p.required+' DSR entre os dias '+p.start+' e '+p.end);
-  const note='<p class="month-summary-note">Meta individual: '+targets.join(' · ')+'. Feriados nacionais ficam fora da contagem. Cada período tem sua própria meta.</p>';
+  const policy=getDsrPolicy(),weekly=policy.regime==='semanal'&&new Date(y,m+1,0)>=new Date(2026,11,14);
+  const targets=enforcedPeriods(D).filter(p=>p.required).map(p=>p.required+' DSR entre os dias '+p.start+' e '+p.end);
+  const goals=goalPeriods(D).map(p=>p.required+' DSR entre os dias '+p.start+' e '+p.end);
+  const rules=[weekly?'2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º)':'',
+    targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':policy.metaDez==='obrigatoria'&&y===2026&&m===11?'Meta da empresa (obrigatória): ':'Meta do mês: ')+targets.join(' · '):'',
+    goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):''].filter(Boolean);
+  const note='<p class="month-summary-note">'+rules.join('. ')+'. Feriados ficam fora da contagem.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
     const detailKey=e.id+'|'+y+'-'+m;
@@ -103,7 +113,7 @@ function renderMonthSummary(){
       return '<tr><td class="analysis-day'+(criticalRest(reasons)?' rule-alert':'')+'">'+fd(d)+'</td><td>'+esc(reasons.map(r=>r.short).join(' · ')||'Folga marcada')+'</td></tr>';
     }).join(''):'<tr><td colspan="2" class="analysis-empty">Nenhum DSR neste mês.</td></tr>';
     const holidayRows=holidays.length?holidays.map(h=>'<tr><td>'+fd(h.date)+'</td><td>'+esc(h.holiday.nome)+'</td><td>'+esc(h.status==='T'?'Trabalhou':h.status==='H'?'Não trabalhou':'Sem lançamento')+'</td><td class="'+(criticalRest(h.reasons)?'analysis-reason-alert':'')+'">'+esc(h.reasons.map(r=>r.short).join(' · ')||'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="analysis-empty">Nenhum feriado nacional neste mês.</td></tr>';
-    return '<tr class="analysis-overview"><th scope="row"><span class="summary-name">'+esc(e.name)+'</span><small>'+esc([e.role,e.equipe].filter(Boolean).join(' · '))+'</small></th><td>'+s.worked+'</td><td>'+s.notWorked+'</td><td class="analysis-dsr-total">'+dsr.granted+'</td><td>'+dsr.required+'</td><td class="'+(dsr.missing?'analysis-missing':'')+'">'+dsr.missing+'</td><td>'+s.holidayOff+'</td><td><span class="analysis-state '+(dsr.compliant?'complete':'pending')+'">'+(dsr.compliant?'✓ Em dia':'⚠ Pendente')+'</span></td></tr>'+
+    return '<tr class="analysis-overview"><th scope="row"><span class="summary-name">'+esc(e.name)+'</span><small>'+esc([e.role,e.equipe].filter(Boolean).join(' · '))+'</small></th><td>'+s.worked+'</td><td>'+s.notWorked+'</td><td class="analysis-dsr-total">'+dsr.granted+'</td><td>'+esc(dsr.label)+'</td><td class="'+(dsr.missing?'analysis-missing':'')+'">'+dsr.missing+'</td><td>'+s.holidayOff+'</td><td><span class="analysis-state '+(dsr.compliant?'complete':'pending')+'">'+(dsr.compliant?'✓ Em dia':'⚠ Pendente')+'</span>'+(dsr.goalMissing?'<small class="analysis-goal">Meta da empresa: faltam '+dsr.goalMissing+'</small>':'')+'</td></tr>'+
       '<tr class="analysis-detail-row"><td colspan="8"><details class="employee-analysis" data-analysis="'+esc(detailKey)+'"'+(expanded.has(detailKey)?' open':'')+'><summary>Consultar datas de '+esc(e.name)+'</summary><div class="analysis-detail-grid"><section><h4>Datas de DSR <span>'+dsr.granted+'</span></h4><table class="analysis-detail-table" aria-label="Datas de DSR de '+esc(e.name)+'"><thead><tr><th scope="col">Data</th><th scope="col">Motivo</th></tr></thead><tbody>'+dsrRows+'</tbody></table></section><section><h4>Feriados nacionais <span>'+holidays.length+'</span></h4><p class="analysis-detail-note">Feriados não entram no total de DSR.</p><table class="analysis-detail-table" aria-label="Feriados de '+esc(e.name)+'"><thead><tr><th scope="col">Data</th><th scope="col">Feriado</th><th scope="col">Situação</th><th scope="col">Motivo do descanso</th></tr></thead><tbody>'+holidayRows+'</tbody></table></section></div></details></td></tr>';
   }).join('');
   $('#monthSummary').innerHTML=title+note+(entries.length?'<div class="month-summary-scroll" role="region" aria-label="Resumo mensal por funcionário" tabindex="0"><table class="analysis-overview-table"><thead><tr><th scope="col">Funcionário</th><th scope="col">Trabalhou</th><th scope="col">Não trabalhou</th><th scope="col">DSR</th><th scope="col">Mínimo DSR</th><th scope="col">Faltam</th><th scope="col">Feriados sem<br>trabalho</th><th scope="col">Situação DSR</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="month-summary-empty">Nenhum funcionário cadastrado.</p>');
@@ -201,10 +211,11 @@ async function refresh(){
   if(!S.emps.length)$('#view').innerHTML='<div class="loading-state" aria-label="Carregando escala"><span></span><span></span><span></span></div>';
   try{
     const todayKey=key(today());
-    const [emps,periodRecords,p,settings,todayRecords]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(error=>{
-      if(['42P01','PGRST116','PGRST205'].includes(error.code))return null;
-      throw error;
-    }),todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey)]);
+    const optional=error=>{if(['42P01','42883','PGRST116','PGRST202','PGRST205'].includes(error.code))return null;throw error};
+    const [emps,periodRecords,p,settings,todayRecords,scheduleRow]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
+      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional)]);
+    const schedule=scheduleConfigFrom(scheduleRow);
+    setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);
     const records=periodRecords.concat(todayRecords);
     if(seq!==loadSeq)return;
     if(!p?.ativo){user=null;role=null;S={emps:[],rec:{},versions:{},empVersions:{}};$('#ovDay').style.display='none';$('#main').hidden=true;$('#mainNav').hidden=true;$('#ovLogin').style.display='flex';$('#loginError').textContent='Conta sem perfil ativo.';setSync('Acesso indisponível',true);return}
@@ -214,10 +225,11 @@ async function refresh(){
       (rec[r.funcionario_id]??={})[r.data]=({trabalho:'T',folga:'F',feriado:'H'})[r.situacao]||'';
       versions[`${r.funcionario_id}|${r.data}`]=r.atualizado_em;
     }
-    S={emps:emps.map(e=>({...e,name:e.nome,sex:e.sexo,role:canonicalRole(e.cargo)})),rec,versions,settings:normalizeSettings(settings||{}),
+    S={emps:emps.map(e=>({...e,name:e.nome,sex:e.sexo,role:canonicalRole(e.cargo)})),rec,versions,settings:normalizeSettings(settings||{}),schedule,
       empVersions:Object.fromEntries(emps.map(e=>[e.id,e.atualizado_em]))};
     applyBrand();
-    render();if(page==='employees')cfg();
+    $('#bGenerate').hidden=!canGenerate();
+    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
   }catch(error){if(seq===loadSeq){setSync('Falha de conexão',true);toast(explain(error));if(!S.emps.length)$('#view').innerHTML='<div class="empty-state" role="alert"><strong>Não foi possível carregar a escala</strong><p>'+esc(explain(error))+'</p><button id="retryLoad">Tentar novamente</button></div>'}}
@@ -233,12 +245,12 @@ async function setSt(id,ds,v){
   if(role!=='gestor'&&role!=='administrador')return;
   const e=S.emps.find(x=>x.id===id);if(!e)return;
   const date=fromKey(ds);
-  if(v==='F'&&(restrictionsOn(e,date).length||st(id,date)==='T'&&warningsOn(e,date).length)){
+  if(v==='F'&&(restrictionsOn(e,date).length||st(id,date)==='T'&&blockingWarningsOn(e,date).length)){
     toast('O aviso de descanso ou exceção já aparece na escala; não é necessário lançar Folga neste dia.');return;
   }
   if(v==='H'){
     if(!holidayOn(date)){toast('Feriado não cadastrado para esta data.');return}
-    const message=validateMonthlyDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H');if(message){toast(message);return}
+    const message=validateMonthlyDsrWork(e,date,W,st)||validateWeeklyDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H');if(message){toast(message);return}
   }
   if(v==='T'&&st(id,date)!=='T'){
     const message=check(e,date);if(message){toast(message);return}
@@ -261,8 +273,8 @@ function renderDayRows(ds){
     return rank(a)-rank(b)||a.name.localeCompare(b.name,'pt-BR');
   });
   $('#dB').innerHTML=emps.length?emps.map(e=>{
-    const c=st(e.id,d),o=info(e,d),reasons=restrictionsOn(e,d),warnings=c==='T'?warningsOn(e,d):[],bl=reasons[0]?.message||'',can=(role==='gestor'||role==='administrador')&&(e.ativo||c&&role==='administrador');
-    const noOff=reasons.length>0||warnings.length>0;
+    const c=st(e.id,d),o=info(e,d),reasons=restrictionsOn(e,d),warnings=c==='T'?warningsOn(e,d):[],blockingWarnings=c==='T'?blockingWarningsOn(e,d):[],bl=reasons[0]?.message||'',can=(role==='gestor'||role==='administrador')&&(e.ativo||c&&role==='administrador');
+    const noOff=reasons.length>0||blockingWarnings.length>0;
     const meta=[e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · ');
     const holidayReasons=holidayOn(d)?restReasonsOn(e,d):[];
     const holidayNote=holidayReasons.length?'<small class="rule-note">Feriado · 0 DSR · '+esc(holidayReasons.map(r=>r.short).join(' · '))+'</small>':'';
@@ -367,7 +379,10 @@ document.addEventListener('keydown',ev=>{
   if(ev.shiftKey&&document.activeElement===items[0]){ev.preventDefault();items.at(-1).focus()}
   else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus()}
 });
-$('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');
+$('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');$('#bGenerate').onclick=()=>showPage('generator');
+// Gerar escala: gestor/administrador geram e publicam no próprio setor; o login geral gera, exporta e importa, sem publicar.
+const canGenerate=()=>['gestor','administrador','geral'].includes(role);
+const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}),refresh,toast,explain});
 $('#bNewEmployee').onclick=()=>{resetForm();$('#employeeFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fN').focus({preventScroll:true})};
 $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEventListener('change',renderEmployees);
 $('#tM').onclick=()=>{mode='m';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};

@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { monthlyDsr, validateMonthlyDsrWork, validateWeeklyDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=20261205-1';
+import { setDsrPolicy, getDsrPolicy } from '../js/schedule-policy.js?v=20261205-1';
+import { holidayFor, setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
+import { validateWork, workWarnings } from '../js/rules.js';
+
+const date = (y, m, d) => new Date(y, m - 1, d);
+const k = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const person = { id: 'p', name: 'Pessoa', sex: 'M' };
+const reader = map => (_id, d) => map.get(k(d)) || '';
+const working = map => (_id, d) => map.get(k(d)) === 'T';
+const withPolicy = (value, fn) => () => { setDsrPolicy(value); try { fn(); } finally { setDsrPolicy(); } };
+
+// Seg–sex de 14/12/2026 a 03/01/2027: sáb/dom de folga, Natal e 1º/1 como feriado.
+function segSex() {
+  const map = new Map();
+  for (let d = date(2026, 12, 14); d <= date(2027, 1, 3); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))
+    map.set(k(d), holidayFor(d) ? 'H' : [0, 6].includes(d.getDay()) ? 'F' : 'T');
+  return map;
+}
+
+test('padrão sem ACT/CCT: regime semanal e meta de dezembro em aviso', () => {
+  assert.deepEqual(getDsrPolicy(), { regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480 });
+});
+
+test('caso 1: cinco folgas em 16–20/12 não liberam a semana do Natal sem DSR', () => {
+  const map = new Map([[14, 'T'], [15, 'T'], [16, 'F'], [17, 'F'], [18, 'F'], [19, 'F'], [20, 'F'], [21, 'T'], [22, 'T'], [23, 'T'], [24, 'T']]
+    .map(([d, s]) => [k(date(2026, 12, d)), s]));
+  const message = validateWeeklyDsrWork(person, date(2026, 12, 26), working(map), reader(map));
+  assert.match(message, /semana de 21\/12\/26 a 27\/12\/26 precisa de 2 DSR/);
+  assert.match(message, /art\. 4º, § 1º/);
+  // A meta mensal sozinha (regime antigo) aceitava este lançamento.
+  setDsrPolicy({ regime: 'compensatorio' });
+  try { assert.equal(validateMonthlyDsrWork(person, date(2026, 12, 26), working(map), reader(map)), ''); }
+  finally { setDsrPolicy(); }
+});
+
+test('caso 2: seg–sex com 4 DSR em 16–31/12 é legal; a meta da empresa só avisa', () => {
+  const map = segSex();
+  map.delete(k(date(2026, 12, 31)));
+  assert.equal(validateWeeklyDsrWork(person, date(2026, 12, 31), working(map), reader(map)), '');
+  assert.equal(validateMonthlyDsrWork(person, date(2026, 12, 31), working(map), reader(map)), '');
+  map.set(k(date(2026, 12, 31)), 'T');
+  const result = monthlyDsr(person, date(2026, 12, 1), reader(map), () => []);
+  assert.equal(result.compliant, true);
+  assert.equal(result.label, '2/semana');
+  assert.deepEqual(result.goal.filter(g => g.start === 16).map(g => [g.start, g.end, g.granted, g.required]), [[16, 31, 4, 5]]);
+});
+
+test('meta da empresa obrigatória bloqueia o seg–sex com mensagem de política interna', withPolicy({ metaDez: 'obrigatoria' }, () => {
+  const map = segSex();
+  map.delete(k(date(2026, 12, 31)));
+  const message = validateMonthlyDsrWork(person, date(2026, 12, 31), working(map), reader(map));
+  assert.match(message, /meta da empresa \(política interna, não exigida pela Portaria\)/);
+  assert.match(message, /5 DSR entre os dias 16 e 31/);
+  assert.equal(validateWeeklyDsrWork(person, date(2026, 12, 31), working(map), reader(map)), '');
+}));
+
+test('compensatório (ACT/CCT): semana com um DSR é aceita, a meta mensal continua', withPolicy({ regime: 'compensatorio' }, () => {
+  const map = new Map([4, 5, 6, 7, 8].map(d => [k(date(2027, 1, d)), 'T']));
+  assert.equal(validateWeeklyDsrWork(person, date(2027, 1, 9), working(map), reader(map)), '');
+  assert.equal(weeklyDsr(person, date(2027, 1, 9), reader(map), () => []).required, 0);
+}));
+
+test('sem ACT: sexto dia na semana é bloqueado e os dias restantes viram descanso obrigatório', () => {
+  const map = new Map([4, 5, 6, 7, 8].map(d => [k(date(2027, 1, d)), 'T']));
+  assert.match(validateWeeklyDsrWork(person, date(2027, 1, 9), working(map), reader(map)), /2 DSR/);
+  for (const day of [9, 10]) assert.deepEqual(weeklyRestRestrictions(person, date(2027, 1, day), reader(map)).map(r => r.kind), ['semana']);
+  map.set(k(date(2027, 1, 9)), 'F');
+  assert.equal(weeklyDsr(person, date(2027, 1, 10), reader(map), (e, d) => weeklyRestRestrictions(e, d, reader(map))).granted, 2);
+  // Com quatro trabalhos ainda há escolha: nenhum dia isolado é obrigatório.
+  map.delete(k(date(2027, 1, 8))); map.delete(k(date(2027, 1, 9)));
+  assert.deepEqual(weeklyRestRestrictions(person, date(2027, 1, 9), reader(map)), []);
+});
+
+test('semana da transição conta só os dias a partir de 16/12', () => {
+  const map = new Map([14, 15, 16, 17, 18].map(d => [k(date(2026, 12, d)), 'T']));
+  assert.equal(validateWeeklyDsrWork(person, date(2026, 12, 14), working(map), reader(map)), '');
+  assert.match(validateWeeklyDsrWork(person, date(2026, 12, 19), working(map), reader(map)), /16\/12\/26 a 20\/12\/26/);
+  assert.equal(weeklyDsr(person, date(2026, 12, 15), reader(map), () => []).start.getDate(), 16);
+});
+
+test('feriados da empresa (estaduais e municipais) entram no calendário e não contam como DSR', () => {
+  assert.equal(holidayFor(date(2027, 7, 2)), null);
+  setCompanyHolidays([{ data: '2027-07-02', nome: 'Independência da Bahia' }, { data: 'inválida', nome: 'x' }]);
+  try {
+    assert.equal(holidayFor(date(2027, 7, 2)).abrangencia, 'Empresa');
+    const map = new Map([[k(date(2027, 7, 2)), 'F']]);
+    assert.equal(weeklyDsr(person, date(2027, 7, 2), reader(map), () => []).granted, 0);
+  } finally { setCompanyHolidays([]); }
+  assert.equal(holidayFor(date(2027, 7, 2)), null);
+});
+
+test('homem: aviso (sem bloqueio) no 4º domingo seguido; comércio avisa no 3º', () => {
+  const sundays = new Set(['2026-12-20', '2026-12-27', '2027-01-03']);
+  const isW = (_id, d) => sundays.has(k(d));
+  assert.deepEqual(workWarnings(person, date(2027, 1, 10), isW).map(w => w.kind), ['domingo-aviso']);
+  assert.equal(validateWork(person, date(2027, 1, 10), isW), '');
+  assert.deepEqual(workWarnings(person, date(2027, 1, 3), (_id, d) => ['2026-12-20', '2026-12-27'].includes(k(d))), []);
+  setDsrPolicy({ comercio: true });
+  try { assert.match(workWarnings(person, date(2027, 1, 3), (_id, d) => ['2026-12-20', '2026-12-27'].includes(k(d)))[0].message, /a cada 3 semanas/); }
+  finally { setDsrPolicy(); }
+  // Antes de 16/12 não há aviso para homens; mulheres continuam bloqueadas.
+  const novembro = (_id, d) => d.getDay() === 0 && d >= date(2026, 11, 1) && d <= date(2026, 11, 29);
+  assert.deepEqual(workWarnings(person, date(2026, 11, 29), novembro), []);
+  assert.match(validateWork({ ...person, sex: 'F' }, date(2027, 1, 10), isW), /domingos/);
+});
+
+test('módulos com estado são importados sempre pelo mesmo endereço', () => {
+  // Endereços diferentes criam instâncias diferentes: regime, feriados ou cliente Supabase duplicados.
+  const seen = { holidays: new Set(), 'schedule-policy': new Set(), data: new Set() };
+  for (const file of readdirSync(new URL('../js/', import.meta.url))) {
+    const source = readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8');
+    for (const [, name, query] of source.matchAll(/from '\.\/(holidays|schedule-policy|data)\.js(\?v=[^']*)?'/g))
+      seen[name].add(query || '');
+  }
+  assert.deepEqual([...seen.holidays], ['?v=20261205-1']);
+  assert.deepEqual([...seen['schedule-policy']], ['?v=20261205-1']);
+  assert.equal(seen.data.size, 1, `data.js importado de formas diferentes: ${[...seen.data]}`);
+});

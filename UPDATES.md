@@ -1,5 +1,16 @@
 # Atualizações
 
+## 2026-12-05 — regra semanal sem ACT/CCT e geração automática de escala
+
+- **Correção legal.** Sem acordo ou convenção coletiva, a partir de 16/12/2026 cada semana de segunda a domingo precisa de 2 DSR (Portaria MTE 2.041/2026, art. 4º, § 1º). A meta mensal ⌈dias × 2 ÷ 7⌉ só vale no regime compensatório (§§ 3º e 4º). A versão anterior aceitava semanas sem DSR e bloqueava o seg–sex legal de dezembro.
+- Migração 017 (após as 014–016 de setores): cria `config_escala` (regime, meta de dezembro, comércio, jornada e feriados da empresa), restaura a validação semanal no banco e cria as RPCs `salvar_escala_lote` (publicação do mês numa transação) e `importar_funcionarios` (planilha de ativos, sem CPF/RG). Inclui `017_rollback.sql` e `verificar_semanas_017.sql`. A importação segue o acesso por setor: administrador só no próprio setor, login geral em qualquer setor.
+- A meta 1 + 1 + 5 de dezembro/2026 passa a ser política interna configurável (`aviso` por padrão, `obrigatoria` ou `off`), com mensagem própria.
+- Nova tela **Gerar escala**: modelos Seg–Sex, Seg–Sáb rotativa e Seg–Dom contínua; mínimo de pessoas por dia; ajustes por clique; comparação "Só a lei" × "Meta da empresa"; exportação .xlsx; publicação bloqueada enquanto houver item em vermelho.
+- Aviso (sem bloqueio) para homem no 4º domingo seguido trabalhado (3º no comércio), conforme a Portaria, art. 5º, §§ 4º e 5º.
+- Feriados estaduais e municipais cadastráveis em `config_escala.feriados`; não contam como DSR.
+- Testes JavaScript aprovados (ver `npm test`). Migração 017 validada em PostgreSQL 17 descartável, nos schemas completo (001–017, com os testes de setor) e legado, incluindo os casos de dezembro, o regime compensatório, a publicação em lote com troca folga↔trabalho, a importação e o rollback.
+
+
 ## 2026-12-04 — login geral cadastra funcionários
 
 - O login geral volta a ter o formulário de funcionários: nome, sexo, cargo, matrícula, setor e situação. O campo **Setor** é uma lista com os setores existentes e a opção **+ Adicionar outro setor**, no mesmo formato do Cargo.

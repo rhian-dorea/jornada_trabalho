@@ -33,7 +33,7 @@
 1. Teste o parser CSV local com arquivo válido, vazio, cabeçalho errado, linha incompleta, data impossível, linha repetida e campo malicioso `=...`. Em projeto de homologação, teste o limite de 5000 linhas da RPC.
 2. Via procedimento administrativo autenticado, chame `importar_csv` com uma linha que viola a regra: zero linhas devem ser persistidas. Repita importação válida: sem duplicação. Tente lançamento existente com situação diferente: rejeição.
 3. Depois de preservar um backup, chame `migrar_local` com JSON legado v2 e v1 em homologação. Verifique contagens, UUIDs e associação por ID. Repita: zero novos registros. Teste JSON com funcionário sem ID, data inválida, referência ausente e regra violada: rejeição total e origem intacta.
-4. Interrompa a rede durante uma chamada administrativa; confira no banco se houve commit antes de repetir. A interface expõe exportação CSV, mas importação e migração exigem procedimento separado.
+4. Interrompa a rede durante uma chamada administrativa; confira no banco se houve commit antes de repetir. A interface não usa CSV: exporta .xlsx da escala gerada e importa a planilha de ativos pela RPC `importar_funcionarios`. Importação de jornadas por CSV e migração continuam exigindo procedimento separado.
 
 ## Cobertura e navegação do calendário
 
@@ -45,3 +45,15 @@
 6. Confira que o lançamento, o calendário e o CSV não exibem turno ou horário de jornada.
 
 Registre evidências do resultado real antes de declarar prontidão para produção.
+
+## Migração 017 (homologação)
+
+1. Aplique a 017 conforme o [passo a passo](../docs/CONFIGURACAO_SUPABASE.md). Confira `select regras, feriados from public.config_escala;` e que um usuário logado lê, mas não altera, essa tabela.
+2. Com `regime_dsr = semanal`, lance folgas de 16 a 20/12/26 e trabalho de 21 a 24/12 para uma pessoa de teste. Trabalho em 26/12 deve ser recusado com a mensagem da Portaria, art. 4º, § 1º.
+3. Gere e publique dezembro/26 em seg–sex: a versão "Só a lei" deve gravar sem erro (4 DSR em 16–31). Com `meta_dez_2026 = obrigatoria`, publicar a mesma versão deve falhar com "meta da empresa", e a versão "Meta da empresa" deve passar.
+4. Republique a mesma equipe com alterações: sem confirmação, a RPC recusa (conflito); com confirmação, substitui e registra auditoria.
+5. Gestor ou administrador de outro setor não publica (erro de permissão). O login geral vê a tela, gera e exporta, mas não publica. Perfil funcionário não vê a tela Gerar escala nem consegue chamar as RPCs.
+5b. Login geral importa a planilha inteira; administrador importa só o próprio setor (as demais linhas aparecem riscadas, e a RPC recusa se forem enviadas).
+6. Importe uma planilha sintética com e sem a coluna Sexo; confirme que linhas sem sexo não são enviadas e que CPF/RG não aparecem na chamada da RPC (aba Rede do navegador).
+7. Rode `sql/017_rollback.sql` num banco de homologação e confirme o retorno ao comportamento da 013; reaplique a 017.
+

@@ -1,0 +1,321 @@
+// Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
+import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=setor-017';
+import { MODELS, parseOps, buildMonthDays, generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule,
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=20261205-1';
+import { getDsrPolicy, companyGoalPeriods, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
+import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
+import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const DW = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], DWN = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const CELL = { T: 'T', HT: 'T◆', F: 'D', H: '◆' };
+const REC = { trabalho: 'T', folga: 'F', feriado: 'H' };
+const ALL = '__all__';
+
+export function initGenerator(ctx) {
+  // ctx: { state(): {emps, role, schedule}, refresh(), toast(msg, ok), explain(error) }
+  const G = { man: new Map(), rec: {}, variants: [], active: 0, ops: parseOps('1111110'), roster: null, busy: false };
+
+  $('#gModel').innerHTML = MODELS.map(m => `<option value="${m.value}">${esc(m.label)}</option>`).join('') + '<option value="custom">Personalizado (marque os dias)</option>';
+  $('#gModel').value = '1111110';
+  const now = new Date(), start = now < CHANGE_DATE ? CHANGE_DATE : now;
+  $('#gMonth').value = `${start.getFullYear()}-${pad(start.getMonth() + 1)}`;
+  drawOps(); resetFrom();
+
+  // Publicar a partir de: por padrão hoje (ou o 1º dia do mês, se for futuro). Dias anteriores não são reescritos.
+  function resetFrom() {
+    const [year, month] = $('#gMonth').value.split('-').map(Number);
+    if (!year || !month) return;
+    const first = `${year}-${pad(month)}-01`, last = `${year}-${pad(month)}-${pad(new Date(year, month, 0).getDate())}`;
+    const today = dateKey(new Date());
+    Object.assign($('#gFrom'), { min: first, max: last, value: today > first ? (today > last ? last : today) : first });
+  }
+  const publishFrom = () => $('#gFrom').value || '';
+
+  function drawOps() {
+    $('#gOpsBox').innerHTML = DWN.map((d, i) => `<label class="gen-check"><input type="checkbox" data-op="${i}"${G.ops[i] ? ' checked' : ''}> ${d}</label>`).join('');
+  }
+  const message = (text, error = false) => { $('#gMsg').textContent = text; $('#gMsg').classList.toggle('error', error); };
+  const canEdit = () => ['gestor', 'administrador'].includes(ctx.state().role);
+  const installed = () => ctx.state().schedule?.installed;
+
+  function teamEmployees() {
+    const team = $('#gTeam').value;
+    return ctx.state().emps.filter(e => e.ativo && (team === ALL || e.equipe === team))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  function renderRegime() {
+    const p = getDsrPolicy();
+    const regime = p.regime === 'semanal' ? 'Semanal sem ACT/CCT: 2 DSR em cada semana (Portaria 2.041, art. 4º, § 1º)'
+      : 'Compensatório (ACT/CCT): média de 2 DSR por semana no mês e no máximo 6 dias seguidos';
+    const meta = { aviso: 'aviso (não bloqueia)', obrigatoria: 'obrigatória', off: 'desligada' }[p.metaDez];
+    $('#genRegime').innerHTML = `<span class="pill"><b>Regime:</b> ${esc(regime)}</span><span class="pill"><b>Meta dez/26 (1+1+5):</b> ${meta}</span>`
+      + `<span class="pill"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}</span>`
+      + (p.comercio ? '<span class="pill">Comércio: domingo a cada 3 semanas</span>' : '')
+      + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>');
+  }
+
+  function fillTeams() {
+    const current = $('#gTeam').value, counts = new Map();
+    for (const e of ctx.state().emps) if (e.ativo && e.equipe) counts.set(e.equipe, (counts.get(e.equipe) || 0) + 1);
+    const total = ctx.state().emps.filter(e => e.ativo).length;
+    $('#gTeam').innerHTML = [...counts].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+      .map(([t, n]) => `<option value="${esc(t)}">${esc(t)} (${n})</option>`).join('') + `<option value="${ALL}">Todas as equipes visíveis (${total})</option>`;
+    if ([...$('#gTeam').options].some(o => o.value === current)) $('#gTeam').value = current;
+  }
+
+  // Dias fora do mês e dias anteriores a "publicar a partir de" usam o que já está gravado, se houver.
+  const fixed = days => {
+    const from = publishFrom(), kept = new Set(days.filter(d => !d.inMonth || d.key < from).map(d => d.key));
+    return (id, key) => G.man.get(`${id}|${key}`) || (kept.has(key) ? G.rec[id]?.[key] || null : null);
+  };
+  const history = (id, date) => G.rec[id]?.[dateKey(date)] || '';
+
+  async function generate() {
+    if (G.busy) return;
+    const [year, month] = $('#gMonth').value.split('-').map(Number);
+    if (!year || !month) { message('Escolha o mês.', true); return; }
+    const employees = teamEmployees();
+    if (!employees.length) { message('Nenhum funcionário ativo nesta equipe.', true); renderEmpty(); return; }
+    G.busy = true; message('Gerando…');
+    try {
+      const days = buildMonthDays(year, month - 1);
+      const first = days[0].date;
+      // 35 dias antes da grade: cobre sequências de trabalho e até 5 domingos anteriores.
+      const rows = await journeys(dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() - 35)), days.at(-1).key);
+      G.rec = {};
+      for (const r of rows) (G.rec[r.funcionario_id] ??= {})[r.data] = REC[r.situacao] || '';
+      const opts = { employees, year, month: month - 1, ops: G.ops, preferTogether: $('#gTogether').checked,
+        holidayOff: $('#gHoliday').checked, minPerDay: Number($('#gMin').value) || 0, fixed: fixed(days), history };
+      const monthDate = new Date(year, month - 1, 1), p = getDsrPolicy();
+      const goals = companyGoalPeriods(monthDate);
+      if (goals.length && p.regime === 'semanal') {
+        const law = generateSchedule(opts), meta = applyPeriodGoal(law, goals, opts.fixed);
+        G.variants = [{ name: 'Só a lei (4 DSR em 16–31)', short: 'so-a-lei', result: { ...law, added: 0 } },
+          { name: 'Meta da empresa (5 DSR em 16–31)', short: 'meta-empresa', result: meta }];
+        if (G.active > 1 || !G.variants[G.active] || !G.compared) G.active = p.metaDez === 'obrigatoria' ? 1 : 0;
+        G.compared = true;
+      } else {
+        G.variants = [{ name: 'Escala', short: 'escala', result: buildSchedule(opts) }];
+        G.active = 0; G.compared = false;
+      }
+      G.opts = opts;
+      render();
+      message('');
+    } catch (error) { message(ctx.explain(error), true); }
+    finally { G.busy = false; }
+  }
+
+  function check(result) {
+    return validateSchedule({ ...result, ops: G.opts.ops, holidayOff: G.opts.holidayOff, minPerDay: G.opts.minPerDay, history });
+  }
+
+  function renderEmpty() {
+    G.variants = [];
+    for (const id of ['#gGrid', '#gSummary', '#gCompare', '#gAlerts']) $(id).innerHTML = '';
+    $('#gVariants').hidden = true; $('#gExport').disabled = true; $('#gPublish').disabled = true;
+  }
+
+  function render() {
+    const variant = G.variants[G.active];
+    if (!variant) { renderEmpty(); return; }
+    const { result } = variant, v = check(result), { days, codes, employees } = result;
+    $('#gVariants').hidden = G.variants.length < 2;
+    $('#gVariants').innerHTML = G.variants.map((x, i) => {
+      const errors = check(x.result).errors;
+      return `<button data-variant="${i}" class="${i === G.active ? 'on' : ''}" aria-pressed="${i === G.active}">${esc(x.name)}${errors ? ` · ⛔ ${errors}` : ''}</button>`;
+    }).join('');
+    const withErr = v.issues.filter(list => list.some(x => x.level === 'erro')).length;
+    const withWarn = v.issues.filter(list => list.some(x => x.level === 'aviso') && !list.some(x => x.level === 'erro')).length;
+    const avg = employees.length ? v.dsrMonth.reduce((a, b) => a + b, 0) / employees.length : 0;
+    $('#gSummary').innerHTML = `<span class="pill"><b>${employees.length}</b> pessoas</span>`
+      + `<span class="pill ${withErr ? 'bad' : 'ok'}"><b>${withErr}</b> com erro</span>`
+      + `<span class="pill ${withWarn ? 'warn' : ''}"><b>${withWarn}</b> só com aviso</span>`
+      + `<span class="pill ${v.lowDays.some(Boolean) ? 'warn' : 'ok'}"><b>${v.lowDays.filter(Boolean).length}</b> dias abaixo do mínimo</span>`
+      + `<span class="pill"><b>${avg.toFixed(1).replace('.', ',')}</b> DSR médio no mês</span>`
+      + (G.man.size ? `<span class="pill"><b>${G.man.size}</b> ajustes manuais</span>` : '');
+    renderCompare();
+    const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inMonth ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col">DSR mês</th><th scope="col">Alertas</th></tr>`;
+    const from = publishFrom();
+    const body = employees.map((e, pi) => {
+      const list = v.issues[pi], errors = list.filter(x => x.level === 'erro').length;
+      const cells = codes[pi].map((c, i) => {
+        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inMonth && d.key >= from;
+        return `<td class="c ${c}${d.inMonth ? '' : ' out'}${d.inMonth && !editable ? ' past' : ''}${d.holiday ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${d.holiday ? ' · ' + d.holiday.nome : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
+      }).join('');
+      const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
+      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="n">${v.dsrMonth[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+    }).join('');
+    const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inMonth ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
+    $('#gGrid').innerHTML = `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
+    const lines = v.general.map(x => `<li class="${x.level}">${esc(x.text)}</li>`)
+      .concat(v.issues.flatMap((list, pi) => list.map(x => `<li class="${x.level}"><b>${esc(employees[pi].nome)}</b>: ${esc(x.text)}</li>`)));
+    $('#gAlerts').innerHTML = `<h3>Conferência</h3>` + (lines.length ? `<ul>${lines.slice(0, 300).join('')}${lines.length > 300 ? `<li>… e mais ${lines.length - 300}</li>` : ''}</ul>`
+      : '<p class="ok">Nenhum alerta: a escala cumpre as regras conferidas.</p>');
+    $('#gExport').disabled = false;
+    $('#gPublish').disabled = !v.publishable || !canEdit() || !installed();
+    $('#gPublish').title = !v.publishable ? 'Corrija os itens em vermelho antes de publicar.' : !installed() ? 'Aplique a migração 017 no Supabase.' : '';
+  }
+
+  function renderCompare() {
+    if (G.variants.length < 2) { $('#gCompare').innerHTML = ''; return; }
+    const diff = compareSchedules(G.variants[0].result, G.variants[1].result);
+    const rows = diff.days.map(d => `<tr><td>${pad(d.date.getDate())}/${pad(d.date.getMonth() + 1)} (${DWN[(d.date.getDay() + 6) % 7]})</td><td class="n">${d.base}</td><td class="n">${d.other}</td><td class="n">${d.other - d.base}</td></tr>`).join('');
+    $('#gCompare').innerHTML = `<div class="panel gen-compare-box"><span class="eyebrow">Comparação dezembro/2026</span>`
+      + `<p><b>Só a lei</b>: 2 DSR em cada semana (Portaria 2.041, art. 4º, § 1º). Em 16–31/12 caem 4 DSR + o Natal; as folgas de 2 e 3/1 pertencem à semana de 28/12 a 3/1.<br>`
+      + `<b>Meta da empresa</b>: a mesma escala com <b>+${diff.extraFolgas}</b> folga(s), uma por pessoa, no dia menos carregado de 28 a 31/12. É política interna, não exigência da Portaria.</p>`
+      + (rows ? `<table class="gen-compare-table"><thead><tr><th>Dia</th><th>Trabalhando (lei)</th><th>Trabalhando (meta)</th><th>Diferença</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>As duas versões são iguais.</p>')
+      + '</div>';
+  }
+
+  function toggleCell(cell) {
+    const variant = G.variants[G.active]; if (!variant) return;
+    const { result } = variant, pi = +cell.dataset.p, i = +cell.dataset.i, e = result.employees[pi], d = result.days[i];
+    const keyMan = `${e.id}|${d.key}`, code = result.codes[pi][i];
+    if (G.man.has(keyMan)) G.man.delete(keyMan); else G.man.set(keyMan, isWork(code) ? 'F' : 'T');
+    generate();
+  }
+
+  async function exportXlsx() {
+    if (!G.variants.length) return;
+    try {
+      const XLSX = await loadSheetJS();
+      const team = $('#gTeam').value === ALL ? 'todas' : $('#gTeam').value;
+      const safeName = team.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
+      const sheets = (G.variants.length > 1 ? G.variants : [G.variants[G.active]]).map(x => ({ name: x.name.split(' (')[0], rows: scheduleRows(x.result) }));
+      downloadWorkbook(XLSX, sheets, `escala_${safeName}_${$('#gMonth').value}.xlsx`);
+      message('Planilha exportada.');
+    } catch (error) { message(error.message || 'Falha ao exportar.', true); }
+  }
+
+  async function publish() {
+    const variant = G.variants[G.active];
+    if (!variant || G.busy || !canEdit()) return;
+    const from = publishFrom(), items = toJourneyItems(variant.result, { from });
+    if (!items.length) { message('Nada a publicar a partir da data escolhida.', true); return; }
+    const differs = x => { const old = G.rec[x.funcionario_id]?.[x.data]; return old && old !== REC[x.situacao]; };
+    const conflicts = items.filter(differs).length;
+    const [y, m, d] = from.split('-');
+    if (!confirm(`Publicar "${variant.name}" para ${variant.result.employees.length} pessoa(s), de ${d}/${m}/${y} até o fim do mês?` +
+      (conflicts ? `\n\n${conflicts} lançamento(s) já gravado(s) serão substituídos.` : '') +
+      '\n\nDias anteriores a essa data não são alterados.')) return;
+    const chunks = chunkByEmployee(items, 40), total = { inseridos: 0, alterados: 0, mantidos: 0 };
+    G.busy = true;
+    let done = 0;
+    try {
+      for (const chunk of chunks) {
+        message(`Publicando lote ${done + 1} de ${chunks.length}…`);
+        const out = await saveScheduleBatch(chunk, chunk.some(differs));
+        for (const k of Object.keys(total)) total[k] += out[k] || 0;
+        done++;
+      }
+      ctx.toast(`Escala publicada: ${total.inseridos} novos, ${total.alterados} alterados, ${total.mantidos} mantidos.`, true);
+      message('');
+      G.man.clear();
+    } catch (error) {
+      const text = (done ? `${done} de ${chunks.length} lote(s) foram gravados. ` : '') +
+        `Falhou no lote ${done + 1}: ${ctx.explain(error)} Corrija e publique de novo; o que já foi gravado será mantido.`;
+      ctx.toast(text); message(text, true);
+    } finally { G.busy = false; }
+    await ctx.refresh();
+    generate();
+  }
+
+  // Importação da planilha de ativos.
+  // Administrador importa só o próprio setor (migração 014); o login geral, qualquer setor.
+  const inScope = item => !G.sectors || G.sectors.includes(item.equipe);
+  async function openImport() {
+    G.roster = null;
+    G.sectors = ctx.state().role === 'administrador' ? await mySectors().catch(() => null) : null;
+    $('#iFile').value = ''; $('#iSummary').innerHTML = ''; $('#iPreview').innerHTML = ''; $('#iConfirm').disabled = true;
+    $('#ovImport').style.display = 'flex'; $('#iFile').focus();
+  }
+  async function readImport() {
+    const file = $('#iFile').files[0]; if (!file) return;
+    $('#iSummary').textContent = 'Lendo planilha…';
+    try {
+      const XLSX = await loadSheetJS();
+      G.roster = parseSheets(workbookSheets(XLSX, await file.arrayBuffer()));
+      renderImport();
+    } catch (error) { G.roster = null; $('#iSummary').innerHTML = `<p class="error">${esc(error.message || 'Não foi possível ler o arquivo.')}</p>`; }
+  }
+  // Mesmo critério da RPC: matrícula; senão nome + equipe. Homônimo em outra equipe vira cadastro novo.
+  function isNewHomonym(item) {
+    const emps = ctx.state().emps, name = item.nome.toLocaleLowerCase('pt-BR');
+    if (item.matricula && emps.some(e => e.matricula === item.matricula)) return false;
+    const same = e => e.nome.toLocaleLowerCase('pt-BR') === name;
+    if (emps.some(e => same(e) && (e.equipe || '') === item.equipe && (!e.matricula || !item.matricula))) return false;
+    return emps.some(e => same(e) && (e.equipe || '') !== item.equipe);
+  }
+  function renderImport() {
+    const r = G.roster; if (!r) return;
+    renderImportSummary();
+    $('#iPreview').innerHTML = r.items.length ? `<table><thead><tr><th>Linha</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Matrícula</th><th>Sexo</th></tr></thead><tbody>`
+      + r.items.map((x, i) => `<tr class="${x.sexo ? '' : 'pending'}${isNewHomonym(x) ? ' homonym' : ''}${inScope(x) ? '' : ' outside'}"><td>${x.linha}</td><td>${esc(x.nome)}</td><td>${esc(x.cargo)}</td><td>${esc(x.equipe)}</td><td>${esc(x.matricula || '')}</td><td><select data-sex="${i}" aria-label="Sexo de ${esc(x.nome)}"><option value="">—</option><option value="M"${x.sexo === 'M' ? ' selected' : ''}>M</option><option value="F"${x.sexo === 'F' ? ' selected' : ''}>F</option></select></td></tr>`).join('')
+      + '</tbody></table>' : '';
+  }
+  function renderImportSummary() {
+    const r = G.roster; if (!r) return;
+    const scoped = r.items.filter(inScope), outside = r.items.length - scoped.length;
+    const pending = pendingSex(scoped), payload = importPayload(scoped);
+    const teams = new Set(r.items.map(x => x.equipe).filter(Boolean));
+    const known = new Set(ctx.state().emps.map(e => e.equipe));
+    const newTeams = [...teams].filter(t => !known.has(t));
+    const risky = r.items.filter(isNewHomonym);
+    $('#iSummary').innerHTML = `<p><b>${r.items.length}</b> funcionário(s) lido(s) · <b>${payload.length}</b> prontos · <b>${pending.length}</b> sem sexo · <b>${teams.size}</b> setor(es)</p>`
+      + (outside ? `<p class="warn">${outside} pessoa(s) são de outro setor e não serão importadas: o administrador importa só o setor do próprio login (${esc((G.sectors || []).join(', ') || 'sem setor')}). Para a planilha inteira, use o login geral.</p>` : '')
+      + (r.missing.includes('sexo') ? '<p class="warn">A planilha não tem coluna Sexo. Preencha abaixo ou acrescente a coluna "Sexo" (M/F) na planilha. Linhas sem sexo não são importadas.</p>' : '')
+      + (pending.length && !r.missing.includes('sexo') ? '<p class="warn">Linhas sem sexo não são importadas: preencha abaixo.</p>' : '')
+      + r.errors.concat(r.warnings).map(x => `<p class="${r.errors.includes(x) ? 'error' : 'warn'}">${esc(x.text)}</p>`).join('')
+      + (risky.length ? `<p class="warn">${risky.length} pessoa(s) já existem com o mesmo nome em outra equipe e, sem matrícula igual, serão criadas como novas (destacadas abaixo). Se for a mesma pessoa, inclua a matrícula na planilha e no cadastro antes de importar.</p>` : '')
+      + (newTeams.length ? `<p class="note">Equipes novas (${newTeams.length}). Depois de importar, libere os gestores em <code>perfil_equipes</code> (passo 8 do guia).</p>` : '');
+    $('#iConfirm').disabled = !payload.length || !installed();
+    $('#iConfirm').textContent = payload.length ? `Importar ${payload.length} funcionário(s)` : 'Importar';
+  }
+  async function confirmImport() {
+    const payload = importPayload((G.roster?.items || []).filter(inScope));
+    if (!payload.length || G.busy) return;
+    G.busy = true; $('#iConfirm').disabled = true;
+    try {
+      const out = await importEmployees(payload);
+      ctx.toast(`Importação concluída: ${out.inseridos} novos e ${out.atualizados} atualizados.`, true);
+      $('#ovImport').style.display = 'none';
+      await ctx.refresh();
+    } catch (error) { $('#iSummary').insertAdjacentHTML('afterbegin', `<p class="error">${esc(ctx.explain(error))}</p>`); $('#iConfirm').disabled = false; }
+    finally { G.busy = false; }
+  }
+
+  // Eventos
+  $('#gModel').addEventListener('change', () => { const v = $('#gModel').value; if (v !== 'custom') { G.ops = parseOps(v); drawOps(); } });
+  $('#gOpsBox').addEventListener('change', ev => { const i = ev.target.dataset.op; if (i == null) return; G.ops[+i] = ev.target.checked ? 1 : 0; $('#gModel').value = 'custom'; });
+  $('#gGenerate').onclick = generate;
+  $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
+  $('#gExport').onclick = exportXlsx;
+  $('#gPublish').onclick = publish;
+  for (const id of ['#gTeam', '#gMonth']) $(id).addEventListener('change', () => { G.man.clear(); G.compared = false; if (id === '#gMonth') resetFrom(); renderEmpty(); message(''); });
+  $('#gFrom').addEventListener('change', () => { if (G.variants.length) generate(); });
+  $('#gVariants').addEventListener('click', ev => { const b = ev.target.closest('[data-variant]'); if (b) { G.active = +b.dataset.variant; render(); } });
+  $('#gGrid').addEventListener('click', ev => { const c = ev.target.closest('td[data-p]'); if (c && !G.busy) toggleCell(c); });
+  $('#gGrid').addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('td[data-p]')) { ev.preventDefault(); toggleCell(ev.target); } });
+  $('#bImport').onclick = openImport;
+  $('#iFile').addEventListener('change', readImport);
+  $('#iPreview').addEventListener('change', ev => {
+    const s = ev.target.closest('[data-sex]'); if (!s || !G.roster) return;
+    G.roster.items[+s.dataset.sex].sexo = s.value;
+    s.closest('tr').classList.toggle('pending', !s.value);
+    renderImportSummary();
+  });
+  $('#iConfirm').onclick = confirmImport;
+
+  return {
+    show() {
+      fillTeams(); renderRegime();
+      $('#bImport').hidden = !['administrador', 'geral'].includes(ctx.state().role);
+      if (G.variants.length) render();
+    },
+    refreshData() { fillTeams(); renderRegime(); }
+  };
+}

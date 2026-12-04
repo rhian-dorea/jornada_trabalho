@@ -1,5 +1,38 @@
 # Configuração do Supabase
 
+## Migração 017 — regra semanal, geração e importação (passo a passo)
+
+> Faça primeiro num projeto de **homologação** (ou banco descartável) e só depois em produção. Funciona com ou sem a tabela opcional `empresas`.
+
+1. **Backup.** Supabase Dashboard → seu projeto → **Database → Backups**: confirme que existe um backup recente (ou faça `pg_dump` fora do navegador, conforme [Implantação](IMPLANTACAO.md)).
+2. **Confirmar as anteriores.** **SQL Editor → New query**, rode `select public.dsr_minimo_mensal('2026-12-20');` (deve dar `7`, migração 013) e `select to_regprocedure('public.configuracao_do_setor()');` (não pode vir vazio, migração 014). Se faltar alguma, aplique antes as pendentes, em ordem (013, 014, 015, 016).
+3. **Aplicar a 017.** **SQL Editor → New query**, cole todo o conteúdo de [`sql/017_dsr_semanal_regime.sql`](../sql/017_dsr_semanal_regime.sql) e clique em **Run**. Deve aparecer "Success". Avisos (NOTICE) de "does not exist, skipping" são normais.
+   **3b. Conferir lançamentos antigos.** A 017 só valida o que for gravado ou alterado depois dela. Em **SQL Editor → New query**, cole [`sql/verificar_semanas_017.sql`](../sql/verificar_semanas_017.sql) e clique em **Run**. Ele só lê dados. A lista mostra pessoa, equipe e semana (a partir de 16/12/2026) com menos de 2 dias livres para DSR. Corrija essas semanas no calendário ou gere a escala de novo para a equipe. Lista vazia significa que nada precisa ser ajustado.
+4. **Conferir a configuração.** No SQL Editor, rode `select regras, feriados from public.config_escala;`. O padrão é `{"regime_dsr": "semanal", "meta_dez_2026": "aviso", "comercio": false, "jornada_min": 480}`.
+5. **Cadastrar feriados estaduais e municipais.** No SQL Editor (as datas municipais de Itabuna e Porto Seguro devem ser confirmadas pelo RH):
+   ```sql
+   update public.config_escala set feriados = '[
+     {"data":"2027-07-02","nome":"Independência da Bahia"}
+   ]'::jsonb where id = 1;
+   ```
+   Para acrescentar um feriado sem apagar os outros: `update public.config_escala set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome"}]'::jsonb where id = 1;`
+6. **Publicar o site.** Faça commit e push dos arquivos (GitHub Pages). Publicar o site não executa SQL, e executar SQL não atualiza o site: os dois passos são necessários.
+7. **Importar os funcionários.** Use a planilha **ATIVOS CLARO BAHIA** (.xls ou .xlsx). Ela traz `Acesso` (lido como matrícula), `Nome`, `Função`, `Centro-de-custo`, `SETOR` e `Municipio`, mas **não tem Sexo**.
+   - No Excel, acrescente uma coluna com o título `Sexo` e preencha M ou F para cada pessoa. Sem isso, as 199 pessoas aparecem como pendentes e precisam ser marcadas uma a uma na tela. Ninguém é importado sem sexo, porque é ele que bloqueia mulher em dois domingos seguidos.
+   - Entre com o **login geral** (importa todos os setores) → **Gerar escala → Importar funcionários (.xlsx)** e escolha o arquivo. Um administrador também pode importar, mas só as pessoas do setor do próprio login; as demais aparecem riscadas e não são enviadas. A filial vem do nome da aba ("ATIVOS R2T ITABUNA" vira ITB), e a equipe vira "ITB · SETOR". Por exemplo, "ITB · CLARO EMPRESARIAL ITABUNA - REDE". São 20 equipes.
+   - Confira a pré-visualização. Nomes em vermelho já existem em outra equipe e, sem o mesmo Acesso, seriam criados como novos. Depois confirme.
+8. **Vincular os logins aos novos setores.** Os setores passam a se chamar "FILIAL · SETOR". Cada administrador ou gestor só enxerga e publica o setor do próprio login (migração 014). Use os scripts de [Logins, setores e funcionários](LOGINS_E_GRUPOS.md): `listar_setores.sql` para copiar o nome exato, `criar_login.sql` para um login novo e `transferir_login.sql` para mudar o setor de um login existente.
+9. **Testar em homologação.** Em **Gerar escala**, escolha "Publicar a partir de" (o padrão é hoje: dias anteriores não são reescritos) e gere dezembro/2026 (Seg–Sáb) para uma equipe pequena, compare as abas "Só a lei" e "Meta da empresa", publique uma delas e confira em **Table Editor → jornadas**. No calendário, tente lançar Trabalho em 26/12 para alguém com folgas de 16 a 20/12 e trabalho de 21 a 24/12: deve bloquear. Exporte o .xlsx.
+10. **Mudanças futuras de regra** (no SQL Editor):
+    - Se houver ACT/CCT com regime compensatório: `update public.config_escala set regras = regras || '{"regime_dsr":"compensatorio"}' where id = 1;`
+    - Para tornar a meta de dezembro obrigatória: `update public.config_escala set regras = regras || '{"meta_dez_2026":"obrigatoria"}' where id = 1;`
+    - Comércio (domingo a cada 3 semanas): `... || '{"comercio":true}'`. Jornada de 8h24: `... || '{"jornada_min":504}'` (só gera aviso de que depende de negociação).
+    - Valores inválidos são recusados pelo banco. A tela relê a configuração em até um minuto ou ao clicar em **Atualizar**.
+11. **Reverter, se preciso.** **SQL Editor → New query**, cole [`sql/017_rollback.sql`](../sql/017_rollback.sql) e clique em **Run**. Ele volta ao comportamento da 013 sem apagar funcionários nem jornadas. Restaure o backup do passo 1 somente se dados tiverem sido afetados.
+
+Validado em PostgreSQL 17 descartável, nos schemas completo (001–017) e legado (sem `empresas`): `tests/weekly_dsr.sql`.
+
+
 Para criar um login, conceder acesso de administrador ou vincular o usuário a uma equipe, consulte [Logins e grupos](LOGINS_E_GRUPOS.md).
 
 ## Correção de erro `column "empresa_id" does not exist`
@@ -11,7 +44,7 @@ O teste `tests/legacy_schema_compat.sql` é exclusivo para banco descartável e 
 1. Crie uma conta em [Supabase](https://supabase.com/dashboard) e escolha **New project**. Escolha organização, nome, região e senha forte do banco. Guarde essa senha fora do repositório.
 2. Após a criação, abra **Project Settings → API Keys**. Copie a **Project URL** e a **publishable key** (`sb_publishable_...`). Em instalações com painel antigo, a chave `anon` pública pode existir, mas prefira a publicável. Jamais copie `secret`, `service_role`, senha do banco ou token de usuário para o código.
 3. Edite somente `js/config.js`: defina `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` como strings. Esses valores são públicos; a segurança dos dados depende das políticas do banco.
-4. Em **SQL Editor → New query**, execute as migrações numeradas de 001 a 016 em ordem num projeto vazio. Em uma instalação existente, execute apenas as pendentes. A 012 retira a trava de cinco dias por semana e a 013 aplica as metas de DSR por período. Reexecutar a 007 ou a 009 após essas atualizações reinstala a trava antiga.
+4. Em **SQL Editor → New query**, execute as migrações numeradas de 001 a 017 em ordem num projeto vazio. Em uma instalação existente, execute apenas as pendentes. A 014 isola os setores, a 015 e a 016 criam o login geral e a 017 aplica a regra legal sem ACT/CCT (2 DSR em cada semana), cria `config_escala` e as funções de publicação e importação: veja o passo a passo acima. Reexecutar a 007 ou a 009 depois disso reinstala regras antigas.
 5. Em **Database → Table Editor**, confira `empresas`, `funcionarios`, `jornadas`, `perfis`, `perfil_equipes`, `auditoria` e `migracoes_locais`. Confira as políticas RLS em cada tabela. No SQL Editor, execute `select tablename,rowsecurity from pg_tables where schemaname='public';`; todas essas tabelas devem apresentar `true`.
 6. Em **Authentication → Providers → Email**, habilite login por e-mail/senha e desative **Allow new users to sign up** em **Authentication → Settings/General** (o nome pode variar no painel). O frontend não oferece cadastro público, mas desativá-lo no Auth é obrigatório.
 7. Em **Authentication → URL Configuration**, configure **Site URL** com a URL HTTPS exata do GitHub Pages, inclusive `/nome-do-repositorio/`. Adicione nas **Redirect URLs** a URL `https://usuario.github.io/repositorio/index.html`. Para testes locais, adicione `http://localhost:8000/index.html`. Não use curingas amplos em produção.

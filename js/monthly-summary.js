@@ -1,4 +1,4 @@
-import { holidayFor } from './holidays.js';
+import { holidayFor } from './holidays.js?v=20261205-1';
 
 export function summarizeEmployeeMonth(employee, dates, statusAt, restrictionsAt) {
   const summary = { worked: 0, notWorked: 0, off: 0, rest: 0, restDays: 0, restSundays: 0, holidayOff: 0, unplanned: 0 };

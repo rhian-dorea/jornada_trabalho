@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Controle de Escalas e DSR</title>
 <link rel="icon" type="image/svg+xml" href="./assets/mark.svg">
-<link rel="stylesheet" href="./css/style.css?v=20261204-1">
+<link rel="stylesheet" href="./css/style.css?v=setor-017-1">
 </head>
 <body>
 <header>
@@ -13,7 +13,7 @@
   <div class="head-actions"><span id="sync" role="status">Aguardando conexão</span><span id="user"></span><button id="bReload" hidden>Atualizar</button><button id="bOut" hidden>Sair</button></div>
 </header>
 <nav class="main-nav" id="mainNav" aria-label="Navegação principal" hidden>
-  <div class="main-nav-inner"><button id="bSchedule" class="active" aria-current="page">Escalas</button><button id="bEmployees">Funcionários</button></div>
+  <div class="main-nav-inner"><button id="bSchedule" class="active" aria-current="page">Escalas</button><button id="bGenerate" hidden>Gerar escala</button><button id="bEmployees">Funcionários</button></div>
 </nav>
 <main id="main" hidden>
   <div class="page-section" id="schedulePage">
@@ -29,6 +29,28 @@
     <section id="monthSummary" class="month-summary" aria-label="Resumo mensal por funcionário"></section>
     </section>
   </div>
+  <section class="page-section" id="generatorPage" hidden>
+    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Escolha a equipe, o mês e o modelo de operação. O sistema distribui as folgas, confere as regras e só publica o que estiver dentro delas.</p></div><div class="page-heading-actions"><button id="bImport" hidden>Importar funcionários (.xlsx)</button></div></div>
+    <div id="genRegime" class="gen-regime" aria-label="Regras ativas"></div>
+    <section class="panel gen-panel">
+      <div class="gen-controls">
+        <div><label for="gTeam">Equipe (filial · setor)</label><select id="gTeam"></select></div>
+        <div><label for="gMonth">Mês</label><input id="gMonth" type="month" min="2026-01" max="2030-12"></div>
+        <div><label for="gModel">Modelo de operação</label><select id="gModel"></select></div>
+        <div><label for="gMin">Mínimo de pessoas por dia</label><input id="gMin" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
+        <div><label for="gFrom">Publicar a partir de</label><input id="gFrom" type="date"></div>
+      </div>
+      <fieldset class="gen-ops"><legend>Dias de operação</legend><div id="gOpsBox"></div></fieldset>
+      <div class="gen-options"><label class="gen-check"><input type="checkbox" id="gTogether" checked> Preferir as 2 folgas juntas</label><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
+      <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Publicar esta versão</button><span id="gMsg" role="status"></span></div>
+      <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ folga; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado. Dias fora do mês e dias anteriores a "Publicar a partir de" são só referência: o que já está gravado neles é mantido.</p>
+    </section>
+    <div id="gVariants" class="tabs gen-variants" role="group" aria-label="Versões da escala" hidden></div>
+    <div id="gCompare"></div>
+    <div id="gSummary" class="gen-summary"></div>
+    <section class="panel gen-grid-panel"><div id="gGrid" class="gen-grid" role="region" aria-label="Pré-visualização da escala" tabindex="0"></div></section>
+    <section id="gAlerts" class="gen-alerts" aria-live="polite"></section>
+  </section>
   <section class="page-section" id="employeesPage" hidden>
     <div class="page-heading"><div><span class="eyebrow">Equipe</span><h2>Funcionários</h2><p>Consulte a equipe e mantenha os dados de cada pessoa atualizados.</p></div><div class="page-heading-actions"><span id="employeeCount" class="page-count"></span><button id="bNewEmployee" class="p">+ Novo funcionário</button></div></div>
     <div class="management-layout">
@@ -40,10 +62,12 @@
 
 <div class="ov" id="ovDay"><div class="box day-box" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="modal-heading"><div><span class="eyebrow">Lançamentos do dia</span><h2 id="dT"></h2></div><button class="icon-button" data-close="ovDay" aria-label="Fechar">×</button></div><div id="dSummary" class="day-summary"></div><div class="day-tools"><div><label for="dSearch">Buscar funcionário</label><input id="dSearch" type="search" placeholder="Digite um nome" autocomplete="off"></div><div><label for="dFilter">Mostrar</label><select id="dFilter"><option value="all">Todos</option><option value="work">Trabalho</option><option value="off">Folga</option><option value="holiday">Feriado não trabalhado</option><option value="blocked">Descanso obrigatório</option><option value="exception">Avisos</option><option value="empty">Sem lançamento</option></select></div></div><div id="dB"></div><div class="modal-footer"><button data-close="ovDay">Fechar</button></div></div></div>
 
+<div class="ov" id="ovImport"><div class="box import-box" role="dialog" aria-modal="true" aria-labelledby="iT"><div class="modal-heading"><div><span class="eyebrow">Funcionários</span><h2 id="iT">Importar planilha de ativos</h2></div><button class="icon-button" data-close="ovImport" aria-label="Fechar">×</button></div><p>Formato da planilha <b>ATIVOS CLARO BAHIA</b>: são lidas as colunas <b>Acesso</b> (matrícula), <b>Nome</b>, <b>Função</b> e <b>SETOR</b>, de todas as abas. A filial vem da coluna Filial ou do nome da aba ("ATIVOS R2T ITABUNA" vira ITB), e a equipe vira "FILIAL · SETOR". Centro de custo, município, CPF, RG e as demais colunas são ignorados e não saem do seu computador. <b>Acrescente uma coluna "Sexo" (M/F)</b> na planilha antes de importar, ou preencha abaixo: quem ficar sem sexo não é importado. Quem já existe (mesmo Acesso, ou mesmo nome e equipe) é atualizado.</p><label for="iFile">Arquivo .xlsx</label><input id="iFile" type="file" accept=".xlsx,.xls,.csv"><div id="iSummary" class="import-summary" aria-live="polite"></div><div id="iPreview" class="import-preview"></div><div class="modal-footer"><button data-close="ovImport">Cancelar</button><button class="p" id="iConfirm" disabled>Importar</button></div></div></div>
+
 <div id="toast" role="status" aria-live="polite"></div>
 <div class="ov" id="ovLogin" style="display:flex"><form class="box" id="loginForm"><h2>Acessar Controle de Escalas</h2><p>Entre com sua conta autorizada.</p><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box" id="passwordForm"><h2>Definir nova senha</h2><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=geral-016-2"></script>
+<script type="module" src="./js/app.js?v=setor-017-1"></script>
 </body>
 </html>

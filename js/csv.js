@@ -1,5 +1,5 @@
 const header = 'Funcionario;Sexo;Cargo;Data;Registro';
-const safe = value => {
+export const safe = value => {
   const text = String(value ?? '').replace(/[\r\n;]/g, ' ').trim();
   return /^[\s\u0000-\u001f]*[=+@-]/.test(text) ? `'${text}` : text;
 };

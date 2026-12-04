@@ -1,0 +1,257 @@
+// Gerador automático de escala (porta do planejador "Escala 5x2 — Planejamento R2T").
+// Módulo puro: não acessa banco nem DOM. Códigos por dia:
+//   'T' trabalho · 'HT' trabalho em feriado · 'F' folga/DSR · 'H' feriado não trabalhado.
+import { holidayFor } from './holidays.js?v=20261205-1';
+import { CHANGE_DATE, dsrPeriods, enforcedPeriods, goalPeriods, periodRule, getDsrPolicy, weeklyHourLimit } from './schedule-policy.js?v=20261205-1';
+
+export const MODELS = Object.freeze([
+  { value: '1111100', label: 'Seg–Sex (folga sáb + dom)' },
+  { value: '1111110', label: 'Seg–Sáb, folga rotativa no meio da semana' },
+  { value: '1111111', label: 'Seg–Dom, operação contínua com revezamento' }
+]);
+export const SITUACAO = Object.freeze({ T: 'trabalho', HT: 'trabalho', F: 'folga', H: 'feriado' });
+export const isWork = code => code === 'T' || code === 'HT';
+
+const pad = n => String(n).padStart(2, '0');
+export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const dm = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+
+// Índice 0 = segunda ... 6 = domingo.
+export function parseOps(value) {
+  const list = typeof value === 'string' ? [...value].map(c => c === '1' ? 1 : 0) : (value || []).map(v => v ? 1 : 0);
+  return Array.from({ length: 7 }, (_, i) => list[i] ? 1 : 0);
+}
+
+// Semanas completas (segunda a domingo) que cobrem o mês; month é 0-based.
+export function buildMonthDays(year, month) {
+  const first = new Date(year, month, 1), last = new Date(year, month + 1, 0);
+  const start = addDays(first, -((first.getDay() + 6) % 7)), end = addDays(last, 6 - ((last.getDay() + 6) % 7));
+  const days = [];
+  for (let d = start; d <= end; d = addDays(d, 1))
+    days.push({ date: d, key: dateKey(d), dow: (d.getDay() + 6) % 7, inMonth: d.getMonth() === month, holiday: holidayFor(d) });
+  return days;
+}
+
+function combos(list, size) {
+  if (size <= 0) return [[]];
+  if (size === 1) return list.map(x => [x]);
+  const out = [];
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) out.push([list[i], list[j]]);
+  return out;
+}
+
+// Estado anterior à grade: dias seguidos de trabalho e domingos seguidos trabalhados.
+function seed(id, start, history) {
+  let run = 0, sundays = 0;
+  while (run < 7 && history(id, addDays(start, -(run + 1))) === 'T') run++;
+  while (sundays < 8 && history(id, addDays(start, -1 - 7 * sundays)) === 'T') sundays++;
+  return { run, sundays };
+}
+
+/**
+ * Gera a escala de um mês.
+ * employees: [{id, sexo|sex}] · ops: '1111110' ou array · fixed(id, key) → 'T'|'F'|'H'|null
+ * history(id, date) → 'T'|'F'|'H'|'' para datas anteriores à grade.
+ */
+export function generateSchedule({ employees, year, month, ops = '1111110', preferTogether = true,
+  holidayOff = true, minPerDay = 0, fixed = () => null, history = () => '', policy = getDsrPolicy() }) {
+  const days = buildMonthDays(year, month), op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4;
+  const codes = employees.map(() => []);
+  const state = employees.map(e => {
+    const s = seed(e.id, days[0].date, history);
+    return { run: s.run, gap: s.sundays, lastW: s.sundays > 0 };
+  });
+  for (let w = 0; w < days.length / 7; w++) {
+    const wk = days.slice(w * 7, w * 7 + 7);
+    const allOld = wk.every(d => d.date < CHANGE_DATE), allNew = wk.every(d => d.date >= CHANGE_DATE);
+    const fixH = wk.map(d => Boolean(d.holiday) && holidayOff);
+    const nonOp = wk.filter((d, i) => !op[i] && !fixH[i]).length;
+    const R = allOld ? Math.min(2, Math.max(1, nonOp)) : 2;
+    const fx = employees.map(e => wk.map(d => fixed(e.id, d.key) || null));
+    const restFixed = (pi, i) => fx[pi][i] === 'F' || fx[pi][i] === 'H' || (fx[pi][i] === null && fixH[i]);
+    // Carga = pessoas sem trabalhar no dia; começa pelas folgas já fixadas.
+    const load = wk.map((_, i) => employees.filter((_, pi) => restFixed(pi, i)).length);
+    employees.forEach((e, pi) => {
+      const s = state[pi], fem = (e.sexo ?? e.sex) === 'F';
+      const free = i => fx[pi][i] === null && !wk[i].holiday;
+      const counts = i => wk[i].date >= CHANGE_DATE || allOld;
+      const cand = wk.map((d, i) => i).filter(i => free(i) && (allOld || allNew || wk[i].date >= CHANGE_DATE));
+      const fixedOff = wk.map((d, i) => i).filter(i => fx[pi][i] === 'F' && !wk[i].holiday && counts(i)).length;
+      const need = Math.max(0, R - fixedOff);
+      let list = combos(cand, Math.min(need, cand.length));
+      if (!allOld && !allNew) {
+        const nw = cand.filter(i => wk[i].date >= CHANGE_DATE);
+        const od = wk.map((d, i) => i).filter(i => free(i) && wk[i].date < CHANGE_DATE);
+        list = combos(nw, Math.min(need, nw.length));
+        for (const extra of od) for (const q of combos(nw, Math.min(need, nw.length))) list.push([extra, ...q]);
+      }
+      const forceSun = !restFixed(pi, 6) && cand.includes(6) && (fem ? s.lastW : s.gap >= sundayLimit - 1);
+      let best = null, bestScore = Infinity, fallback = null, fallbackScore = Infinity;
+      for (const c of list) {
+        if (forceSun && !c.includes(6)) continue;
+        let run = s.run, longest = 0;
+        for (let i = 0; i < 7; i++) {
+          if (c.includes(i) || restFixed(pi, i)) run = 0; else longest = Math.max(longest, ++run);
+        }
+        let score = 0;
+        for (const i of c) {
+          score += op[i] ? load[i] * 10 : -1000;
+          if (minPerDay > 0 && op[i] && employees.length - (load[i] + 1) < minPerDay) score += 300;
+          score += ((i + pi + w * 3) % 7) * 0.1;
+        }
+        if (c.length === 2 && preferTogether && c[1] - c[0] !== 1) score += 15;
+        if (c.length > need) score += 40;
+        if (!fem && c.includes(6) && op[6]) score -= s.gap * 4;
+        if (longest <= 6) { if (score < bestScore) { bestScore = score; best = c; } }
+        else if (longest * 100 + score < fallbackScore) { fallbackScore = longest * 100 + score; fallback = c; }
+      }
+      // Dia sem operação nunca vira trabalho, salvo ajuste manual (folga a mais não quebra regra).
+      const chosen = [...new Set([...(best || fallback || []), ...cand.filter(i => !op[i])])];
+      chosen.forEach(i => load[i]++);
+      let run = s.run;
+      for (let i = 0; i < 7; i++) {
+        const holiday = Boolean(wk[i].holiday), f = fx[pi][i];
+        const code = f === 'T' ? (holiday ? 'HT' : 'T') : f === 'F' ? (holiday ? 'H' : 'F') : f === 'H' ? 'H'
+          : fixH[i] ? 'H' : chosen.includes(i) ? 'F' : holiday ? 'HT' : 'T';
+        codes[pi].push(code);
+        run = isWork(code) ? run + 1 : 0;
+      }
+      s.run = run;
+      const sunday = codes[pi][codes[pi].length - 1];
+      if (isWork(sunday)) { s.gap++; s.lastW = true; } else { s.gap = 0; s.lastW = false; }
+    });
+  }
+  return { employees, days, codes, ops: op, holidayOff, minPerDay, year, month };
+}
+
+// Acrescenta folgas até cumprir metas por período (ex.: meta da empresa 5 DSR de 16 a 31/12),
+// preferindo a última semana e o dia com menos gente de folga. Folga a mais nunca quebra regra.
+export function applyPeriodGoal(result, periods, fixed = () => null) {
+  const { days, employees } = result, codes = result.codes.map(row => [...row]);
+  const load = days.map((_, i) => codes.filter(row => !isWork(row[i])).length);
+  let added = 0;
+  employees.forEach((e, pi) => {
+    for (const period of periods) {
+      const idx = days.map((d, i) => i).filter(i => days[i].inMonth && days[i].date.getDate() >= period.start && days[i].date.getDate() <= period.end);
+      let count = idx.filter(i => codes[pi][i] === 'F').length;
+      while (count < period.required) {
+        const options = idx.filter(i => codes[pi][i] === 'T' && fixed(e.id, days[i].key) !== 'T');
+        if (!options.length) break;
+        const pick = options.reduce((a, b) => (load[b] * 10 - Math.floor(b / 7) * 100) < (load[a] * 10 - Math.floor(a / 7) * 100) ? b : a);
+        codes[pi][pick] = 'F'; load[pick]++; count++; added++;
+      }
+    }
+  });
+  return { ...result, codes, added };
+}
+
+// Escala final do mês: regra semanal + metas que bloqueiam (regime compensatório ou meta obrigatória).
+export function buildSchedule(options) {
+  const base = generateSchedule(options), monthDate = new Date(options.year, options.month, 1);
+  const policy = options.policy || getDsrPolicy();
+  const enforced = enforcedPeriods(monthDate, policy).filter(p => p.required);
+  return enforced.length ? applyPeriodGoal(base, enforced, options.fixed) : { ...base, added: 0 };
+}
+
+/**
+ * Confere a escala. Retorna problemas por pessoa ('erro' impede publicar; 'aviso' não),
+ * marcação por célula, cobertura diária e contagem de DSR no mês.
+ */
+export function validateSchedule({ employees, days, codes, ops = '1111111', holidayOff = true, minPerDay = 0,
+  history = () => '', policy = getDsrPolicy() }) {
+  const op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4, monthDate = days.find(d => d.inMonth).date;
+  const issues = employees.map(() => []), flags = codes.map(row => row.map(() => ''));
+  const mark = (pi, i, level) => { if (flags[pi][i] !== 'erro') flags[pi][i] = level; };
+  const rule = periodRule(monthDate, policy);
+  const enforced = enforcedPeriods(monthDate, policy).filter(p => p.required);
+  const goals = goalPeriods(monthDate, policy);
+  employees.forEach((e, pi) => {
+    const row = codes[pi], fem = (e.sexo ?? e.sex) === 'F', s = seed(e.id, days[0].date, history), add = (level, text) => issues[pi].push({ level, text });
+    let run = s.run;
+    row.forEach((code, i) => {
+      if (!isWork(code)) { run = 0; return; }
+      run++;
+      if (run > 6) { mark(pi, i, 'erro'); if (run === 7) add('erro', `mais de 6 dias seguidos de trabalho até ${dm(days[i].date)}`); }
+    });
+    for (let w = 0; w < days.length / 7; w++) {
+      const wk = days.slice(w * 7, w * 7 + 7), cs = row.slice(w * 7, w * 7 + 7), label = `semana de ${dm(wk[0].date)} a ${dm(wk[6].date)}`;
+      if (wk[6].date < CHANGE_DATE) {
+        if (!cs.some(c => c === 'F' || c === 'H')) { add('erro', `${label}: sem repouso`); cs.forEach((c, i) => mark(pi, w * 7 + i, 'erro')); }
+        continue;
+      }
+      const range = wk.map((d, i) => i).filter(i => wk[i].date >= CHANGE_DATE);
+      const dsr = range.filter(i => cs[i] === 'F').length;
+      if (policy.regime === 'semanal' && dsr < 2) {
+        add('erro', `${label}: ${dsr} DSR (mínimo 2 — Portaria MTE 2.041/2026, art. 4º, § 1º)`);
+        range.forEach(i => { if (isWork(cs[i])) mark(pi, w * 7 + i, 'erro'); });
+      }
+      if (range.length === 7) {
+        const hours = cs.filter(isWork).length * policy.jornadaMin / 60, limit = weeklyHourLimit(wk[6].date);
+        if (hours > limit + 0.01) add('erro', `${label}: ${hours.toFixed(1).replace('.', ',')}h (limite ${limit}h)`);
+      }
+    }
+    let sundays = s.sundays;
+    days.forEach((d, i) => {
+      if (d.dow !== 6) return;
+      sundays = isWork(row[i]) ? sundays + 1 : 0;
+      if (fem && sundays >= 2) { mark(pi, i, 'erro'); add('erro', `mulher em 2 domingos seguidos (${dm(d.date)}) — CLT art. 386`); }
+      if (!fem && d.date >= CHANGE_DATE && sundays === sundayLimit) {
+        mark(pi, i, 'aviso'); add('aviso', `${sundayLimit} domingos seguidos sem folga (até ${dm(d.date)}) — Portaria art. 5º`);
+      }
+    });
+    const countIn = period => days.filter((d, i) => d.inMonth && d.date.getDate() >= period.start && d.date.getDate() <= period.end && row[i] === 'F').length;
+    for (const period of enforced) {
+      const got = countIn(period);
+      if (got >= period.required) continue;
+      const where = `${period.required} DSR de ${pad(period.start)} a ${pad(period.end)} (tem ${got})`;
+      add('erro', rule === 'meta' ? `meta da empresa (política interna, não exigida pela Portaria): ${where}`
+        : rule === 'compensatorio' ? `regime compensatório (ACT/CCT): ${where}` : `meta do mês: ${where}`);
+    }
+    for (const period of goals) {
+      const got = countIn(period);
+      if (got < period.required) add('aviso', `meta da empresa: ${period.required} DSR de ${pad(period.start)} a ${pad(period.end)} (tem ${got})`);
+    }
+  });
+  const coverage = days.map((d, i) => codes.reduce((sum, row) => sum + (isWork(row[i]) ? 1 : 0), 0));
+  const lowDays = days.map((d, i) => minPerDay > 0 && d.inMonth && op[d.dow] === 1 && !(d.holiday && holidayOff) && coverage[i] < minPerDay);
+  const dsrMonth = codes.map(row => days.filter((d, i) => d.inMonth && row[i] === 'F').length);
+  const general = [];
+  if (policy.jornadaMin > 480) general.push({ level: 'aviso', text: 'Jornada acima de 8h por dia: sem ACT/CCT depende da liminar do STF (EC 141, art. 7º exige negociação coletiva). Confirme com o jurídico.' });
+  if (lowDays.some(Boolean)) general.push({ level: 'aviso', text: `${lowDays.filter(Boolean).length} dia(s) abaixo do mínimo de ${minPerDay} pessoas.` });
+  const errors = issues.reduce((sum, list) => sum + list.filter(x => x.level === 'erro').length, 0);
+  return { issues, flags, coverage, lowDays, dsrMonth, general, errors, publishable: errors === 0 };
+}
+
+// Lançamentos do mês para public.salvar_escala_lote (dias fora do mês são só referência).
+// from ('AAAA-MM-DD'): dias anteriores não são publicados, para não reescrever o que já passou.
+export function toJourneyItems({ employees, days, codes }, { from = '' } = {}) {
+  const items = [];
+  employees.forEach((e, pi) => days.forEach((d, i) => {
+    if (d.inMonth && d.key >= from) items.push({ funcionario_id: e.id, data: d.key, situacao: SITUACAO[codes[pi][i]] });
+  }));
+  return items;
+}
+
+// Lotes por pessoa: cada regra depende só dos lançamentos da própria pessoa, então dividir é seguro
+// e mantém cada chamada bem abaixo do tempo limite da API.
+export function chunkByEmployee(items, perChunk = 40) {
+  const groups = new Map();
+  for (const item of items) (groups.get(item.funcionario_id) || groups.set(item.funcionario_id, []).get(item.funcionario_id)).push(item);
+  const people = [...groups.values()], chunks = [];
+  for (let i = 0; i < people.length; i += perChunk) chunks.push(people.slice(i, i + perChunk).flat());
+  return chunks;
+}
+
+// Diferença entre duas versões (ex.: "Só a lei" × "Meta da empresa").
+export function compareSchedules(base, other) {
+  const days = base.days.map((d, i) => ({
+    key: d.key, date: d.date, inMonth: d.inMonth,
+    base: base.codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0),
+    other: other.codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0)
+  })).filter(d => d.inMonth && d.base !== d.other);
+  const extra = other.codes.reduce((sum, row, pi) => sum + row.filter((c, i) => c === 'F' && base.codes[pi][i] !== 'F').length, 0);
+  return { extraFolgas: extra, days };
+}
+
+export { dsrPeriods };
