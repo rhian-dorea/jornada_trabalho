@@ -194,7 +194,8 @@ export function fitCycleTarget(result, target, { fixed = () => null, history = (
     // (2) senão, tira a folga a mais de uma semana que tem 3 ou mais (ela continua com 2).
     while (count() > target) {
       let ok = boundary.some(ix => trySwap(
-        ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && days[i].dow !== 6 && keepsGoals(i)).reverse(),
+        // Só folga de dia COM operação pode virar trabalho: sábado/domingo sem operação continuam folga.
+        ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && op[days[i].dow] && days[i].dow !== 6 && keepsGoals(i)).reverse(),
         ix.filter(i => !days[i].inPeriod && row[i] === 'T' && free(i))));
       if (!ok) {
         const surplus = weeks.filter(ix => ix.filter(i => row[i] === 'F').length > 2).flatMap(ix =>
@@ -289,10 +290,24 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   // Total de DSR no período (ciclo): informativo; o que bloqueia é a regra semanal.
   const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
   // DSR exato no ciclo (política da empresa): aviso para quem não fechou no alvo.
+  // DSR exato no ciclo: aviso só para quem ficou fora do alvo por ajuste manual. Quem passa do alvo
+  // apenas porque os dias sem operação do ciclo (ex.: 5 sábados e 5 domingos no Seg–Sex) já somam mais
+  // não tem problema nenhum: fica "ok" e a conferência mostra uma nota informativa.
+  const offDays = days.filter(d => d.inPeriod && !op[d.dow] && !d.holiday).length;
+  let aboveByOffDays = 0;
   if (cycleTarget) dsrCount.forEach((n, pi) => {
-    if (n !== cycleTarget) issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)` });
+    if (n === cycleTarget) return;
+    if (n > cycleTarget && offDays >= n) { aboveByOffDays++; return; }
+    issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)` });
   });
   const general = [];
+  if (aboveByOffDays) {
+    // Ex.: "ficaram com 10 DSR; a fórmula deu 31 dias × 2 ÷ 7 = 8,86 → 9, mas está OK porque a operação não funciona aos sábados e domingos".
+    const names = ['segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'].filter((_, i) => !op[i]);
+    const stopped = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
+    const cycleDays = days.filter(d => d.inPeriod).length, formula = (cycleDays * 2 / 7).toFixed(2).replace('.', ',');
+    general.push({ level: 'info', text: `${aboveByOffDays} pessoa(s) ficaram com ${offDays} DSR no ciclo. A fórmula deu ${cycleDays} dias × 2 ÷ 7 = ${formula} → ${cycleTarget}, mas está OK: a operação não funciona aos ${stopped}, e esses ${offDays} dias do ciclo já são folga. Nenhum deles vira trabalho.` });
+  }
   // Até 8h24 (42h em 5 dias) é a jornada adotada com base na liminar do STF: informada no topo, não é problema da escala.
   if (policy.jornadaMin > 504) general.push({ level: 'aviso', text: `Jornada acima de 8h24 por dia (${Math.floor(policy.jornadaMin / 60)}h${pad(policy.jornadaMin % 60)}): 5 dias passam de 42h por semana. Revise a jornada em config_escala.` });
   if (lowDays.some(Boolean)) general.push({ level: 'aviso', text: `${lowDays.filter(Boolean).length} dia(s) abaixo do mínimo de ${minPerDay} pessoas.` });
