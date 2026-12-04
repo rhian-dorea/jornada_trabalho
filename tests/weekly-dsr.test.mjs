@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { monthlyDsr, validateMonthlyDsrWork, validateWeeklyDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=20261205-1';
 import { setDsrPolicy, getDsrPolicy } from '../js/schedule-policy.js?v=20261205-1';
-import { holidayFor, setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
+import { holidayFor, holidayOf, setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 import { validateWork, workWarnings } from '../js/rules.js';
 
 const date = (y, m, d) => new Date(y, m - 1, d);
@@ -119,4 +119,25 @@ test('módulos com estado são importados sempre pelo mesmo endereço', () => {
   assert.deepEqual([...seen.holidays], ['?v=20261205-1']);
   assert.deepEqual([...seen['schedule-policy']], ['?v=20261205-1']);
   assert.equal(seen.data.size, 1, `data.js importado de formas diferentes: ${[...seen.data]}`);
+});
+
+test('feriado municipal vale só para quem trabalha no município', () => {
+  setCompanyHolidays([{ data: '2027-04-06', nome: 'Feriado de Feira', municipio: 'Feira de Santana' }, { data: '2027-07-02', nome: 'Independência da Bahia' }]);
+  try {
+    const feira = { id: 'f', name: 'Feira', sex: 'M', municipio: 'FEIRA DE SANTANA' }, itabuna = { id: 'i', name: 'Itabuna', sex: 'M', municipio: 'ITABUNA' };
+    const day = date(2027, 4, 6);
+    assert.equal(holidayFor(day), null);
+    assert.equal(holidayOf(feira, day).abrangencia, 'Municipal');
+    assert.equal(holidayOf(itabuna, day), null);
+    assert.ok(holidayOf(itabuna, date(2027, 7, 2)) && holidayOf(feira, date(2027, 7, 2)));
+    // Folga no feriado municipal não conta como DSR para quem é de lá; para os outros conta.
+    const map = new Map([[k(day), 'F']]);
+    assert.equal(weeklyDsr(feira, day, reader(map), () => []).granted, 0);
+    assert.equal(weeklyDsr(itabuna, day, reader(map), () => []).granted, 1);
+    // Semana com feriado municipal: quem é de Feira tem um dia livre a menos para DSR.
+    // Semana de 05 a 11/04/2027: trabalho seg, qua, qui e sex; o sábado deixaria Feira com 1 dia livre (o feriado não conta).
+    const work = new Map([5, 7, 8, 9].map(d => [k(date(2027, 4, d)), 'T']));
+    assert.match(validateWeeklyDsrWork(feira, date(2027, 4, 10), working(work), reader(work)), /2 DSR/);
+    assert.equal(validateWeeklyDsrWork(itabuna, date(2027, 4, 10), working(work), reader(work)), '');
+  } finally { setCompanyHolidays([]); }
 });

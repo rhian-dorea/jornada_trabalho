@@ -3,6 +3,7 @@ import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule,
   toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=20261205-1';
 import { getDsrPolicy, periodRanges, cycleFor, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
+import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 
@@ -158,11 +159,11 @@ export function initGenerator(ctx) {
     const body = employees.map((e, pi) => {
       const list = v.issues[pi], errors = list.filter(x => x.level === 'erro').length;
       const cells = codes[pi].map((c, i) => {
-        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inPeriod && d.key >= from;
-        return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${d.holiday ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${d.holiday ? ' · ' + d.holiday.nome : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
+        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inPeriod && d.key >= from, h = holidayFor(d.date, e.municipio);
+        return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
       }).join('');
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
-      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="n">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="n">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
     const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inPeriod ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
     $('#gGrid').innerHTML = `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
@@ -268,8 +269,8 @@ export function initGenerator(ctx) {
   function renderImport() {
     const r = G.roster; if (!r) return;
     renderImportSummary();
-    $('#iPreview').innerHTML = r.items.length ? `<table><thead><tr><th>Linha</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Matrícula</th><th>Sexo</th></tr></thead><tbody>`
-      + r.items.map((x, i) => `<tr class="${x.sexo ? '' : 'pending'}${isNewHomonym(x) ? ' homonym' : ''}${inScope(x) ? '' : ' outside'}"><td>${x.linha}</td><td>${esc(x.nome)}</td><td>${esc(x.cargo)}</td><td>${esc(x.equipe)}</td><td>${esc(x.matricula || '')}</td><td><select data-sex="${i}" aria-label="Sexo de ${esc(x.nome)}"><option value="">—</option><option value="M"${x.sexo === 'M' ? ' selected' : ''}>M</option><option value="F"${x.sexo === 'F' ? ' selected' : ''}>F</option></select></td></tr>`).join('')
+    $('#iPreview').innerHTML = r.items.length ? `<table><thead><tr><th>Linha</th><th>Nome</th><th>Função</th><th>Setor</th><th>Município</th><th>Matrícula</th><th>Sexo</th></tr></thead><tbody>`
+      + r.items.map((x, i) => `<tr class="${x.sexo ? '' : 'pending'}${isNewHomonym(x) ? ' homonym' : ''}${inScope(x) ? '' : ' outside'}"><td>${x.linha}</td><td>${esc(x.nome)}</td><td>${esc(x.cargo)}</td><td>${esc(x.equipe)}</td><td>${esc(x.municipio || '')}</td><td>${esc(x.matricula || '')}</td><td><select data-sex="${i}" aria-label="Sexo de ${esc(x.nome)}"><option value="">—</option><option value="M"${x.sexo === 'M' ? ' selected' : ''}>M</option><option value="F"${x.sexo === 'F' ? ' selected' : ''}>F</option></select></td></tr>`).join('')
       + '</tbody></table>' : '';
   }
   function renderImportSummary() {

@@ -12,13 +12,13 @@ with semanas as (
   cross join lateral pg_catalog.generate_series(greatest(s.inicio, date '2026-12-16'), s.inicio + 6, interval '1 day') d
 )
 select nome, equipe, to_char(inicio, 'DD/MM/YY') as semana_de, to_char(inicio + 6, 'DD/MM/YY') as ate,
-  count(*) filter (where not public.eh_feriado_escala(dia) and not exists (
+  count(*) filter (where not public.eh_feriado_funcionario(dias.id, dia) and not exists (
     select 1 from public.jornadas j where j.funcionario_id = dias.id and j.data = dias.dia
       and j.situacao in ('trabalho', 'feriado'))) as dias_livres_para_dsr
 from dias
 where exists (select 1 from public.jornadas j where j.funcionario_id = dias.id and j.data between dias.inicio and dias.inicio + 6)
 group by nome, equipe, inicio
-having count(*) filter (where not public.eh_feriado_escala(dia) and not exists (
+having count(*) filter (where not public.eh_feriado_funcionario(dias.id, dia) and not exists (
     select 1 from public.jornadas j where j.funcionario_id = dias.id and j.data = dias.dia
       and j.situacao in ('trabalho', 'feriado'))) < 2
 order by inicio, equipe, nome;

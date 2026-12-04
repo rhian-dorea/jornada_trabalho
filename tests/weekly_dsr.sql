@@ -117,9 +117,37 @@ begin
     raise exception 'Falha: aceitou início de ciclo inválido';
   exception when check_violation then null; end;
 
+  -- Feriado municipal: vale só para quem trabalha no município (comparação sem acento/maiúsculas).
+  insert into public.funcionarios(id,equipe,ativo,sexo,cargo,municipio) values
+    ('f0000000-0000-4000-8000-000000000006','A',true,'M','X','Feira de Santana'),
+    ('f0000000-0000-4000-8000-000000000007','A',true,'M','X','ITABUNA');
+  update public.config_escala set feriados = feriados || '[{"data":"2027-04-06","nome":"Feriado de Feira","municipio":"FEIRA DE SANTANA"}]';
+  if not public.eh_feriado_funcionario('f0000000-0000-4000-8000-000000000006', date '2027-04-06')
+     or public.eh_feriado_funcionario('f0000000-0000-4000-8000-000000000007', date '2027-04-06')
+     or public.eh_feriado_escala(date '2027-04-06') then
+    raise exception 'Falha: feriado municipal aplicado errado';
+  end if;
+  if not public.eh_feriado_funcionario('f0000000-0000-4000-8000-000000000007', date '2027-07-02') then
+    raise exception 'Falha: feriado estadual deveria valer para todos';
+  end if;
+  -- Semana 05–11/04/2027 com trabalho seg, qua, qui e sex: o sábado bloqueia só quem é de Feira.
+  perform public.salvar_jornada(f, d, 'trabalho', null)
+    from unnest(array['f0000000-0000-4000-8000-000000000006'::uuid,'f0000000-0000-4000-8000-000000000007'::uuid]) f,
+         unnest(array[date '2027-04-05',date '2027-04-07',date '2027-04-08',date '2027-04-09']) d;
+  begin
+    perform public.salvar_jornada('f0000000-0000-4000-8000-000000000006', date '2027-04-10', 'trabalho', null);
+    raise exception 'Falha: feriado municipal contado como dia livre para DSR';
+  exception when check_violation then null; end;
+  perform public.salvar_jornada('f0000000-0000-4000-8000-000000000007', date '2027-04-10', 'trabalho', null);
+  begin
+    update public.config_escala set feriados = '[{"data":"2027-04-06","nome":"x","municipio":""}]';
+    raise exception 'Falha: aceitou município vazio no feriado';
+  exception when check_violation then null; end;
+
   -- Importação de funcionários: insere, atualiza pela matrícula e recusa sexo ausente.
-  v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Instaladora","equipe":"ITB · REDE","matricula":"900"},{"nome":"Bruno Teste","sexo":"M","cargo":"Técnico","equipe":"ITB · REDE"}]');
+  v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Instaladora","equipe":"ITB · REDE","matricula":"900","municipio":"ILHEUS"},{"nome":"Bruno Teste","sexo":"M","cargo":"Técnico","equipe":"ITB · REDE"}]');
   if (v_res->>'inseridos')::integer <> 2 then raise exception 'Falha: importação inseriu %', v_res; end if;
+  if (select municipio from public.funcionarios where matricula='900') <> 'ILHEUS' then raise exception 'Falha: importação não gravou o município'; end if;
   v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Supervisora","equipe":"PGU · REDE","matricula":"900"}]');
   if (v_res->>'atualizados')::integer <> 1 or (select equipe from public.funcionarios where matricula='900')<>'PGU · REDE' then
     raise exception 'Falha: importação não atualizou pela matrícula';

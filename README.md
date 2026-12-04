@@ -65,6 +65,8 @@ Sem acordo ou convenção coletiva, a partir de 16/12/2026 vale a **Portaria MTE
 | `regime_dsr = compensatorio` | Média mensal: dias × 2 ÷ 7, arredondado para cima (8 ou 9); dezembro/2026 1 + 1 + 5 | Somente com ACT/CCT (art. 4º, §§ 3º e 4º) |
 | `meta_dez_2026 = aviso` (padrão), `obrigatoria` ou `off` | Meta interna de 1 + 1 + 5 DSR em dezembro/2026, por cima da regra semanal | Política da empresa; a Portaria não tem regra proporcional |
 
+**Feriados municipais por pessoa:** o cadastro guarda o município (coluna Municipio da planilha de ativos). Um feriado cadastrado com município vale só para quem trabalha lá; sem município, vale para todos.
+
 **Ciclo da escala: do dia 16 ao dia 15 do mês seguinte** (o primeiro é 16/12/2026 a 15/01/2027; `dia_inicio_ciclo` em `config_escala`). Gerar escala, exportação, publicação e análise individual trabalham por ciclo. O total de DSR do ciclo (8, 9 ou 10, conforme caem as semanas) é **informativo**: o que bloqueia continua sendo a semana de segunda a domingo, inclusive a que atravessa o fim do ciclo.
 
 Até 15/12/2026 continua a meta histórica de 4 DSR por mês. Em todos os casos, sete dias seguidos são bloqueados, mulheres não trabalham dois domingos seguidos e feriado não conta como DSR. Homens recebem aviso no 4º domingo seguido trabalhado (3º no comércio).

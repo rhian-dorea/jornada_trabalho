@@ -1,6 +1,6 @@
 import { weekDates, uses5x2, weekRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=20261205-1';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
-import { holidayFor } from './holidays.js?v=20261205-1';
+import { holidayOf } from './holidays.js?v=20261205-1';
 
 const fmt = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(-2)}`;
 const PORTARIA_SEMANA = 'Portaria MTE 2.041/2026, art. 4º, § 1º';
@@ -28,7 +28,7 @@ export function periodDsr(employee, start, end, statusAt, restrictionsAt) {
   let granted = 0, available = 0;
   for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const status = statusAt(employee.id, d);
-    if (holidayFor(d) || status === 'T' || status === 'H') continue;
+    if (holidayOf(employee, d) || status === 'T' || status === 'H') continue;
     available++;
     if (isDsrDate(employee, d, statusAt, restrictionsAt)) granted++;
   }
@@ -61,9 +61,9 @@ export function validateMonthlyDsrWork(employee, date, isWorking, statusAt = () 
   let worked = 0;
   for (let day = start; day <= end; day++) {
     const current = new Date(year, month, day);
-    if (holidayFor(current) || isWorking(employee.id, current) || statusAt(employee.id, current) === 'H') worked++;
+    if (holidayOf(employee, current) || isWorking(employee.id, current) || statusAt(employee.id, current) === 'H') worked++;
   }
-  const proposed = worked + (holidayFor(date) || isWorking(employee.id, date) || statusAt(employee.id, date) === 'H' ? 0 : 1);
+  const proposed = worked + (holidayOf(employee, date) || isWorking(employee.id, date) || statusAt(employee.id, date) === 'H' ? 0 : 1);
   if (days - proposed >= required) return '';
   const left = `Este lançamento deixaria ${days - proposed} dias disponíveis para DSR.`;
   if (rule === 'compensatorio') return `Bloqueado: o regime compensatório (ACT/CCT) exige que ${employee.name} tenha ${required} DSR entre os dias ${start} e ${end}. ${left}`;
@@ -76,7 +76,7 @@ export function validateWeeklyDsrWork(employee, date, isWorking, statusAt = () =
   const week = weekRequirement(date);
   if (!week.required || date < week.start) return '';
   const same = d => +d === +new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const unavailable = week.dates.filter(d => same(d) || holidayFor(d) || isWorking(employee.id, d) || statusAt(employee.id, d) === 'H').length;
+  const unavailable = week.dates.filter(d => same(d) || holidayOf(employee, d) || isWorking(employee.id, d) || statusAt(employee.id, d) === 'H').length;
   const left = week.dates.length - unavailable;
   return left < week.required
     ? `Bloqueado: a semana de ${fmt(week.start)} a ${fmt(week.end)} precisa de ${week.required} DSR (${PORTARIA_SEMANA}). Este lançamento deixaria ${left} dia${left === 1 ? '' : 's'} para DSR.` : '';
@@ -91,8 +91,8 @@ export function weeklyDsr(employee, date, statusAt, restrictionsAt) {
 // Quando só restam os dias livres exigidos na semana, eles viram descanso obrigatório.
 export function weeklyRestRestrictions(employee, date, statusAt) {
   const week = weekRequirement(date);
-  if (!week.required || date < week.start || holidayFor(date) || statusAt(employee.id, date)) return [];
-  const free = week.dates.filter(d => !holidayFor(d) && !['T', 'H'].includes(statusAt(employee.id, d)));
+  if (!week.required || date < week.start || holidayOf(employee, date) || statusAt(employee.id, date)) return [];
+  const free = week.dates.filter(d => !holidayOf(employee, d) && !['T', 'H'].includes(statusAt(employee.id, d)));
   return free.length <= week.required ? [{
     kind: 'semana', short: '2 DSR na semana (5×2)',
     message: `Bloqueado: a semana de ${fmt(week.start)} a ${fmt(week.end)} precisa de ${week.required} DSR (${PORTARIA_SEMANA}); restam ${free.length} dia${free.length === 1 ? '' : 's'} livre${free.length === 1 ? '' : 's'}.`

@@ -195,3 +195,18 @@ test('regime compensatório com ciclo: meta do mês que não cabe inteira no cic
   assert.deepEqual(periodRanges(start, end, 'enforced'), []);
   assert.equal(periodRanges(new Date(2027, 0, 1), new Date(2027, 0, 31), 'enforced')[0].required, 9);
 }));
+
+test('gerador: feriado municipal vira feriado só para quem é do município', async () => {
+  const { setCompanyHolidays } = await import('../js/holidays.js?v=20261205-1');
+  setCompanyHolidays([{ data: '2027-04-06', nome: 'Feriado de Feira', municipio: 'FEIRA DE SANTANA' }]);
+  try {
+    const employees = [{ id: 'f', nome: 'Feira', sexo: 'M', municipio: 'Feira de Santana' }, { id: 'i', nome: 'Itabuna', sexo: 'M', municipio: 'ITABUNA' }];
+    const result = buildSchedule({ employees, year: 2027, month: 3, ops: '1111100' });
+    const i = result.days.findIndex(d => d.key === '2027-04-06');
+    assert.equal(result.codes[0][i], 'H');
+    assert.equal(result.codes[1][i], 'T');
+    const items = toJourneyItems(result).filter(x => x.data === '2027-04-06');
+    assert.deepEqual(items.map(x => x.situacao), ['feriado', 'trabalho']);
+    assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111100' })), []);
+  } finally { setCompanyHolidays([]); }
+});

@@ -17,11 +17,11 @@ test('planilha de ativos: acha o cabeçalho, monta "FILIAL · SETOR" e ignora CP
   assert.deepEqual(result.errors, []);
   assert.equal(result.items.length, 2);
   assert.deepEqual(result.items[0], { linha: 4, aba: '', nome: 'Ana Souza', sexo: 'F', cargo: 'INSTALADOR DROP OPTICO',
-    equipe: 'ITB · CLARO BACKBONE NORTE BAHIA - REDE', matricula: '101' });
+    equipe: 'ITB · CLARO BACKBONE NORTE BAHIA - REDE', matricula: '101', municipio: 'IRECE' });
   assert.deepEqual(pendingSex(result.items).map(x => x.nome), ['Bruno Lima']);
   const payload = importPayload(result.items);
   assert.equal(payload.length, 1);
-  assert.deepEqual(Object.keys(payload[0]).sort(), ['cargo', 'equipe', 'matricula', 'nome', 'sexo']);
+  assert.deepEqual(Object.keys(payload[0]).sort(), ['cargo', 'equipe', 'matricula', 'municipio', 'nome', 'sexo']);
   assert.ok(!JSON.stringify(payload).includes('000.000.000-00'));
 });
 
@@ -53,11 +53,11 @@ test('exportação: uma coluna por dia do mês, legenda e fórmulas neutralizada
   const employees = [{ id: 'a', nome: '=HYPERLINK("x")', cargo: '@cmd', equipe: 'ITB · REDE', sexo: 'F' }];
   const result = buildSchedule({ employees, year: 2026, month: 11, ops: '1111110' });
   const rows = scheduleRows(result);
-  assert.equal(rows[0].length, 4 + 31 + 1);
-  assert.equal(rows[0][4], '01/12/2026');
+  assert.equal(rows[0].length, 5 + 31 + 1);
+  assert.equal(rows[0][5], '01/12/2026');
   assert.equal(rows[1][0], "'=HYPERLINK(\"x\")");
   assert.equal(rows[1][1], "'@cmd");
-  assert.equal(rows[1][4 + 24], 'FERIADO');
+  assert.equal(rows[1][5 + 24], 'FERIADO');
   assert.ok(rows[1].includes('DSR'));
   assert.equal(rows.at(-1)[0], 'Trabalhando no dia');
 });
@@ -73,10 +73,10 @@ test('formato ATIVOS CLARO BAHIA: Acesso vira matrícula, SETOR (não o centro d
       ['500001', 'PESSOA TESTE UM', 'X', '1', 'Y', '', '']] }
   ]);
   assert.deepEqual(result.missing, ['sexo']);
-  assert.deepEqual(result.items.map(x => [x.matricula, x.equipe, x.cargo]), [
-    ['500001', 'ITB · CLARO GPON INSTALACAO ITB/IOS - HOME CONNECT', 'INSTALADOR DROP OPTICO'],
-    ['500002', 'ITB · CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'SUPERVISOR N/4'],
-    ['500003', 'PGU · FIBRASIL MANUT', 'OPERADOR MULTIFUNCOES']]);
+  assert.deepEqual(result.items.map(x => [x.matricula, x.equipe, x.cargo, x.municipio]), [
+    ['500001', 'ITB · CLARO GPON INSTALACAO ITB/IOS - HOME CONNECT', 'INSTALADOR DROP OPTICO', 'ITABUNA'],
+    ['500002', 'ITB · CLARO GPON CONST.. E MANUT. REDES TEIXEIRA DE FREITAS - REDE', 'SUPERVISOR N/4', 'TEIXEIRA DE FREITAS'],
+    ['500003', 'PGU · FIBRASIL MANUT', 'OPERADOR MULTIFUNCOES', null]]);
   assert.equal(result.errors.length, 1);
   assert.match(result.errors[0].text, /ATIVOS R2T PORTO SEGURO, linha 3: repetida/);
   assert.equal(pendingSex(result.items).length, 3);

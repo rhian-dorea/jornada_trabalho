@@ -1,4 +1,4 @@
-import { holidayFor } from './holidays.js?v=20261205-1';
+import { holidayOf } from './holidays.js?v=20261205-1';
 import { calendarStatus, isDsrDate } from './dsr-date.js?v=20261205-1';
 import { periodDsr } from './monthly-dsr.js?v=20261205-1';
 import { summarizeEmployeeMonth } from './monthly-summary.js';
@@ -8,14 +8,14 @@ export function analyzeEmployeePeriod(employee, start, end, statusAt, reasonsAt)
   const dates = [];
   for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) dates.push(d);
   const effective=(id,d)=>{
-    const status=calendarStatus(statusAt(id,d),d);
-    return !status&&holidayFor(d)&&reasonsAt(employee,d).length?'H':status;
+    const status=calendarStatus(statusAt(id,d),d,employee);
+    return !status&&holidayOf(employee,d)&&reasonsAt(employee,d).length?'H':status;
   };
   return {
     summary:summarizeEmployeeMonth(employee,dates,effective,reasonsAt),
     dsr:periodDsr(employee,start,end,effective,reasonsAt),
     dsrDates:dates.filter(d=>isDsrDate(employee,d,effective,reasonsAt)),
-    holidays:dates.filter(d=>holidayFor(d)).map(d=>({date:d,holiday:holidayFor(d),status:effective(employee.id,d),reasons:effective(employee.id,d)==='T'?[]:reasonsAt(employee,d)}))
+    holidays:dates.filter(d=>holidayOf(employee,d)).map(d=>({date:d,holiday:holidayOf(employee,d),status:effective(employee.id,d),reasons:effective(employee.id,d)==='T'?[]:reasonsAt(employee,d)}))
   };
 }
 

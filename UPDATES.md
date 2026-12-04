@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-05 — município e feriados municipais
+
+- `funcionarios.municipio` (migração 017): importado da coluna Municipio da planilha ATIVOS CLARO BAHIA e exibido no cadastro, na análise, no gerador e na exportação.
+- Feriado em `config_escala.feriados` com `"municipio"` vale só para quem trabalha no município; sem município, vale para todos. O banco (`eh_feriado_funcionario`) e a tela aplicam a mesma regra, sem diferenciar maiúsculas e acentos.
+
 ## 2026-12-05 — escala por ciclo de 16 a 15
 
 - Gerar escala, exportação, publicação e análise individual passam a trabalhar por ciclo, do dia 16 ao dia 15 do mês seguinte. O primeiro é 16/12/2026 a 15/01/2027. Configurável em `config_escala.regras.dia_inicio_ciclo` (1 = mês do calendário).

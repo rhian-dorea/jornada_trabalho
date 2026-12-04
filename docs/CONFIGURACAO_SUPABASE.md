@@ -9,13 +9,15 @@
 3. **Aplicar a 017.** **SQL Editor → New query**, cole todo o conteúdo de [`sql/017_dsr_semanal_regime.sql`](../sql/017_dsr_semanal_regime.sql) e clique em **Run**. Deve aparecer "Success". Avisos (NOTICE) de "does not exist, skipping" são normais.
    **3b. Conferir lançamentos antigos.** A 017 só valida o que for gravado ou alterado depois dela. Em **SQL Editor → New query**, cole [`sql/verificar_semanas_017.sql`](../sql/verificar_semanas_017.sql) e clique em **Run**. Ele só lê dados. A lista mostra pessoa, equipe e semana (a partir de 16/12/2026) com menos de 2 dias livres para DSR. Corrija essas semanas no calendário ou gere a escala de novo para a equipe. Lista vazia significa que nada precisa ser ajustado.
 4. **Conferir a configuração.** No SQL Editor, rode `select regras, feriados from public.config_escala;`. O padrão é `{"regime_dsr": "semanal", "meta_dez_2026": "aviso", "comercio": false, "jornada_min": 480, "dia_inicio_ciclo": 16}`.
-5. **Cadastrar feriados estaduais e municipais.** No SQL Editor (as datas municipais de Itabuna e Porto Seguro devem ser confirmadas pelo RH):
+5. **Cadastrar feriados estaduais e municipais.** Feriado **sem** `municipio` vale para todos (ex.: 2/7, Independência da Bahia). Feriado **com** `municipio` vale só para quem tem esse município no cadastro (coluna Municipio da planilha; maiúsculas e acentos não importam). As datas municipais devem ser confirmadas pelo RH. No SQL Editor:
    ```sql
    update public.config_escala set feriados = '[
-     {"data":"2027-07-02","nome":"Independência da Bahia"}
+     {"data":"2027-07-02","nome":"Independência da Bahia"},
+     {"data":"AAAA-MM-DD","nome":"Feriado municipal","municipio":"FEIRA DE SANTANA"}
    ]'::jsonb where id = 1;
    ```
-   Para acrescentar um feriado sem apagar os outros: `update public.config_escala set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome"}]'::jsonb where id = 1;`
+   Para acrescentar um feriado sem apagar os outros: `update public.config_escala set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome","municipio":"ITABUNA"}]'::jsonb where id = 1;`
+   Para conferir os municípios cadastrados: `select municipio, count(*) from public.funcionarios group by 1 order by 2 desc;`
 6. **Publicar o site.** Faça commit e push dos arquivos (GitHub Pages). Publicar o site não executa SQL, e executar SQL não atualiza o site: os dois passos são necessários.
 7. **Importar os funcionários.** Use a planilha **ATIVOS CLARO BAHIA** (.xls ou .xlsx). Ela traz `Acesso` (lido como matrícula), `Nome`, `Função`, `Centro-de-custo`, `SETOR` e `Municipio`, mas **não tem Sexo**.
    - No Excel, acrescente uma coluna com o título `Sexo` e preencha M ou F para cada pessoa. Sem isso, as 199 pessoas aparecem como pendentes e precisam ser marcadas uma a uma na tela. Ninguém é importado sem sexo, porque é ele que bloqueia mulher em dois domingos seguidos.

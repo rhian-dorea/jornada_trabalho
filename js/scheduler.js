@@ -73,19 +73,21 @@ export function generateSchedule(options) {
   for (let w = 0; w < days.length / 7; w++) {
     const wk = days.slice(w * 7, w * 7 + 7);
     const allOld = wk.every(d => d.date < CHANGE_DATE), allNew = wk.every(d => d.date >= CHANGE_DATE);
-    const fixH = wk.map(d => Boolean(d.holiday) && holidayOff);
-    const nonOp = wk.filter((d, i) => !op[i] && !fixH[i]).length;
-    const R = allOld ? Math.min(2, Math.max(1, nonOp)) : 2;
+    // Feriados por pessoa: nacionais, da empresa e os do município dela.
+    const hol = employees.map(e => wk.map(d => holidayFor(d.date, e.municipio)));
+    const fixH = hol.map(row => row.map(h => Boolean(h) && holidayOff));
     const fx = employees.map(e => wk.map(d => fixed(e.id, d.key) || null));
-    const restFixed = (pi, i) => fx[pi][i] === 'F' || fx[pi][i] === 'H' || (fx[pi][i] === null && fixH[i]);
+    const restFixed = (pi, i) => fx[pi][i] === 'F' || fx[pi][i] === 'H' || (fx[pi][i] === null && fixH[pi][i]);
     // Carga = pessoas sem trabalhar no dia; começa pelas folgas já fixadas.
     const load = wk.map((_, i) => employees.filter((_, pi) => restFixed(pi, i)).length);
     employees.forEach((e, pi) => {
       const s = state[pi], fem = (e.sexo ?? e.sex) === 'F';
-      const free = i => fx[pi][i] === null && !wk[i].holiday;
+      const nonOp = wk.filter((d, i) => !op[i] && !fixH[pi][i]).length;
+      const R = allOld ? Math.min(2, Math.max(1, nonOp)) : 2;
+      const free = i => fx[pi][i] === null && !hol[pi][i];
       const counts = i => wk[i].date >= CHANGE_DATE || allOld;
       const cand = wk.map((d, i) => i).filter(i => free(i) && (allOld || allNew || wk[i].date >= CHANGE_DATE));
-      const fixedOff = wk.map((d, i) => i).filter(i => fx[pi][i] === 'F' && !wk[i].holiday && counts(i)).length;
+      const fixedOff = wk.map((d, i) => i).filter(i => fx[pi][i] === 'F' && !hol[pi][i] && counts(i)).length;
       const need = Math.max(0, R - fixedOff);
       let list = combos(cand, Math.min(need, cand.length));
       if (!allOld && !allNew) {
@@ -119,9 +121,9 @@ export function generateSchedule(options) {
       chosen.forEach(i => load[i]++);
       let run = s.run;
       for (let i = 0; i < 7; i++) {
-        const holiday = Boolean(wk[i].holiday), f = fx[pi][i];
+        const holiday = Boolean(hol[pi][i]), f = fx[pi][i];
         const code = f === 'T' ? (holiday ? 'HT' : 'T') : f === 'F' ? (holiday ? 'H' : 'F') : f === 'H' ? 'H'
-          : fixH[i] ? 'H' : chosen.includes(i) ? 'F' : holiday ? 'HT' : 'T';
+          : fixH[pi][i] ? 'H' : chosen.includes(i) ? 'F' : holiday ? 'HT' : 'T';
         codes[pi].push(code);
         run = isWork(code) ? run + 1 : 0;
       }

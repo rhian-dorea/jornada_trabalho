@@ -21,7 +21,8 @@ export async function all(table, columns, query = q => q) {
 }
 
 export const profile = async id => check(await db.from('perfis').select('id,nome,perfil,ativo').eq('id', id).maybeSingle());
-export const employees = () => all('funcionarios', 'id,nome,sexo,cargo,equipe,matricula,ativo,atualizado_em', q => q.order('nome'));
+// '*' inclui municipio (migração 017) quando existir, sem quebrar bancos anteriores.
+export const employees = () => all('funcionarios', '*', q => q.order('nome'));
 export const journeys = (start, end) => all('jornadas', 'id,funcionario_id,data,situacao,atualizado_em',
   q => q.gte('data', start).lte('data', end).order('data').order('id'));
 export const allJourneys = () => all('jornadas', 'id,funcionario_id,data,situacao', q => q.order('data').order('id'));

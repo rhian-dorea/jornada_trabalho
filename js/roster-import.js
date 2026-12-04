@@ -1,6 +1,6 @@
 // Leitura da planilha de ativos (.xlsx/.xls), no formato "ATIVOS CLARO BAHIA":
 //   Acesso | Nome | Função | Centro-de-custo | SETOR | Municipio   (aba "ATIVOS R2T ITABUNA")
-// Só nome, sexo, função, filial/setor e matrícula (Acesso) são usados. Colunas como CPF e RG
+// Só nome, sexo, função, filial/setor, matrícula (Acesso) e município são usados. Colunas como CPF e RG
 // são ignoradas e nunca saem do navegador.
 const norm = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
 const compact = value => norm(value).replace(/[^a-z0-9]/g, '');
@@ -13,7 +13,8 @@ const ALIASES = {
   setor: ['setor', 'departamento', 'area', 'lotacao', 'equipe'],
   cargo: ['funcao', 'cargo', 'funcaocargo', 'cargofuncao'],
   sexo: ['sexo', 'genero', 'sexomf'],
-  matricula: ['matricula', 'acesso', 'chapa', 're', 'nmatricula', 'numeromatricula', 'codfuncionario']
+  matricula: ['matricula', 'acesso', 'chapa', 're', 'nmatricula', 'numeromatricula', 'codfuncionario'],
+  municipio: ['municipio', 'cidade', 'localidade', 'municipiodetrabalho']
 };
 export const REQUIRED_COLUMNS = ['nome', 'sexo'];
 
@@ -61,9 +62,11 @@ export function parseRoster(rows, { sheet = '' } = {}) {
     if (!nome) continue;
     const cargo = clean(cell(row, 'cargo'));
     const equipe = teamName(cell(row, 'filial') || sheetFilial, cell(row, 'setor'));
-    const item = { linha, aba: sheet, nome, sexo: normalizeSex(cell(row, 'sexo')), cargo, equipe, matricula: clean(cell(row, 'matricula')) || null };
+    const municipio = clean(cell(row, 'municipio')).toUpperCase() || null;
+    const item = { linha, aba: sheet, nome, sexo: normalizeSex(cell(row, 'sexo')), cargo, equipe, matricula: clean(cell(row, 'matricula')) || null, municipio };
     if (nome.length > 60) { result.errors.push({ linha, text: `${where(linha)}: nome com mais de 60 caracteres.` }); continue; }
     if (equipe.length > 80) { result.errors.push({ linha, text: `${where(linha)}: filial · setor com mais de 80 caracteres.` }); continue; }
+    if (municipio && municipio.length > 80) { result.errors.push({ linha, text: `${where(linha)}: município com mais de 80 caracteres.` }); continue; }
     if (cargo.length > 40) {
       item.cargo = cargo.slice(0, 40).trim();
       result.warnings.push({ linha, text: `${where(linha)}: função encurtada para 40 caracteres ("${item.cargo}").` });
@@ -94,7 +97,7 @@ export function parseSheets(sheets) {
 
 export const pendingSex = items => items.filter(item => !item.sexo);
 export const importPayload = items => items.filter(item => item.sexo)
-  .map(({ nome, sexo, cargo, equipe, matricula }) => ({ nome, sexo, cargo, equipe: equipe || null, matricula }));
+  .map(({ nome, sexo, cargo, equipe, matricula, municipio }) => ({ nome, sexo, cargo, equipe: equipe || null, matricula, municipio: municipio || null }));
 
 export function workbookSheets(XLSX, data) {
   const book = XLSX.read(data, { type: 'array', cellDates: false });

@@ -41,7 +41,7 @@ Neste regime a semana pode ter um ou três DSR, desde que a meta do mês seja cu
 ## Quais datas entram
 
 - Uma folga lançada, ou um descanso calculado (sequência de trabalho, domingos ou os dois últimos dias livres da semana), vale um DSR em dia comum. Dois motivos na mesma data valem um único DSR.
-- Feriados nacionais e os cadastrados pela empresa entram com zero DSR, inclusive quando a pessoa folga ou o sistema identifica descanso obrigatório. O motivo do descanso continua visível.
+- Feriados nacionais, estaduais e os municipais **do município da pessoa** entram com zero DSR, inclusive quando a pessoa folga ou o sistema identifica descanso obrigatório. O motivo do descanso continua visível.
 - Uma data vazia sem descanso calculado fica disponível para planejamento.
 - Ao gravar Trabalho, o sistema verifica se ainda restam datas livres suficientes na semana (e no período, quando a meta bloqueia).
 

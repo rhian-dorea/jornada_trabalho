@@ -8,14 +8,29 @@
 -- Não regrava funcionários nem jornadas. As validações valem para lançamentos novos ou alterados.
 begin;
 
+-- 0. Município do funcionário (coluna "Municipio" da planilha de ativos). Opcional; usado nos feriados municipais.
+alter table public.funcionarios add column if not exists municipio text;
+alter table public.funcionarios drop constraint if exists funcionario_municipio_valido;
+alter table public.funcionarios add constraint funcionario_municipio_valido
+  check (municipio is null or length(btrim(municipio)) between 1 and 80);
+
+-- Compara municípios sem diferenciar maiúsculas, acentos e espaços ("Feira de Santana" = "FEIRA DE SANTANA").
+create or replace function public.normalizar_municipio(p text) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(pg_catalog.regexp_replace(pg_catalog.translate(upper(btrim(coalesce(p,''))),
+    'ÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇ','AAAAAEEEEIIIIOOOOOUUUUC'),'\s+',' ','g'),'')
+$$;
+
 -- 1. Configuração da escala (uma linha). Alterar pelo SQL Editor; a tela só lê.
+-- Feriado: {"data":"AAAA-MM-DD","nome":"..."} vale para todos; com "municipio":"..." vale só para quem trabalha lá.
 create or replace function public.feriados_escala_validos(p_feriados jsonb) returns boolean
 language sql immutable set search_path = '' as $$
   select pg_catalog.jsonb_typeof(p_feriados) = 'array' and not exists(
     select 1 from pg_catalog.jsonb_array_elements(p_feriados) f
     where pg_catalog.jsonb_typeof(f) <> 'object'
       or coalesce(f->>'data','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-      or length(btrim(coalesce(f->>'nome',''))) not between 1 and 80)
+      or length(btrim(coalesce(f->>'nome',''))) not between 1 and 80
+      or (f ? 'municipio' and length(btrim(coalesce(f->>'municipio',''))) not between 1 and 80))
 $$;
 
 create table if not exists public.config_escala (
@@ -74,12 +89,23 @@ language sql stable security definer set search_path = '' as $$
   select regras->>p_chave from public.config_escala where id = 1
 $$;
 
--- Feriado nacional ou cadastrado pela empresa (estadual/municipal) não conta como DSR.
+-- Feriado nacional ou cadastrado pela empresa para todos (estadual) não conta como DSR.
 create or replace function public.eh_feriado_escala(p_data date) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.eh_feriado_nacional(p_data) or exists(
     select 1 from public.config_escala c, pg_catalog.jsonb_array_elements(c.feriados) f
-    where c.id = 1 and f->>'data' = pg_catalog.to_char(p_data,'YYYY-MM-DD'))
+    where c.id = 1 and f->>'data' = pg_catalog.to_char(p_data,'YYYY-MM-DD')
+      and public.normalizar_municipio(f->>'municipio') is null)
+$$;
+
+-- Feriado para esta pessoa: nacional, da empresa para todos, ou municipal do município dela.
+create or replace function public.eh_feriado_funcionario(p_funcionario uuid, p_data date) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.eh_feriado_escala(p_data) or exists(
+    select 1 from public.config_escala c, pg_catalog.jsonb_array_elements(c.feriados) f,
+      public.funcionarios fu
+    where c.id = 1 and fu.id = p_funcionario and f->>'data' = pg_catalog.to_char(p_data,'YYYY-MM-DD')
+      and public.normalizar_municipio(f->>'municipio') = public.normalizar_municipio(fu.municipio))
 $$;
 
 -- 2. Validação de DSR.
@@ -107,7 +133,7 @@ begin
       v_inicio := greatest(v_semana, date '2026-12-16');
       v_fim := v_semana + 6;
       select count(*) into v_disponiveis from pg_catalog.generate_series(0, v_fim - v_inicio) g(n)
-        where not public.eh_feriado_escala(v_inicio + g.n) and not exists(
+        where not public.eh_feriado_funcionario(new.funcionario_id, v_inicio + g.n) and not exists(
           select 1 from public.jornadas where funcionario_id = new.funcionario_id
             and data = v_inicio + g.n and situacao in ('trabalho','feriado'));
       if v_disponiveis < 2 then
@@ -125,7 +151,7 @@ begin
     select inicio, fim, minimo into strict v_inicio, v_fim, v_minimo
       from public.periodos_dsr(new.data) where new.data between inicio and fim;
     select count(*) into v_disponiveis from pg_catalog.generate_series(0, v_fim - v_inicio) g(n)
-      where not public.eh_feriado_escala(v_inicio + g.n) and not exists(
+      where not public.eh_feriado_funcionario(new.funcionario_id, v_inicio + g.n) and not exists(
         select 1 from public.jornadas where funcionario_id = new.funcionario_id
           and data = v_inicio + g.n and situacao in ('trabalho','feriado'));
     if v_disponiveis < v_minimo then
@@ -239,7 +265,7 @@ end $$;
 -- 4. Importação de funcionários a partir do Excel de ativos.
 -- Mesmo acesso do cadastro (migrações 014–016): o login geral importa em qualquer setor; o
 -- administrador, só no próprio setor. Em bancos sem o perfil 'geral', vale só o administrador.
--- Recebe apenas nome, sexo, cargo, setor (equipe) e matrícula; documentos pessoais não são aceitos.
+-- Recebe apenas nome, sexo, cargo, setor (equipe), matrícula e município; documentos pessoais não são aceitos.
 create or replace function public.importar_funcionarios(p_itens jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_item record; v_id uuid; v_atual text; v_inseridos integer := 0; v_atualizados integer := 0;
@@ -256,13 +282,14 @@ begin
     select btrim(coalesce(e->>'nome','')) as nome, e->>'sexo' as sexo,
            btrim(coalesce(e->>'cargo','')) as cargo,
            nullif(btrim(coalesce(e->>'equipe','')),'') as equipe,
-           nullif(btrim(coalesce(e->>'matricula','')),'') as matricula, n
+           nullif(btrim(coalesce(e->>'matricula','')),'') as matricula,
+           nullif(btrim(coalesce(e->>'municipio','')),'') as municipio, n
       from pg_catalog.jsonb_array_elements(p_itens) with ordinality t(e, n)
       order by n
   loop
     if length(v_item.nome) not between 1 and 60 or coalesce(v_item.sexo,'') not in ('M','F')
        or length(v_item.cargo) > 40 or length(coalesce(v_item.equipe,'')) > 80
-       or length(coalesce(v_item.matricula,'')) > 80 then
+       or length(coalesce(v_item.matricula,'')) > 80 or length(coalesce(v_item.municipio,'')) > 80 then
       raise exception 'Linha % da importação: nome, sexo, cargo, setor ou matrícula inválidos', v_item.n
         using errcode = '22023';
     end if;
@@ -289,13 +316,14 @@ begin
         order by ativo desc limit 1;
     end if;
     if v_id is null then
-      insert into public.funcionarios(nome, sexo, cargo, matricula, equipe, ativo)
-        values (v_item.nome, v_item.sexo, v_item.cargo, v_item.matricula, v_item.equipe, true);
+      insert into public.funcionarios(nome, sexo, cargo, matricula, equipe, municipio, ativo)
+        values (v_item.nome, v_item.sexo, v_item.cargo, v_item.matricula, v_item.equipe, v_item.municipio, true);
       v_inseridos := v_inseridos + 1;
     else
       perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_id::text,0));
       update public.funcionarios set nome = v_item.nome, sexo = v_item.sexo, cargo = v_item.cargo,
-        equipe = v_item.equipe, matricula = coalesce(v_item.matricula, matricula), ativo = true
+        equipe = v_item.equipe, matricula = coalesce(v_item.matricula, matricula),
+        municipio = coalesce(v_item.municipio, municipio), ativo = true
         where id = v_id;
       v_atualizados := v_atualizados + 1;
     end if;
@@ -304,7 +332,8 @@ begin
 end $$;
 
 revoke execute on function public.feriados_escala_validos(jsonb), public.config_escala_tocar(),
-  public.config_escala_valor(text), public.eh_feriado_escala(date), public.validar_dsr_mensal_trigger()
+  public.config_escala_valor(text), public.eh_feriado_escala(date), public.eh_feriado_funcionario(uuid, date),
+  public.validar_dsr_mensal_trigger()
   from public, anon, authenticated;
 revoke execute on function public.salvar_escala_lote(jsonb, boolean), public.importar_funcionarios(jsonb)
   from public, anon;

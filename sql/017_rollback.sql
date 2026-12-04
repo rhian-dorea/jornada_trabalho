@@ -37,10 +37,15 @@ begin
   return new;
 end $$;
 
+drop function if exists public.eh_feriado_funcionario(uuid, date);
 drop function if exists public.eh_feriado_escala(date);
 drop function if exists public.config_escala_valor(text);
 drop table if exists public.config_escala;
 drop function if exists public.config_escala_tocar();
 drop function if exists public.feriados_escala_validos(jsonb);
+-- A coluna funcionarios.municipio é mantida para não apagar dados; remova manualmente se quiser:
+--   alter table public.funcionarios drop column municipio;
+alter table public.funcionarios drop constraint if exists funcionario_municipio_valido;
+drop function if exists public.normalizar_municipio(text);
 revoke execute on function public.validar_dsr_mensal_trigger() from public, anon, authenticated;
 commit;
