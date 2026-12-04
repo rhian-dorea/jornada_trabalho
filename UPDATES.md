@@ -1,5 +1,14 @@
 # Atualizações
 
+## 2026-12-04 — tabela do ciclo
+
+- Nova aba **Tabela** (ao lado de Mensal e Semanal): planilha do ciclo com uma linha por colaborador — Colaborador, Sexo, um dia por coluna (letra do dia da semana + número) só do dia 16 ao dia 15, DSR do ciclo (concedidos/meta). Códigos T, F, FE e ⛔; triângulo no canto quando há detalhe. Clicar na célula abre o lançamento; as setas passam de ciclo em ciclo.
+
+## 2026-12-04 — ciclos no mês e Visualizar colorido
+
+- Visão mensal: cada ciclo da escala (16 a 15, conforme `cycleStartDay`) tem um tom de fundo e uma faixa em relevo no topo dos dias, alternando marinho R2 e bronze; o dia 16 leva a etiqueta "Início de ciclo" e o dia 15, "Fim de ciclo", na cor do ciclo, além de uma borda lateral. Legenda acima do calendário com as datas de cada ciclo. Os botões Adicionar/Visualizar descem para duas linhas quando o dia fica estreito.
+- Visualizar (paleta corporativa: cartões brancos com barra lateral na cor da situação, etiquetas discretas): filtros com a contagem do dia (Trabalho, Folga, Feriado, 7 dias seguidos, Domingos seguidos, 5×2, Trabalhando sem o descanso); cartões pintados pela situação, em vermelho quando a pessoa trabalha sem o descanso obrigatório, e etiquetas coloridas por regra.
+
 ## 2026-12-04 — visão semanal no estilo planilha
 
 - Linhas de 26 px com grade fina: nome em uma linha (cargo e setor no tooltip), células coloridas com uma palavra (Trabalho, Folga, Feriado, Descanso, Aviso) e triângulo vermelho no canto quando há detalhe de regra (passe o mouse). Cabeçalho "SEG 07/12 · 29 trab." e coluna DSR no fim, em vermelho quando falta DSR na semana.
