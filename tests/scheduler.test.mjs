@@ -121,12 +121,17 @@ test('itens para o banco: só dias do mês, com situação do banco', () => {
   assert.equal(items.find(x => x.data === '2026-12-25').situacao, 'feriado');
 });
 
-test('jornada de 8h24 gera aviso; 6 dias na semana estouram 42h', withPolicy({ regime: 'compensatorio', jornadaMin: 504 }, () => {
+test('jornada de 8h24 não gera aviso; 6 dias na semana estouram 42h; acima de 8h24 avisa', withPolicy({ regime: 'compensatorio', jornadaMin: 504 }, () => {
   const employees = team(1), days = buildMonthDays(2027, 0);
   const codes = [days.map(d => d.holiday ? 'H' : d.dow === 6 ? 'F' : 'T')];
   const check = validateSchedule({ employees, days, codes });
-  assert.ok(check.general.some(x => /acima de 8h/.test(x.text)));
+  assert.equal(check.general.some(x => /Jornada acima/.test(x.text)), false);
   assert.ok(errors(check).some(x => /50,4h \(limite 42h\)/.test(x.text)));
+  // 5 dias de 8h24 cabem em 42h, sem erro de horas.
+  const five = validateSchedule({ employees, days, codes: [days.map(d => d.holiday ? 'H' : d.dow >= 5 ? 'F' : 'T')] });
+  assert.equal(errors(five).some(x => /limite 42h/.test(x.text)), false);
+  setDsrPolicy({ regime: 'compensatorio', jornadaMin: 510 });
+  assert.ok(validateSchedule({ employees, days, codes }).general.some(x => /acima de 8h24/.test(x.text)));
 }));
 
 test('publicação começa na data escolhida e é dividida por pessoa', () => {

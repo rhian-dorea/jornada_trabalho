@@ -1,7 +1,7 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=gestor-018';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=20261205-1';
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=jornada-8h24';
 import { getDsrPolicy, periodRanges, cycleFor, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
@@ -68,7 +68,7 @@ export function initGenerator(ctx) {
       : 'Compensatório (ACT/CCT): média de 2 DSR por semana no mês e no máximo 6 dias seguidos';
     const meta = { aviso: 'aviso (não bloqueia)', obrigatoria: 'obrigatória', off: 'desligada' }[p.metaDez];
     $('#genRegime').innerHTML = `<span class="pill"><b>Regime:</b> ${esc(regime)}</span><span class="pill"><b>Meta dez/26 (1+1+5):</b> ${meta}</span>`
-      + `<span class="pill"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}</span>`
+      + `<span class="pill" title="${p.jornadaMin > 480 ? 'Acima de 8h por dia sem acordo coletivo: base na liminar do STF (ADIs 8041/8042), que ainda pode mudar no julgamento.' : ''}"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}${p.jornadaMin === 504 ? ' · 42h/semana (liminar STF)' : ''}</span>`
       + (p.comercio ? '<span class="pill">Comércio: domingo a cada 3 semanas</span>' : '')
       + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>');
   }
