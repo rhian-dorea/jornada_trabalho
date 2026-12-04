@@ -1,4 +1,4 @@
-// Importe este módulo sempre como './schedule-policy.js?v=20261205-1': o regime ativo é estado do módulo.
+// Importe este módulo sempre como './schedule-policy.js?v=analise-ciclo': o regime ativo é estado do módulo.
 export const CHANGE_DATE = new Date(2026, 11, 16);
 export const STAGE_40H = new Date(2027, 11, 16);
 export const uses5x2 = date => date >= CHANGE_DATE;
@@ -106,3 +106,6 @@ export function periodRanges(start, end, kind = 'enforced', current = policy) {
 // DSR do ciclo pela fórmula da Portaria aplicada aos dias do ciclo: ⌈dias × 2 ÷ 7⌉ (31 dias → 9).
 export const cycleDsrTarget = (start, end) =>
   Math.ceil((Math.round((end - start) / 86400000) + 1) * 2 / 7);
+// Alvo exato do ciclo em uso: só com dsr_ciclo = exato e em ciclos da nova escala (a partir de 16/12/2026).
+export const activeCycleTarget = (start, end, current = policy) =>
+  current.cycleDsr === 'exato' && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : null;

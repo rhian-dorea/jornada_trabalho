@@ -1,4 +1,4 @@
-import { weekDates, uses5x2, weekRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=20261205-1';
+import { weekDates, uses5x2, weekRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=analise-ciclo';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 import { holidayOf } from './holidays.js?v=20261205-1';
 
@@ -24,7 +24,7 @@ function countRange(employee, from, to, statusAt, restrictionsAt) {
  * Bloqueia: 2 DSR por semana (sem ACT/CCT) e metas por período que caibam inteiras no intervalo.
  * O total do período é informativo.
  */
-export function periodDsr(employee, start, end, statusAt, restrictionsAt) {
+export function periodDsr(employee, start, end, statusAt, restrictionsAt, { cycleTarget = null } = {}) {
   let granted = 0, available = 0;
   for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const status = statusAt(employee.id, d);
@@ -43,8 +43,16 @@ export function periodDsr(employee, start, end, statusAt, restrictionsAt) {
     const rests = countRange(employee, range.from, range.to, statusAt, restrictionsAt);
     return { ...range, start: range.from.getDate(), end: range.to.getDate(), granted: rests, missing: Math.max(0, range.required - rests) };
   });
-  const missing = periodMissing + weeklyMissing;
-  const label = weeks.length && required ? `2/semana + ${required} (meta)` : weeks.length ? '2/semana' : String(required);
+  let missing = periodMissing + weeklyMissing;
+  let label = weeks.length && required ? `2/semana + ${required} (meta)` : weeks.length ? '2/semana' : String(required);
+  if (cycleTarget) {
+    // DSR exato no ciclo: o mínimo é o alvo (ex.: 9). A semana que termina depois do ciclo não entra
+    // inteira, porque suas folgas podem cair no ciclo seguinte (ex.: 16 e 17/01).
+    const inside = weeks.filter(week => week.end <= end).reduce((sum, week) => sum + week.missing, 0);
+    missing = Math.max(cycleTarget - granted, periodMissing + inside, 0);
+    required = cycleTarget;
+    label = `${cycleTarget} no ciclo`;
+  }
   return { required, granted, missing, available, compliant: missing === 0, weeks, weeklyMissing, periodMissing,
     goal, goalMissing: goal.reduce((sum, period) => sum + period.missing, 0), rule: periodRule(start), label };
 }

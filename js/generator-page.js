@@ -2,7 +2,7 @@
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=gestor-018';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
   toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=dsr-ciclo-exato';
-import { getDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, CHANGE_DATE } from './schedule-policy.js?v=20261205-1';
+import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
@@ -108,7 +108,7 @@ export function initGenerator(ctx) {
         holidayOff: $('#gHoliday').checked, minPerDay: Number($('#gMin').value) || 0, fixed: fixed(days), history };
       const p = getDsrPolicy();
       // DSR exato no ciclo (padrão): cada pessoa fecha com ⌈dias × 2 ÷ 7⌉, movendo folgas nas semanas de borda.
-      const target = p.cycleDsr === 'exato' ? cycleDsrTarget(cycle.start, cycle.end) : null;
+      const target = activeCycleTarget(cycle.start, cycle.end, p);
       const fit = (r, protect = []) => target ? fitCycleTarget(r, target, { fixed: opts.fixed, history, protect }) : r;
       G.target = target;
       // Meta da empresa de dez/2026 (5 DSR em 16–31/12): só aparece no ciclo que a contém inteira.
