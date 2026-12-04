@@ -7,7 +7,7 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=meta-dez-off-2';
+import { initGenerator } from './generator-page.js?v=ciclo-sem-fds';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

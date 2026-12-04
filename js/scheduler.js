@@ -194,7 +194,8 @@ export function fitCycleTarget(result, target, { fixed = () => null, history = (
     // (2) senão, tira a folga a mais de uma semana que tem 3 ou mais (ela continua com 2).
     while (count() > target) {
       let ok = boundary.some(ix => trySwap(
-        ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && days[i].dow !== 6 && keepsGoals(i)).reverse(),
+        // Só folga de dia COM operação pode virar trabalho: sábado/domingo sem operação continuam folga.
+        ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && op[days[i].dow] && days[i].dow !== 6 && keepsGoals(i)).reverse(),
         ix.filter(i => !days[i].inPeriod && row[i] === 'T' && free(i))));
       if (!ok) {
         const surplus = weeks.filter(ix => ix.filter(i => row[i] === 'F').length > 2).flatMap(ix =>
@@ -290,7 +291,13 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
   // DSR exato no ciclo (política da empresa): aviso para quem não fechou no alvo.
   if (cycleTarget) dsrCount.forEach((n, pi) => {
-    if (n !== cycleTarget) issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)` });
+    if (n === cycleTarget) return;
+    // Acima do alvo só porque os dias sem operação (ex.: sábados e domingos no Seg–Sex) já somam mais: não é erro.
+    const offDays = days.filter((d, i) => d.inPeriod && !op[d.dow] && !d.holiday).length;
+    const text = n > cycleTarget && offDays >= n
+      ? `ciclo com ${n} DSR: os ${offDays} dias sem operação do ciclo (ex.: sábados e domingos) já passam do alvo de ${cycleTarget}; nenhum deles vira trabalho`
+      : `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)`;
+    issues[pi].push({ level: 'aviso', text });
   });
   const general = [];
   // Até 8h24 (42h em 5 dias) é a jornada adotada com base na liminar do STF: informada no topo, não é problema da escala.

@@ -268,3 +268,19 @@ test('DSR exato: ciclo de 28 dias (16/02–15/03/2027) fecha com 8; folga fixada
   assert.ok(forced.unmet.includes('e0'));
   assert.ok(check.issues[0].some(x => x.level === 'aviso' && /alvo da empresa é 8/.test(x.text)));
 });
+
+test('DSR exato não põe ninguém para trabalhar em dia sem operação (Seg–Sex no ciclo 16/01–15/02 tem 10 sáb+dom)', () => {
+  const employees = [{ id: 'adm', nome: 'ADM', sexo: 'M' }];
+  // Ciclo 1: 8 sáb+dom → ganha 1 folga em dia útil para fechar 9.
+  const c1 = cycleFor(new Date(2026, 11, 20));
+  const r1 = fitCycleTarget(buildSchedule({ employees, ...c1, ops: '1111100' }), 9);
+  assert.equal(r1.days.filter((d, i) => d.inPeriod && r1.codes[0][i] === 'F').length, 9);
+  // Ciclo 2: 10 sáb+dom → continua 10 (sábado/domingo nunca vira trabalho) e a conferência explica.
+  const c2 = cycleFor(new Date(2027, 0, 20));
+  const r2 = fitCycleTarget(buildSchedule({ employees, ...c2, ops: '1111100' }), 9);
+  r2.days.forEach((d, i) => { if (d.inPeriod && d.dow >= 5 && !d.holiday) assert.equal(r2.codes[0][i], 'F', d.key); });
+  const check = validateSchedule({ ...r2, ops: '1111100', cycleTarget: 9 });
+  assert.equal(check.dsrCount[0], 10);
+  assert.deepEqual(errors(check), []);
+  assert.ok(check.issues[0].some(x => /10 dias sem operação do ciclo/.test(x.text)));
+});
