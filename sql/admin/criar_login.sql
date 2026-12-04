@@ -1,6 +1,7 @@
 -- Execute após a 014. Crie antes a conta em Authentication → Users → Add user.
 -- Preencha e-mail, nome, perfil e setor. Perfis: 'administrador' | 'gestor' | 'funcionario'.
 -- Sem a migração 006, use 'visualizacao' no lugar de 'funcionario'.
+-- Login que consulta todos os setores: use criar_login_geral.sql.
 -- 0 linhas no resultado: o e-mail não existe no Auth e nada foi gravado.
 -- Erro de chave duplicada em perfis: a conta já tem perfil; use transferir_login.sql.
 with conta as (

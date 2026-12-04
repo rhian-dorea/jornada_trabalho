@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-04 — login geral
+
+- Novo perfil `geral` (migração 015): consulta funcionários e escalas de todos os setores, sem lançar jornadas nem cadastrar funcionários. Não usa vínculo de setor.
+- Scripts `criar_login_geral.sql` e `tornar_geral.sql` em `sql/admin/`; guia de logins com o comando para devolver o login a um setor.
+- `tests/login_geral.sql` e `tests/acesso_por_setor.sql` aprovados em PostgreSQL 17 descartável com as migrações 001 a 015; scripts testados com e-mail inexistente e login vindo de um setor.
+
 ## 2026-12-04 — comandos de logins, setores e funcionários
 
 - Scripts em `sql/admin/` para listar setores e conferir nomes novos, criar login, vincular ou transferir o setor de um login, cadastrar funcionários e mover funcionário de setor.

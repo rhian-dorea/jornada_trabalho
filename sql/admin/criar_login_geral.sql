@@ -1,0 +1,8 @@
+-- Execute após a 015. Crie antes a conta em Authentication → Users → Add user.
+-- Login geral: consulta todos os setores, sem alterar escala nem funcionários. Não tem setor.
+-- 0 linhas no resultado: o e-mail não existe no Auth e nada foi gravado.
+-- Erro de chave duplicada em perfis: a conta já tem perfil; use tornar_geral.sql.
+insert into public.perfis (id, nome, perfil, ativo)
+select id, 'Nome da pessoa', 'geral', true
+from auth.users where lower(email) = lower('pessoa@empresa.com.br')
+returning id, nome, perfil;
