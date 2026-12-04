@@ -5,7 +5,7 @@ import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
-import { periodRanges, cycleStartingIn, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
+import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
 import { initGenerator } from './generator-page.js?v=meta-dez-off-2';
 
@@ -78,6 +78,8 @@ function info(e,d){
   if(blocked.length)return{c:'blocked',t:'⛔ Descanso obrigatório',detail:blocked.map(r=>r.short).join(' · ')};
   return{c:'z',t:'—',detail:''};
 }
+const SHEET_WD=['D','S','T','Q','Q','S','S'];
+const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'F',h:'FE',blocked:'⛔',z:''};
 const CELL_SHORT={t:'Trabalho',f:'Folga',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
 const visibleOn=d=>S.emps.filter(e=>e.ativo||st(e.id,d));
 const teamColors=['#173b69','#2d5c91','#426e8c','#58628c','#3c7182'];
@@ -131,16 +133,20 @@ function render(){
   if(mode==='m'){
     $('#ttl').textContent=MN[m]+' '+y;
     const f=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),wks=Math.ceil((mondayOffset(f)+nd)/7);from=f;to=new Date(y,m,nd);
-    let h='<div class="cal">'+[1,2,3,4,5,6,0].map(i=>'<div class="h">'+WD[i]+'</div>').join('');
+    // Ciclos (16 a 15): tom e faixa em relevo próprios, alternando entre dois estilos; legenda fora dos dias.
+    const cycleOf=d=>{const c=cycleFor(d);return{...c,css:'cyc-'+((c.start.getFullYear()*12+c.start.getMonth())%2?'b':'a')}};
+    let h='<div class="cycle-legend" aria-label="Ciclos da escala">'+[...new Map([...Array(wks*7)].map((_,i)=>cycleOf(add(f,i-mondayOffset(f)))).map(c=>[+c.start,c])).values()]
+      .map(c=>'<span class="cycle-chip '+c.css+'"><i aria-hidden="true"></i>Ciclo '+fd(c.start).slice(0,5)+' a '+fd(c.end).slice(0,5)+'</span>').join('')+'</div>';
+    h+='<div class="cal">'+[1,2,3,4,5,6,0].map(i=>'<div class="h">'+WD[i]+'</div>').join('');
     for(let i=0;i<wks*7;i++){
-      const d=add(f,i-mondayOffset(f));
+      const d=add(f,i-mondayOffset(f)),cyc=cycleOf(d);
       const emps=visibleOn(d),working=emps.filter(e=>st(e.id,d)==='T'),off=emps.filter(e=>st(e.id,d)==='F'),holidayOff=emps.filter(e=>st(e.id,d)==='H'||!st(e.id,d)&&holidayOf(e,d)&&restReasonsOn(e,d).length).map(e=>({employee:e,reasons:restReasonsOn(e,d)}));
       const workEntries=working.map(e=>({employee:e,warnings:assessWork(e,d,W,S.settings.regras).restrictions}));
       const blocked=emps.filter(e=>st(e.id,d)!=='T').map(e=>({employee:e,reasons:restrictionsOn(e,d)})).filter(x=>x.reasons.length);
       const warnings=workEntries.filter(x=>x.warnings.length).length;
       const cover=coverageGap(d,S.emps,W,S.settings);
       const holiday=holidayOn(d);
-      h+='<div class="d '+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span><span class="weekday">'+WD[d.getDay()]+'</span></div>'
+      h+='<div class="d '+cyc.css+' '+(+d===+cyc.start?'cyc-start ':'')+(+d===+cyc.end?'cyc-end ':'')+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span>'+(+d===+cyc.start?'<span class="cyc-label">Início de ciclo</span>':+d===+cyc.end?'<span class="cyc-label">Fim de ciclo</span>':'')+'<span class="weekday">'+WD[d.getDay()]+'</span></div>'
         +(showCoverageAlert(working.length,cover.missing)?'<span class="coverage-alert" title="Cobertura mínima: '+cover.minimum+' · Trabalhando: '+cover.count+'">⛔ Faltam '+cover.missing+'</span>':'')
         +(holiday?'<span class="holiday" title="'+esc(holiday.nome)+'">◆ Feriado · '+esc(holiday.nome)+'</span>':'')
         +daySummary([{count:working.length,one:'trabalha',many:'trabalham',css:'work'},{count:off.length,one:'folga',many:'folgas',css:'off'},
@@ -150,6 +156,28 @@ function render(){
         +'<button type="button" class="day-action view" data-act="view" data-day="'+key(d)+'" aria-label="Visualizar funcionários salvos em '+fd(d)+': '+working.length+' trabalhando, '+off.length+' de folga">Visualizar</button></div></div>';
     }
     $('#view').innerHTML=h+'</div>';
+  }else if(mode==='t'){
+    // Tabela do ciclo no formato da planilha: só os dias do ciclo (16 a 15).
+    const cycle=cycleStartingIn(D),s0=cycle.start,last=cycle.end;from=s0;to=last;
+    $('#ttl').textContent='Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
+    const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
+    const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
+    const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
+    const tEmps=S.emps.filter(e=>e.ativo||days.some(d=>st(e.id,d)));
+    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>F</b> Folga <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
+      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
+    days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
+      h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
+    h+='<th scope="col" class="dsr-col" title="DSR no ciclo'+(cycleTarget?' / meta do ciclo':'')+'">DSR ciclo</th></tr></thead><tbody>';
+    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+3)+'">Nenhum funcionário neste ciclo.</td></tr>';
+    tEmps.forEach(e=>{
+      const an=analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget});
+      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>';
+      days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'';
+        h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
+      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+cycleTarget:'')+'</td></tr>';
+    });
+    $('#view').innerHTML=h+'</tbody></table></div>';
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
@@ -179,8 +207,8 @@ function render(){
     }
     $('#view').innerHTML=h+'</div>';
   }
-  $('#tM').className=mode==='m'?'on':'';$('#tW').className=mode==='w'?'on':'';
-  $('#tM').setAttribute('aria-pressed',String(mode==='m'));$('#tW').setAttribute('aria-pressed',String(mode==='w'));
+  for(const [id,value] of [['tM','m'],['tT','t'],['tW','w']]){$('#'+id).className=mode===value?'on':'';$('#'+id).setAttribute('aria-pressed',String(mode===value))}
+  $('.lg').hidden=mode==='t';
   /* Somente irregularidades reais permanecem visíveis; a validação continua no banco. */
   const A=[];
   S.emps.forEach(e=>{for(let d=from;+d<=+to;d=add(d,1)){
@@ -194,7 +222,7 @@ function render(){
 
 function bounds(){
   let first,last;
-  if(mode==='m'){
+  if(mode!=='w'){
     const f=new Date(D.getFullYear(),D.getMonth(),1), e=new Date(D.getFullYear(),D.getMonth()+1,0),cycleEnd=cycleStartingIn(D).end;
     // Carrega também o ciclo que começa neste mês (análise individual), até o domingo da última semana.
     const end=cycleEnd>e?cycleEnd:e;
@@ -320,24 +348,43 @@ function openView(ds){
   const d=fromKey(ds);
   modalReturnFocus=document.activeElement;
   $('#vT').textContent=WD[d.getDay()]+', '+fd(d);
-  $('#vSearch').value='';$('#vB').dataset.d=ds;$('#vEdit').hidden=!canLaunch();
+  $('#vSearch').value='';$('#vB').dataset.d=ds;$('#vB').dataset.filter='all';$('#vEdit').hidden=!canLaunch();
   renderViewRows();
   $('#ovView').style.display='flex';$('#vSearch').focus();
 }
+// Etiquetas de regra com cor própria: 7º dia seguido, domingos seguidos, 5×2.
+const REASON_TAG={dias:'tag-dias','domingo':'tag-domingo','domingo-aviso':'tag-domingo-aviso',semana:'tag-semana'};
+const VIEW_FILTERS=[['all','Todos'],['work','Trabalho'],['off','Folga'],['holiday','Feriado'],['dias','7 dias seguidos'],['domingo','Domingos seguidos'],['semana','5×2 (2 DSR na semana)'],['alert','Trabalhando sem o descanso']];
+function viewEntries(d){
+  return visibleOn(d).filter(e=>rawSt(e.id,d)).map(e=>{
+    const c=st(e.id,d)||rawSt(e.id,d);
+    const a=c==='T'?assessWork(e,d,W,S.settings.regras):null;
+    const reasons=c==='T'?[...a.restrictions,...a.warnings]:restReasonsOn(e,d);
+    const kinds=new Set(reasons.map(r=>r.kind==='domingo-aviso'?'domingo':r.kind));
+    return{e,c,reasons,kinds,alert:c==='T'&&a.restrictions.length>0};
+  });
+}
+const viewMatches=(x,f)=>f==='all'||f==='work'&&x.c==='T'||f==='off'&&x.c==='F'||f==='holiday'&&x.c==='H'||f==='alert'&&x.alert||x.kinds.has(f);
 function renderViewRows(){
   const ds=$('#vB').dataset.d;if(!ds)return;
-  const d=fromKey(ds),query=plain($('#vSearch').value);
-  const saved=visibleOn(d).filter(e=>rawSt(e.id,d)).map(e=>({e,c:st(e.id,d)||rawSt(e.id,d)}));
-  const groups=[['T','● Trabalho','work','trabalhando'],['F','✓ Folga','off','de folga'],['H','◆ Feriado não trabalhado','holiday-off','em feriado não trabalhado']];
-  $('#vSummary').innerHTML='<span>'+saved.length+' salvo'+(saved.length===1?'':'s')+'</span>'+groups.map(([c,,css,text])=>{const n=saved.filter(x=>x.c===c).length;return n?'<span class="summary-'+css+'">'+n+' '+text+'</span>':''}).join('');
+  const d=fromKey(ds),query=plain($('#vSearch').value),filter=$('#vB').dataset.filter||'all';
+  const saved=viewEntries(d);
+  // Filtros coloridos com a contagem do dia; zero fica oculto (exceto Todos).
+  $('#vSummary').innerHTML=VIEW_FILTERS.map(([f,label])=>{const n=saved.filter(x=>viewMatches(x,f)).length;
+    return n||f==='all'?'<button type="button" class="view-filter vf-'+f+(f===filter?' on':'')+'" data-vf="'+f+'" aria-pressed="'+(f===filter)+'"><b>'+n+'</b> '+label+'</button>':''}).join('');
   if(!saved.length){$('#vB').innerHTML='<div class="empty">Nenhum funcionário salvo neste dia.</div>';return}
+  const groups=[['T','● Trabalho','work'],['F','✓ Folga','off'],['H','◆ Feriado não trabalhado','holiday-off']];
   const html=groups.map(([c,label,css])=>{
-    const list=saved.filter(x=>x.c===c&&(!query||[x.e.name,x.e.role,x.e.equipe,x.e.matricula].some(v=>plain(v).includes(query)))).map(x=>x.e).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+    const list=saved.filter(x=>x.c===c&&viewMatches(x,filter)&&(!query||[x.e.name,x.e.role,x.e.equipe,x.e.matricula].some(v=>plain(v).includes(query))))
+      .sort((a,b)=>(b.alert-a.alert)||(b.reasons.length-a.reasons.length)||a.e.name.localeCompare(b.e.name,'pt-BR'));
     if(!list.length)return '';
-    return '<section class="view-group '+css+'"><h3>'+label+' · '+list.length+'</h3><ul class="view-list">'+list.map(e=>'<li style="--team-color:'+colorFor(e)+'"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small></li>').join('')+'</ul></section>';
+    return '<section class="view-group '+css+'"><h3>'+label+' · '+list.length+'</h3><ul class="view-list">'+list.map(x=>{
+      const tags=x.reasons.map(r=>'<span class="view-tag '+(REASON_TAG[r.kind]||'tag-outro')+'" title="'+esc(r.message||r.short)+'">'+esc(r.short)+'</span>').join('');
+      return '<li class="vs-'+css+(x.alert?' vs-alert':'')+'"><b>'+esc(x.e.name)+'</b><small>'+esc([x.e.role,x.e.equipe,x.e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'</small>'+(tags?'<span class="view-tags">'+tags+'</span>':'')+'</li>'}).join('')+'</ul></section>';
   }).join('');
-  $('#vB').innerHTML=html||'<div class="empty">Nenhum funcionário encontrado para esta busca.</div>';
+  $('#vB').innerHTML=html||'<div class="empty">Nenhum funcionário encontrado para este filtro.</div>';
 }
+$('#vSummary').addEventListener('click',ev=>{const b=ev.target.closest('[data-vf]');if(!b)return;$('#vB').dataset.filter=b.dataset.vf;renderViewRows()});
 $('#vSearch').addEventListener('input',renderViewRows);
 $('#vEdit').onclick=()=>{const ds=$('#vB').dataset.d,back=modalReturnFocus;$('#ovView').style.display='none';openDay(ds);modalReturnFocus=back};
 // Cadastro: administrador (próprio setor), geral (qualquer setor) e gestor (funcionários ligados a ele, migração 019).
@@ -443,9 +490,9 @@ const canGenerate=()=>['gestor','administrador','geral'].includes(role);
 const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}),refresh,toast,explain});
 $('#bNewEmployee').onclick=()=>{resetForm();$('#employeeFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fN').focus({preventScroll:true})};
 $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEventListener('change',renderEmployees);
-$('#tM').onclick=()=>{mode='m';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
-$('#pv').onclick=()=>{D=mode==='m'?new Date(D.getFullYear(),D.getMonth()-1,1):add(D,-7);refresh()};
-$('#nx').onclick=()=>{D=mode==='m'?new Date(D.getFullYear(),D.getMonth()+1,1):add(D,7);refresh()};
+$('#tM').onclick=()=>{mode='m';refresh()};$('#tT').onclick=()=>{mode='t';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
+$('#pv').onclick=()=>{D=mode!=='w'?new Date(D.getFullYear(),D.getMonth()-1,1):add(D,-7);refresh()};
+$('#nx').onclick=()=>{D=mode!=='w'?new Date(D.getFullYear(),D.getMonth()+1,1):add(D,7);refresh()};
 $('#td').onclick=()=>{D=today();refresh()};$('#bReload').onclick=refresh;
 $('#bCan').onclick=resetForm;
 $('#fR').addEventListener('change',()=>{updateOtherRoleVisibility();if(!$('#otherRoleWrap').hidden)$('#fROther').focus()});

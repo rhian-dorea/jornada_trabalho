@@ -667,8 +667,8 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .day-count.blocked { background: var(--dgb); color: var(--dg); border-color: var(--dg); }
 .day-count.warning { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
 .day-count.holiday-off { background: var(--soft); color: var(--mut); border-color: var(--mut); }
-.day-actions { display: flex; gap: 4px; margin-top: 7px; }
-.day-action { flex: 1 1 0; min-width: 0; padding: 4px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 750; line-height: 1.2; white-space: nowrap; }
+.day-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.day-action { flex: 1 1 66px; min-width: 0; padding: 4px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 750; line-height: 1.2; white-space: nowrap; }
 .day-action.add { background: var(--brand); border-color: var(--brand); color: var(--brand-text, #fff); }
 .day-action.add:hover { filter: brightness(1.12); background: var(--brand); }
 .cal .d.o .day-actions { display: none; }
@@ -707,3 +707,86 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .week-table .dsr-col { width: 46px; min-width: 46px; text-align: center; font-weight: 800; color: var(--fbt); }
 .week-table tbody .dsr-col.pending { background: var(--dgb); color: var(--dg); }
 .week-table td.today-col { box-shadow: inset 1px 0 0 var(--navy2), inset -1px 0 0 var(--navy2); }
+
+/* Ciclos da escala (16 a 15): paleta corporativa — marinho R2 e cinza-aço, faixa sóbria no topo dos dias. */
+:root {
+  --cyc-a: #14408c; --cyc-a-tint: rgba(20,64,140,.06);
+  --cyc-b: #9a5b13; --cyc-b-tint: rgba(154,91,19,.075);
+  --vw-work: #14408c; --vw-work-bg: #f2f6fb;
+  --vw-off: #2f6b4f; --vw-off-bg: #f1f7f3;
+  --vw-hol: #6b5a3a; --vw-hol-bg: #f8f5ee;
+  --vw-alert: #b3122e; --vw-alert-bg: #fcf1f2;
+  --vw-sun: #8a5a12; --vw-sun-bg: #fbf5ea;
+  --vw-week: #2c6a74; --vw-week-bg: #edf5f6;
+}
+[data-theme="dark"] { --cyc-a: #7fa6e6; --cyc-a-tint: rgba(127,166,230,.08); --cyc-b: #e0a65a; --cyc-b-tint: rgba(224,166,90,.08);
+  --vw-work: #a9c8ed; --vw-work-bg: #1d2f46; --vw-off: #a9d8bd; --vw-off-bg: #1d3329; --vw-hol: #e3d2ad; --vw-hol-bg: #3a3224;
+  --vw-alert: #ffb3c1; --vw-alert-bg: #43232b; --vw-sun: #f0cf98; --vw-sun-bg: #3d3020; --vw-week: #a6dbe1; --vw-week-bg: #1c3638; }
+.cycle-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 10px; }
+.cycle-chip { display: inline-flex; align-items: center; gap: 8px; color: var(--mut); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.cycle-chip i { width: 26px; height: 4px; border-radius: 1px; background: var(--cyc); }
+.cycle-chip.cyc-a, .cal .d.cyc-a { --cyc: var(--cyc-a); --cyc-tint: var(--cyc-a-tint); }
+.cycle-chip.cyc-b, .cal .d.cyc-b { --cyc: var(--cyc-b); --cyc-tint: var(--cyc-b-tint); }
+.cal .d { position: relative; }
+.cal .d.cyc-a, .cal .d.cyc-b { background-image: linear-gradient(var(--cyc-tint), var(--cyc-tint)); padding-top: 12px; }
+.cal .d.cyc-a::before, .cal .d.cyc-b::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--cyc); box-shadow: 0 1px 0 rgba(255,255,255,.55), 0 2px 3px rgba(10,34,87,.12); }
+.cal .d.cyc-start::before { left: 4px; }
+.cal .d.cyc-end::before { right: 4px; }
+.cal .d.cyc-start { box-shadow: inset 2px 0 0 var(--cyc); }
+.cyc-label { min-width: 0; margin: 0 auto 0 8px; padding: 2px 7px; border-radius: 4px; background: var(--cyc); color: #fff; font-size: 9.5px; font-weight: 800; line-height: 1.25; letter-spacing: .04em; text-transform: uppercase; }
+[data-theme="dark"] .cyc-label { color: var(--card); }
+.cal .d.cyc-end { box-shadow: inset -2px 0 0 var(--cyc); }
+
+/* Visualizar: filtros retos, cartões brancos com barra lateral na cor da situação e etiquetas discretas. */
+.view-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 12px; }
+.view-filter { --vf: var(--mut); display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--bd); border-left: 3px solid var(--vf); border-radius: 6px; background: var(--card); color: var(--navy); font-size: 11px; font-weight: 700; }
+.view-filter b { color: var(--vf); font-size: 12px; font-weight: 800; }
+.view-filter:hover { background: var(--soft); }
+.view-filter.on { background: var(--navy); border-color: var(--navy); border-left-color: var(--vf); color: #fff; box-shadow: none; }
+.view-filter.on b { color: #fff; }
+[data-theme="dark"] .view-filter.on { color: var(--card); }
+.vf-all { --vf: var(--navy2); }
+.vf-work { --vf: var(--vw-work); }
+.vf-off { --vf: var(--vw-off); }
+.vf-holiday { --vf: var(--vw-hol); }
+.vf-dias, .vf-alert { --vf: var(--vw-alert); }
+.vf-domingo { --vf: var(--vw-sun); }
+.vf-semana { --vf: var(--vw-week); }
+.view-group h3 { color: var(--navy); }
+.view-group.work h3 { color: var(--vw-work); }
+.view-group.off h3 { color: var(--vw-off); }
+.view-group.holiday-off h3 { color: var(--vw-hol); }
+.view-list li { border-left-width: 4px; background: var(--card); box-shadow: 0 1px 2px rgba(10,34,87,.05); }
+.view-list li.vs-work { border-left-color: var(--vw-work); }
+.view-list li.vs-off { border-left-color: var(--vw-off); }
+.view-list li.vs-holiday-off { border-left-color: var(--vw-hol); }
+.view-list li.vs-alert { background: var(--vw-alert-bg); border-color: color-mix(in srgb, var(--vw-alert) 25%, var(--bd)); border-left-color: var(--vw-alert); }
+.view-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.view-tag { --tag: var(--mut); --tag-bg: var(--soft); display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 3px; background: var(--tag-bg); color: var(--tag); font-size: 10px; font-weight: 750; letter-spacing: .01em; }
+.view-tag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--tag); }
+.view-tag.tag-dias { --tag: var(--vw-alert); --tag-bg: var(--vw-alert-bg); }
+.view-tag.tag-domingo, .view-tag.tag-domingo-aviso { --tag: var(--vw-sun); --tag-bg: var(--vw-sun-bg); }
+.view-tag.tag-semana { --tag: var(--vw-week); --tag-bg: var(--vw-week-bg); }
+
+/* Tabela do ciclo (aba Tabela): planilha com um colaborador por linha e os dias do ciclo em colunas. */
+.sheet-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; color: var(--mut); font-size: 11px; font-weight: 650; }
+.sheet-legend b { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 3px; background: var(--tb); color: var(--tbt); text-align: center; font-weight: 800; }
+.sheet-legend b:nth-of-type(2) { background: var(--fb); color: var(--fbt); }
+.sheet-legend b:nth-of-type(3) { background: var(--holiday-bg); color: var(--holiday-text); }
+.sheet-legend b.x { background: var(--dgb); color: var(--dg); }
+.cycle-sheet-wrap { overflow: auto; max-width: 100%; max-height: min(74vh, 900px); border: 1px solid var(--bd); border-radius: 12px; background: var(--card); }
+.cycle-sheet { min-width: 0; }
+.cycle-sheet th, .cycle-sheet td { height: 24px; }
+.cycle-sheet th.day-col, .cycle-sheet td.c { width: 30px; min-width: 30px; max-width: 30px; padding: 0; text-align: center; font-size: 10.5px; }
+.cycle-sheet th.day-col { padding: 4px 0; color: var(--mut); font-size: 9.5px; line-height: 1.15; letter-spacing: 0; }
+.cycle-sheet th.day-col b { display: block; color: var(--navy); font-size: 11px; }
+.cycle-sheet th.day-col.wkd, .cycle-sheet td.c.z.wkd { background: var(--weekend); }
+.cycle-sheet th.day-col.holiday-col { background: var(--holiday-bg); }
+.cycle-sheet th.day-col.today-col { background: var(--tb); box-shadow: inset 0 3px 0 var(--navy2); }
+.cycle-sheet .out-cycle { opacity: .4; }
+.cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a, #14408c); }
+.cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a, #14408c); }
+.cycle-sheet .sx-col { width: 40px; min-width: 40px; text-align: center; font-weight: 700; color: var(--mut); }
+.cycle-sheet th.nm { position: sticky; left: 0; z-index: 2; }
+.cycle-sheet thead th.nm { z-index: 5; }
+.cycle-sheet .dsr-col { width: 62px; min-width: 62px; }
