@@ -26,6 +26,8 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 - **Feriados:** somente nacionais, com nome e fundo próprio. Sábados e domingos recebem destaque suave.
 - **Funcionários:** cadastro, edição, cargos adicionais, desativação e reativação, preservando histórico.
 - **Gerar escala:** importa a planilha de ativos (.xlsx/.xls, formato ATIVOS CLARO BAHIA), gera o mês por setor conforme o modelo de operação (Seg–Sex, Seg–Sáb rotativa, Seg–Dom contínua ou personalizado), confere as regras, permite ajuste por clique, compara "Só a lei" × "Meta da empresa" em dezembro/2026, exporta .xlsx e publica no banco. Gestor e administrador publicam no próprio setor; o login geral gera, exporta e importa em qualquer setor, sem publicar.
+- **Filtro de DSR:** na página de escalas, mostra todos, só quem falta ajustar o DSR do ciclo ou só quem está em dia. Na Tabela, quem falta ajustar aparece sempre primeiro.
+- **Extrações (.xlsx):** na página de escalas, Escala do ciclo e Resumo de DSR do ciclo exibido, com os filtros de gestor e funcionário; em Funcionários, a lista filtrada. Formatadas como tabela do Excel. Administrador, gestor, gerente e geral.
 - **Proteção de edição:** permissões por perfil/equipe, conferência de versão e auditoria no banco.
 
 Nesta versão não há tela de Administração/Configurações nem cadastro de horários de jornada. O regime de DSR e os feriados da empresa ficam em `public.config_escala`, alterada pelo SQL Editor. A exportação é em .xlsx, na tela Gerar escala.
@@ -182,6 +184,7 @@ Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex
 | `js/holidays.js`, `js/monthly-summary.js` | Feriados nacionais e da empresa; totais |
 | `js/scheduler.js` | Gerador e conferência da escala (módulo puro) |
 | `js/generator-page.js`, `js/roster-import.js`, `js/xlsx-export.js` | Tela Gerar escala, leitura da planilha de ativos e exportação .xlsx |
+| `js/extracoes.js` | Extrações formatadas (.xlsx) da página de escalas e de funcionários |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
 | `sql/001_…` a `sql/020_…`, `sql/017_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
 | `docs/`, `tests/` | Guias, fontes e testes |
