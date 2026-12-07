@@ -5,9 +5,9 @@
 // Modo "limpar": apaga os lançamentos dos selecionados num período (de hoje em diante), deixando os dias
 // sem marcação. Dias passados não são apagados: o histórico é preservado.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPadrao, descreverPadrao, ciclosFuturos,
-  projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza } from './padrao-escala.js?v=limpar-escala';
+  projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza } from './padrao-escala.js?v=bloqueios';
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=padrao-escala';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=ciclo-sem-fds-3';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=bloqueios';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=gerar-filtros-2';
 

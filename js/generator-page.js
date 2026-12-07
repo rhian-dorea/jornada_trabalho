@@ -1,7 +1,7 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=padrao-escala';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ciclo-sem-fds-3';
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=bloqueios';
 import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
@@ -204,12 +204,29 @@ export function initGenerator(ctx) {
       + '</div>';
   }
 
-  function toggleCell(cell) {
+  // Regras que bloqueiam o ajuste manual: 7 dias seguidos de trabalho e mulher em 2 domingos seguidos.
+  const BLOCKING = new Set(['seguidos', 'domingo-mulher']);
+  const blocking = (result, id) => {
+    const pi = result.employees.findIndex(x => x.id === id);
+    return pi < 0 ? [] : check(result).issues[pi].filter(x => BLOCKING.has(x.rule)).map(x => x.text);
+  };
+
+  // Clique na célula: alterna trabalho ↔ folga e refaz a escala. Se o resultado criar 7 dias seguidos de
+  // trabalho ou 2 domingos seguidos para uma mulher, o ajuste é desfeito e aparece o motivo.
+  async function toggleCell(cell) {
     const variant = G.variants[G.active]; if (!variant) return;
     const { result } = variant, pi = +cell.dataset.p, i = +cell.dataset.i, e = result.employees[pi], d = result.days[i];
-    const keyMan = `${e.id}|${d.key}`, code = result.codes[pi][i];
+    const keyMan = `${e.id}|${d.key}`, code = result.codes[pi][i], previous = G.man.get(keyMan);
+    const before = new Set(blocking(result, e.id));
     if (G.man.has(keyMan)) G.man.delete(keyMan); else G.man.set(keyMan, isWork(code) ? 'F' : 'T');
-    generate();
+    await generate();
+    const now = G.variants[G.active]?.result, added = now ? blocking(now, e.id).filter(t => !before.has(t)) : [];
+    if (added.length) {
+      if (previous === undefined) G.man.delete(keyMan); else G.man.set(keyMan, previous);
+      await generate();
+      message(`Ajuste bloqueado (${e.nome}): ${added.join('; ')}.`, true);
+    }
+    $(`#gGrid td[data-p="${pi}"][data-i="${i}"]`)?.focus();
   }
 
   async function exportXlsx() {

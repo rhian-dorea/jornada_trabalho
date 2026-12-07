@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-07 — Gerar escala: bloqueios e aviso de 6 dias
+
+- Ajuste manual na grade que crie **7 dias seguidos de trabalho** ou **mulher em 2 domingos seguidos** é bloqueado: o clique é desfeito e aparece o motivo. Os dois continuam como erro (vermelho) na conferência e impedem publicar.
+- Semana com **6 dias de trabalho** fica marcada na grade (canto laranja e traço embaixo) e aparece como aviso na conferência, sem impedir publicar. Quando a semana já é erro (5×2: menos de 2 DSR ou acima de 42h), o erro basta.
+- `validateSchedule` marca cada problema com a regra (`seguidos`, `domingo-mulher`, `seis-dias`). Sem migração nova.
+
 ## 2026-12-07 — filtros na página Gerar escala
 
 - O campo **Equipe (filial · setor)** saiu. No lugar, um quadro **Quem entra na escala** com quatro filtros: **Funcionário**, **Função**, **Setor** e **Gestor**.

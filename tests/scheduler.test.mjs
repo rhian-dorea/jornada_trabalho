@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, buildMonthDays } from '../js/scheduler.js';
+import { generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, buildMonthDays, buildPeriodDays } from '../js/scheduler.js';
 import { setDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, CHANGE_DATE } from '../js/schedule-policy.js?v=analise-ciclo';
 
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Pessoa ${i}`, sexo: i < women ? 'F' : 'M' }));
@@ -87,7 +87,7 @@ test('caso 1 (5 folgas em 16–20 e Natal trabalhado) é erro na conferência', 
   assert.ok(list.some(x => /semana de 21\/12 a 27\/12: 0 DSR/.test(x.text) && /art\. 4º/.test(x.text)));
 });
 
-test('regime compensatório (ACT/CCT): janeiro/2027 sai com pelo menos 9 DSR', withPolicy({ regime: 'compensatorio' }, () => {
+test('regime compensatório (ACT/CCT): janeiro/2027 sai com pelo menos 9 DSR', withPolicy({ regime: 'compensatorio', jornadaMin: 420 }, () => {
   const result = buildSchedule({ employees: team(5), year: 2027, month: 0, ops: '1111110' });
   result.codes.forEach(row => assert.ok(result.days.filter((d, i) => d.inPeriod && row[i] === 'F').length >= 9));
   assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111110' })), []);
@@ -195,7 +195,7 @@ test('ciclo seguinte respeita a semana dividida já publicada (11–15/01) e fec
   assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111111' })), []);
 });
 
-test('regime compensatório com ciclo: meta do mês que não cabe inteira no ciclo não é cobrada pela metade', withPolicy({ regime: 'compensatorio' }, () => {
+test('regime compensatório com ciclo: meta do mês que não cabe inteira no ciclo não é cobrada pela metade', withPolicy({ regime: 'compensatorio', jornadaMin: 420 }, () => {
   const { start, end } = cycleFor(new Date(2027, 0, 20));
   assert.deepEqual(periodRanges(start, end, 'enforced'), []);
   assert.equal(periodRanges(new Date(2027, 0, 1), new Date(2027, 0, 31), 'enforced')[0].required, 9);
@@ -285,4 +285,43 @@ test('DSR exato não põe ninguém para trabalhar em dia sem operação (Seg–S
   // Não é problema: a pessoa fica "ok" (sem aviso) e a conferência mostra só uma nota informativa.
   assert.deepEqual(check.issues[0], []);
   assert.ok(check.general.some(x => x.level === 'info' && /ficaram com 10 DSR no ciclo\. A fórmula deu 31 dias × 2 ÷ 7 = 8,86 → 9, mas está OK: a operação não funciona aos sábados e domingos/.test(x.text)));
+});
+
+test('conferência: 7 dias seguidos e mulher em 2 domingos seguidos são erro; semana com 6 dias de trabalho fica marcada', withPolicy({ regime: 'compensatorio', jornadaMin: 420 }, () => {
+  // Semanas de 04/01 a 17/01/2027 (segunda a domingo). Regime compensatório: 6 dias na semana não é erro de DSR.
+  const days = buildPeriodDays(new Date(2027, 0, 4), new Date(2027, 0, 17));
+  const row = s => [...s].map(c => c === 'T' ? 'T' : 'F');
+  const ana = { id: 'a', nome: 'Ana', sexo: 'F' }, bia = { id: 'b', nome: 'Bia', sexo: 'F' }, caio = { id: 'c', nome: 'Caio', sexo: 'M' };
+  const codes = [
+    row('TTTTTFF' + 'TTTTTFF'),   // Ana: tudo certo
+    row('FTTTTTT' + 'TFFTTTF'),   // Bia: 7 dias seguidos de trabalho (05 a 11/01)
+    row('TTTTTTF' + 'FFTTTTT')    // Caio: 6 dias na 1ª semana; domingo 17/01 trabalhado
+  ];
+  const v = validateSchedule({ employees: [ana, bia, caio], days, codes });
+  assert.deepEqual(v.issues[0], []);
+  assert.ok(v.issues[1].some(x => x.level === 'erro' && x.rule === 'seguidos' && /7 dias seguidos/.test(x.text)));
+  assert.equal(v.flags[1][7], 'erro');                                    // 7º dia seguido (segunda 11/01) em vermelho
+  // Semana com 6 dias: aviso (não bloqueia) e marcação 'seis' nos dias trabalhados.
+  const six = v.issues[2].filter(x => x.rule === 'seis-dias');
+  assert.equal(six.length, 1); assert.equal(six[0].level, 'aviso'); assert.match(six[0].text, /04\/01 a 10\/01: 6 dias de trabalho/);
+  assert.deepEqual(v.flags[2].slice(0, 7), ['seis', 'seis', 'seis', 'seis', 'seis', 'seis', '']);
+  assert.equal(errors({ issues: [v.issues[2]] }).length, 0);
+  // Mulher em 2 domingos seguidos.
+  const w = validateSchedule({ employees: [bia], days, codes: [row('TTTTFFT' + 'TTTFFTT')] });
+  assert.ok(w.issues[0].some(x => x.level === 'erro' && x.rule === 'domingo-mulher'));
+  assert.equal(w.flags[0][13], 'erro');
+}));
+
+test('regime semanal: semana com 6 dias de trabalho já é erro (DSR e horas) e não repete o aviso; na 6×1 fica o aviso', () => {
+  setDsrPolicy();
+  const days = buildPeriodDays(new Date(2027, 0, 4), new Date(2027, 0, 10));
+  const v = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [['T', 'T', 'T', 'T', 'T', 'T', 'F']] });
+  assert.ok(v.issues[0].some(x => x.level === 'erro' && /1 DSR/.test(x.text)));
+  assert.ok(!v.issues[0].some(x => x.rule === 'seis-dias'));
+  assert.equal(v.flags[0][0], 'erro');
+  // 6×1 (antes de 16/12/2026): 6 dias de trabalho é permitido, mas fica marcado para avisar.
+  const old = buildPeriodDays(new Date(2026, 10, 30), new Date(2026, 11, 6));
+  const o = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days: old, codes: [['T', 'T', 'T', 'T', 'T', 'T', 'F']] });
+  assert.deepEqual(o.issues[0].map(x => x.level + ':' + x.rule), ['aviso:seis-dias']);
+  assert.equal(o.flags[0][0], 'seis');
 });
