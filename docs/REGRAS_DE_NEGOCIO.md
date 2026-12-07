@@ -30,6 +30,11 @@ Na tela **Gerar escala** (gestor e administrador), o sistema monta o ciclo intei
 
 Antes de 16/12/2026 vale a regra antiga (6×1). O gerador respeita os ajustes manuais e os lançamentos já gravados nos dias fora do mês, e nunca publica uma escala com item em vermelho. A publicação grava todo o mês numa única transação (`salvar_escala_lote`), validada pelos mesmos gatilhos do lançamento manual.
 
+Na grade do Gerar escala:
+
+- **Bloqueado:** 7 dias seguidos de trabalho e mulher trabalhando 2 domingos seguidos (CLT, art. 386). O clique na célula que causaria isso é desfeito, com o motivo; o que vier de lançamentos já gravados aparece em vermelho e impede publicar.
+- **Aviso:** semana (segunda a domingo) com 6 dias de trabalho fica marcada (canto laranja nos dias trabalhados) e aparece na conferência. Não impede publicar. A partir de 16/12/2026 essa semana já é erro (menos de 2 DSR ou acima de 42h), e o aviso não se repete; na 6×1, antes de 16/12/2026, fica só o aviso.
+
 ## Jornada de horário
 
 Tela **Jornada** (migração 021). Regras em `js/jornada-horario.js`, repetidas no banco por `public.horario_jornada_erro`. Todos os cálculos usam minutos inteiros.

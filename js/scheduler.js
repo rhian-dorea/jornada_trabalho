@@ -236,38 +236,48 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   history = () => '', policy = getDsrPolicy(), cycleTarget = null }) {
   const op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4, { start, end } = periodOf(days);
   const issues = employees.map(() => []), flags = codes.map(row => row.map(() => ''));
-  const mark = (pi, i, level) => { if (flags[pi][i] !== 'erro') flags[pi][i] = level; };
+  // Marcação da célula: erro > aviso > seis (semana com 6 dias de trabalho, só para avisar).
+  const RANK = { '': 0, seis: 1, aviso: 2, erro: 3 };
+  const mark = (pi, i, level) => { if (RANK[level] > RANK[flags[pi][i]]) flags[pi][i] = level; };
   const enforced = periodRanges(start, end, 'enforced', policy), goals = periodRanges(start, end, 'goal', policy);
   employees.forEach((e, pi) => {
-    const row = codes[pi], fem = (e.sexo ?? e.sex) === 'F', s = seed(e.id, days[0].date, history), add = (level, text) => issues[pi].push({ level, text });
+    const row = codes[pi], fem = (e.sexo ?? e.sex) === 'F', s = seed(e.id, days[0].date, history), add = (level, text, rule = '') => issues[pi].push({ level, text, rule });
     let run = s.run;
     row.forEach((code, i) => {
       if (!isWork(code)) { run = 0; return; }
       run++;
-      if (run > 6) { mark(pi, i, 'erro'); if (run === 7) add('erro', `mais de 6 dias seguidos de trabalho até ${dm(days[i].date)}`); }
+      if (run > 6) { mark(pi, i, 'erro'); if (run === 7) add('erro', `7 dias seguidos de trabalho até ${dm(days[i].date)} (máximo 6)`, 'seguidos'); }
     });
     for (let w = 0; w < days.length / 7; w++) {
       const wk = days.slice(w * 7, w * 7 + 7), cs = row.slice(w * 7, w * 7 + 7), label = `semana de ${dm(wk[0].date)} a ${dm(wk[6].date)}`;
+      let weekError = false;
       if (wk[6].date < CHANGE_DATE) {
-        if (!cs.some(c => c === 'F' || c === 'H')) { add('erro', `${label}: sem repouso`); cs.forEach((c, i) => mark(pi, w * 7 + i, 'erro')); }
-        continue;
+        if (!cs.some(c => c === 'F' || c === 'H')) { weekError = true; add('erro', `${label}: sem repouso`); cs.forEach((c, i) => mark(pi, w * 7 + i, 'erro')); }
+      } else {
+        const range = wk.map((d, i) => i).filter(i => wk[i].date >= CHANGE_DATE);
+        const dsr = range.filter(i => cs[i] === 'F').length;
+        if (policy.regime === 'semanal' && dsr < 2) {
+          weekError = true;
+          add('erro', `${label}: ${dsr} DSR (mínimo 2 — Portaria MTE 2.041/2026, art. 4º, § 1º)`);
+          range.forEach(i => { if (isWork(cs[i])) mark(pi, w * 7 + i, 'erro'); });
+        }
+        if (range.length === 7) {
+          const hours = cs.filter(isWork).length * policy.jornadaMin / 60, limit = weeklyHourLimit(wk[6].date);
+          if (hours > limit + 0.01) { weekError = true; add('erro', `${label}: ${hours.toFixed(1).replace('.', ',')}h (limite ${limit}h)`); }
+        }
       }
-      const range = wk.map((d, i) => i).filter(i => wk[i].date >= CHANGE_DATE);
-      const dsr = range.filter(i => cs[i] === 'F').length;
-      if (policy.regime === 'semanal' && dsr < 2) {
-        add('erro', `${label}: ${dsr} DSR (mínimo 2 — Portaria MTE 2.041/2026, art. 4º, § 1º)`);
-        range.forEach(i => { if (isWork(cs[i])) mark(pi, w * 7 + i, 'erro'); });
-      }
-      if (range.length === 7) {
-        const hours = cs.filter(isWork).length * policy.jornadaMin / 60, limit = weeklyHourLimit(wk[6].date);
-        if (hours > limit + 0.01) add('erro', `${label}: ${hours.toFixed(1).replace('.', ',')}h (limite ${limit}h)`);
+      // Semana (segunda a domingo) com 6 dias de trabalho: marcação para avisar (inclusive na 6×1, antes de 16/12/2026).
+      // Se a semana já tem erro (DSR ou horas), o erro basta e o aviso não se repete.
+      if (cs.filter(isWork).length === 6) {
+        cs.forEach((c, i) => { if (isWork(c)) mark(pi, w * 7 + i, 'seis'); });
+        if (!weekError) add('aviso', `${label}: 6 dias de trabalho (só 1 dia sem trabalho)`, 'seis-dias');
       }
     }
     let sundays = s.sundays;
     days.forEach((d, i) => {
       if (d.dow !== 6) return;
       sundays = isWork(row[i]) ? sundays + 1 : 0;
-      if (fem && sundays >= 2) { mark(pi, i, 'erro'); add('erro', `mulher em 2 domingos seguidos (${dm(d.date)}) — CLT art. 386`); }
+      if (fem && sundays >= 2) { mark(pi, i, 'erro'); add('erro', `mulher em 2 domingos seguidos (${dm(d.date)}) — CLT art. 386`, 'domingo-mulher'); }
       if (!fem && d.date >= CHANGE_DATE && sundays === sundayLimit) {
         mark(pi, i, 'aviso'); add('aviso', `${sundayLimit} domingos seguidos sem folga (até ${dm(d.date)}) — Portaria art. 5º`);
       }

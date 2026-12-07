@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizarDias, validarPadrao, descreverPadrao, diasTrabalho, ciclosFuturos, projetarPadrao, prepararPublicacao,
   contarMudancas, itensParaLimpar, validarPeriodoLimpeza, PADRAO_REGRAS } from '../js/padrao-escala.js';
-import { dateKey, isWork } from '../js/scheduler.js?v=ciclo-sem-fds-3';
+import { dateKey, isWork } from '../js/scheduler.js?v=bloqueios';
 import { setDsrPolicy, DEFAULT_POLICY } from '../js/schedule-policy.js?v=analise-ciclo';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 
