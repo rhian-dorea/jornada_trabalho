@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-07 — Dias fixos: ciclo inteiro e até 12 ciclos
+
+- Nos **Dias fixos** (página Escalas), além de **Mesma semana sempre**, há o tipo **Ciclo inteiro (rodízio de semanas)**: uma grade com as semanas do ciclo (segunda a domingo), marcando Trabalho/Folga dia a dia. Depois da última semana o rodízio volta para a primeira e continua nos meses seguintes, mantendo o dia da semana.
+- Botão **Copiar**: traz o que já está lançado para um funcionário num ciclo escolhido e vira o rodízio, para ajustar na grade. **Todas Seg–Sex** preenche todas as semanas.
+- Campo **Ciclos para frente** (1 a 12, começa em 3) nos dois tipos. Gravação em lotes que respeitam o limite por chamada.
+- Conferência do rodízio: no máximo 5 dias de trabalho por semana; mais de 6 dias seguidos (inclusive da última semana para a primeira) impede gravar; 6 seguidos é aviso. Depois, a mesma conferência de sempre (feriados, domingos, 2 DSR). Sem migração nova.
+
 ## 2026-12-07 — Gerar escala: aviso de 6 dias seguidos na troca
 
 - Ao trocar trabalho ↔ folga na grade, se a escala da pessoa passar a ter **6 dias seguidos de trabalho** (inclusive atravessando a semana, por exemplo de domingo a sexta) ou uma semana com 6 dias de trabalho, aparece um aviso logo acima da grade e no rodapé da tela. Não bloqueia: 7 dias seguidos continua bloqueado.

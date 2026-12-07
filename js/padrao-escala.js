@@ -1,7 +1,7 @@
 // Padrão de escala por funcionário (migração 023): dias da semana em que a pessoa trabalha.
 // Módulo puro (sem banco nem DOM): valida o padrão e o projeta nos ciclos seguintes,
 // preenchendo só os dias sem lançamento e respeitando as regras da escala.
-import { buildPeriodDays, validateSchedule, isWork, dateKey, parseOps, SITUACAO } from './scheduler.js?v=aviso-6-seguidos';
+import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO } from './scheduler.js?v=aviso-6-seguidos';
 import { CHANGE_DATE, cycleFor, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
@@ -15,6 +15,8 @@ export const PADRAO_REGRAS = Object.freeze({
   historicoDias: 35      // dias anteriores lidos para sequências de trabalho e domingos
 });
 export const PADRAO_SUGERIDO = '1111100';
+export const CICLOS_MAX = 12;            // dias fixos: até 12 ciclos para frente
+export const RODIZIO_MAX_SEMANAS = 6;    // ciclo inteiro: rodízio de 1 a 6 semanas
 
 // Aceita '1111100', [1,1,1,1,1,0,0] ou [true, ...]. Retorna a string de 7 dígitos ou null.
 export function normalizarDias(value) {
@@ -52,12 +54,71 @@ export function ciclosFuturos(hoje, quantidade = PADRAO_REGRAS.ciclosAFrente, st
   return out;
 }
 
+/*
+ * Ciclo inteiro (dias fixos): rodízio de semanas. { semanas: ['1111100', '0111110', ...], inicio: 'AAAA-MM-DD' }.
+ * inicio é a segunda-feira da semana 1. Depois da última semana volta para a 1, sem parar, nos meses seguintes:
+ * assim cada dia mantém o dia da semana (2 DSR por semana e domingos continuam certos).
+ */
+const DIA_MS = 86400000;
+const keyToDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const segundaDe = date => new Date(date.getFullYear(), date.getMonth(), date.getDate() - (date.getDay() + 6) % 7);
+export function normalizarRodizio(r) {
+  if (!r || !Array.isArray(r.semanas) || !r.semanas.length || r.semanas.length > RODIZIO_MAX_SEMANAS) return null;
+  const semanas = r.semanas.map(normalizarDias);
+  if (semanas.some(s => !s) || !/^\d{4}-\d{2}-\d{2}$/.test(r.inicio || '') || keyToDate(r.inicio).getDay() !== 1) return null;
+  return { semanas, inicio: r.inicio };
+}
+// Semana do rodízio (0 = semana 1) de uma data.
+export function semanaDoRodizio(rodizio, date) {
+  const n = rodizio.semanas.length, w = Math.round((segundaDe(date) - keyToDate(rodizio.inicio)) / (7 * DIA_MS));
+  return ((w % n) + n) % n;
+}
+const padraoValido = p => typeof p === 'string' ? normalizarDias(p) : normalizarRodizio(p);
+// Padrão semanal ('1111100') ou rodízio: a pessoa trabalha neste dia?
+function trabalhaNoDia(padrao, d) {
+  return (typeof padrao === 'string' ? padrao : padrao.semanas[semanaDoRodizio(padrao, d.date)])[d.dow] === '1';
+}
+
+// Confere o rodízio: no máximo 5 dias por semana, ao menos 1 dia no total e nunca mais de 6 dias seguidos,
+// inclusive da última semana para a primeira (o rodízio recomeça). 6 seguidos é só aviso.
+export function validarRodizio(semanas, regras = PADRAO_REGRAS) {
+  const erros = [], avisos = [];
+  if (!Array.isArray(semanas) || !semanas.length || semanas.some(s => !normalizarDias(s))) return { erros: ['Marque os dias de trabalho de cada semana.'], avisos };
+  semanas.forEach((s, i) => {
+    if (diasTrabalho(s) > regras.maxDiasTrabalho) erros.push('Semana ' + (i + 1) + ': no máximo ' + regras.maxDiasTrabalho + ' dias de trabalho (a escala 5×2 exige ' + regras.dsrPorSemana + ' DSR em cada semana).');
+  });
+  if (!semanas.some(s => diasTrabalho(s) > 0)) erros.push('Marque ao menos 1 dia de trabalho.');
+  // Sequências de trabalho no rodízio repetido (duas voltas cobrem a passagem da última para a primeira semana).
+  const seq = semanas.join('').repeat(2), n = semanas.length * 7;
+  let run = 0, maior = 0, onde = -1;
+  for (let i = 0; i < seq.length; i++) { run = seq[i] === '1' ? run + 1 : 0; if (run > maior) { maior = run; onde = i; } }
+  if (maior >= n * 2) maior = Infinity;
+  const fim = onde % n, semanaFim = Math.floor(fim / 7) + 1, label = 'até ' + DIAS_SEMANA[fim % 7] + ' da semana ' + semanaFim;
+  if (maior > 6) erros.push((Number.isFinite(maior) ? maior : 'Mais de 6') + ' dias seguidos de trabalho (' + label + '). O máximo é 6.');
+  else if (maior === 6) avisos.push('6 dias seguidos de trabalho (' + label + ').');
+  return { erros, avisos };
+}
+
+// ['1111100', '0111110'] → 'Rodízio de 2 semanas: S1 Seg–Sex · S2 Ter–Sáb'.
+export function descreverRodizio(semanas) {
+  if (semanas.length === 1) return descreverPadrao(semanas[0]);
+  return 'Rodízio de ' + semanas.length + ' semanas: ' + semanas.map((s, i) => 'S' + (i + 1) + ' ' + (diasTrabalho(s) ? descreverPadrao(s) : 'folga')).join(' · ');
+}
+
+// Copia os lançamentos de um ciclo (semanas de segunda a domingo que o cobrem) como rodízio:
+// trabalho = 1; folga, feriado e dia sem lançamento = 0.
+export function rodizioDeLancamentos({ registro, id, start, end }) {
+  const days = buildPeriodDays(start, end), semanas = [];
+  for (let w = 0; w < days.length / 7; w++) semanas.push(days.slice(w * 7, w * 7 + 7).map(d => registro(id, d.key) === 'T' ? '1' : '0').join(''));
+  return semanas.slice(0, RODIZIO_MAX_SEMANAS);
+}
+
 const restCode = holiday => holiday ? 'H' : 'F';
 const fromRecord = (code, holiday) => code === 'T' ? (holiday ? 'HT' : 'T') : code === 'F' ? restCode(holiday) : code === 'H' ? 'H' : null;
 
 /**
  * Projeta o padrão de cada funcionário no período [start, end].
- * employees: [{id, sexo|sex, municipio}] · padroes: Map id → '1111100'
+ * employees: [{id, sexo|sex, municipio}] · padroes: Map id → '1111100' ou rodízio { semanas, inicio }
  * registro(id, 'AAAA-MM-DD') → 'T' | 'F' | 'H' | '' (lançamentos já gravados, inclusive anteriores ao período).
  * Dias com lançamento são mantidos; só os vazios dentro do período são preenchidos (fill).
  * sobrescrever: true (dias fixos da página Escalas) ignora os lançamentos DENTRO do período e
@@ -69,10 +130,10 @@ const fromRecord = (code, holiday) => code === 'T' ? (holiday ? 'HT' : 'T') : co
  */
 export function projetarPadrao({ employees, padroes, start, end, registro = () => '', policy = getDsrPolicy(), holidayOff = true, sobrescrever = false }) {
   const days = buildPeriodDays(start, end), sundayLimit = policy.comercio ? 3 : 4;
-  const people = employees.filter(e => normalizarDias(padroes.get(e.id)));
+  const people = employees.filter(e => padraoValido(padroes.get(e.id)));
   const codes = [], fill = [], ajustes = [];
   for (const e of people) {
-    const op = parseOps(padroes.get(e.id)), fem = (e.sexo ?? e.sex) === 'F';
+    const padrao = padraoValido(padroes.get(e.id)), fem = (e.sexo ?? e.sex) === 'F';
     const row = [], mine = [], adj = { feriados: 0, domingos: 0, semanas: 0 };
     // Domingos trabalhados em sequência antes da grade (a grade começa numa segunda).
     let sundays = 0;
@@ -83,7 +144,7 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
       let code;
       if (kept) { code = kept; mine.push(false); }
       else {
-        const works = op[d.dow] === 1;
+        const works = trabalhaNoDia(padrao, d);
         code = works ? (holiday ? 'H' : 'T') : restCode(holiday);
         if (works && holiday) adj.feriados++;
         // Domingo: mulher alterna; homem descansa depois de (limite − 1) domingos seguidos.

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=aviso-6-seguidos">
+<link rel="stylesheet" href="./css/style.css?v=dias-fixos-ciclo">
 </head>
 <body>
 <header>
@@ -115,7 +115,13 @@
 <div class="employee-filters hours-filters hours-filters-3"><div><label for="fxSearch">Nome</label><input id="fxSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="fxRole">Função</label><select id="fxRole"></select></div><div><label for="fxSector">Setor</label><select id="fxSector"></select></div><div><label for="fxManager">Gestor</label><select id="fxManager"></select></div><div class="hours-bulk"><label class="gen-check"><input type="checkbox" id="fxAll"> Selecionar todos os exibidos</label><span id="fxSelCount" class="hours-sel"></span></div></div>
 <div id="fxList" class="hours-list fixed-list" role="region" aria-label="Funcionários" tabindex="0"></div>
 <div id="fxFixedOnly">
+<div class="fixed-kind"><div class="fixed-kind-opts" role="radiogroup" aria-label="Tipo de dias fixos"><label class="gen-check"><input type="radio" name="fxKind" value="week" checked> Mesma semana sempre</label><label class="gen-check"><input type="radio" name="fxKind" value="cycle"> Ciclo inteiro (rodízio de semanas)</label></div><div class="fixed-count"><label for="fxCount">Ciclos para frente</label><select id="fxCount"></select></div></div>
 <fieldset id="fxDays" class="pattern-days fixed-days"></fieldset>
+<div id="fxCycleBox" class="fixed-cycle" hidden>
+<div class="fixed-cycle-tools"><div><label for="fxWeeks">Semanas no rodízio</label><select id="fxWeeks"></select></div><div><label for="fxCopyEmp">Copiar lançamentos de</label><select id="fxCopyEmp"></select></div><div><label for="fxCopyCycle">do ciclo</label><select id="fxCopyCycle"></select></div><button type="button" id="fxCopy">Copiar</button><button type="button" id="fxCycleFill">Todas Seg–Sex</button></div>
+<div id="fxCycleGrid" class="fixed-cycle-grid" role="group" aria-label="Dias de trabalho de cada semana do rodízio"></div>
+<p id="fxCycleInfo" class="hours-hint"></p>
+</div>
 <div id="fxMsgs" class="hours-msgs" aria-live="polite"></div>
 <label id="fxSavePatternWrap" class="gen-check fixed-save"><input type="checkbox" id="fxSavePattern" checked> Salvar também como padrão do funcionário (tela Padrão)</label>
 <p class="hours-hint" id="fxRule"></p>
@@ -129,6 +135,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=aviso-6-seguidos"></script>
+<script type="module" src="./js/app.js?v=dias-fixos-ciclo"></script>
 </body>
 </html>
