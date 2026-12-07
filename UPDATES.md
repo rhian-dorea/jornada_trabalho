@@ -1,5 +1,13 @@
 # Atualizações
 
+## 2026-12-07 — filtros na página Gerar escala
+
+- O campo **Equipe (filial · setor)** saiu. No lugar, um quadro **Quem entra na escala** com quatro filtros: **Funcionário**, **Função**, **Setor** e **Gestor**.
+- Em cada filtro dá para **marcar 1 ou mais opções** (sem marcação = todos). A lista abre com caixas de seleção, a quantidade de pessoas em cada opção, busca (em listas longas, como a de funcionários, também pela matrícula), **Marcar exibidos** e **Limpar**; nos três últimos há a opção "Sem …".
+- Os filtros se ajustam entre si: ao marcar setores, as outras listas mostram só o que existe neles (e vice-versa). As escolhas ativas aparecem como etiquetas, com × para tirar cada uma e **Limpar filtros**; a quantidade de funcionários fica em destaque.
+- A escala é gerada para os funcionários ativos que passam nos filtros. Trocar um filtro descarta os ajustes manuais da prévia, como acontecia ao trocar de equipe. O nome do .xlsx exportado usa os filtros escolhidos; a grade mostra também o gestor de cada pessoa.
+- Sem migração nova.
+
 ## 2026-12-07 — dias fixos e limpar escala na página Escalas
 
 - Botão **Limpar escala**: selecione funcionários e um período (de hoje em diante) e apague os lançamentos desses dias, que ficam sem marcação. Dias passados não são apagados; pede confirmação com a quantidade.

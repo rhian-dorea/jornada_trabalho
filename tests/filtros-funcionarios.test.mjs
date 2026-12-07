@@ -49,3 +49,26 @@ test('Jornada e Padrão usam os mesmos filtros: nome, função, setor e gestor',
   for (const file of ['jornada-page.js', 'padrao-page.js'])
     assert.match(readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8'), /createEmployeeFilters\(\{ name: '#\w+', role: '#\w+', sector: '#\w+', manager: '#\w+' \}/);
 });
+
+test('marcar 1 ou mais: cada filtro aceita várias opções (vazio = todos) e o funcionário vira filtro', () => {
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: [] })), 'abcd');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: ['CLARO GPON ITABUNA', 'FIBRASIL MANUT'] })), 'abc');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: ['FIBRASIL MANUT', SEM] })), 'cd');
+  assert.equal(ids(filtrarFuncionarios(emps, { employee: ['a', 'd'], manager: ['DIEGO'] })), 'a');
+  // Funcionários listados pelo nome, só os que passam nos outros filtros.
+  const pessoas = opcoesCampo(emps, { sector: ['CLARO GPON ITABUNA'] }, 'employee');
+  assert.deepEqual(pessoas.valores.map(o => o.label), ['Ana Souza', 'Bruno Lima']);
+  // Funcionários escolhidos restringem as outras listas; a escolha continua na lista mesmo fora dos outros filtros.
+  assert.equal(opts({ employee: ['a', 'c'] }, 'sector'), 'CLARO GPON ITABUNA:1,FIBRASIL MANUT:1 /2');
+  assert.deepEqual(opcoesCampo(emps, { employee: ['c'], sector: ['CLARO GPON ITABUNA'] }, 'employee').valores.map(o => o.label + ':' + o.n), ['Ana Souza:1', 'Bruno Lima:1', 'Caio Prado:0']);
+  assert.equal(opts({ role: ['Instalador', SEM] }, 'role'), 'Instalador:2,Supervisor:1,sem:1 /4');
+});
+
+test('Gerar escala: filtros de funcionário, função, setor e gestor (marcar 1 ou mais) no lugar da equipe', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const gen = readFileSync(new URL('../js/generator-page.js', import.meta.url), 'utf8');
+  for (const id of ['gEmp', 'gRole', 'gSector', 'gManager', 'gCount', 'gChips']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.doesNotMatch(html + gen, /gTeam/);
+  assert.match(gen, /createMultiFilters\(\{ employee: '#gEmp', role: '#gRole', sector: '#gSector', manager: '#gManager' \}/);
+  assert.match(gen, /filters\.apply\(activeEmployees\(\)\)/);
+});
