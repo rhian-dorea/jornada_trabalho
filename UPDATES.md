@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-07 — Gerar escala: aviso de 6 dias seguidos na troca
+
+- Ao trocar trabalho ↔ folga na grade, se a escala da pessoa passar a ter **6 dias seguidos de trabalho** (inclusive atravessando a semana, por exemplo de domingo a sexta) ou uma semana com 6 dias de trabalho, aparece um aviso logo acima da grade e no rodapé da tela. Não bloqueia: 7 dias seguidos continua bloqueado.
+- Os 6 dias seguidos ficam marcados na grade (canto laranja) e entram como aviso na conferência. Os dias trabalhados antes do ciclo também contam.
+- O ajuste bloqueado também aparece nesse quadro e no rodapé. Sem migração nova.
+
 ## 2026-12-07 — Gerar escala: bloqueios e aviso de 6 dias
 
 - Ajuste manual na grade que crie **7 dias seguidos de trabalho** ou **mulher em 2 domingos seguidos** é bloqueado: o clique é desfeito e aparece o motivo. Os dois continuam como erro (vermelho) na conferência e impedem publicar.

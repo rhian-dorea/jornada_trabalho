@@ -1,7 +1,7 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=padrao-escala';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=bloqueios';
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=aviso-6-seguidos';
 import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
@@ -53,6 +53,12 @@ export function initGenerator(ctx) {
     $('#gOpsBox').innerHTML = DWN.map((d, i) => `<label class="gen-check"><input type="checkbox" data-op="${i}"${G.ops[i] ? ' checked' : ''}> ${d}</label>`).join('');
   }
   const message = (text, error = false) => { $('#gMsg').textContent = text; $('#gMsg').classList.toggle('error', error); };
+  // Aviso logo acima da grade, perto de onde a troca é feita: 'erro' (ajuste bloqueado) ou 'aviso' (6 dias seguidos).
+  const notice = (text = '', level = 'aviso') => {
+    const box = $('#gNotice'); box.hidden = !text;
+    box.className = 'gen-notice ' + level;
+    box.querySelector('span').textContent = text;
+  };
   // Publicar: gestor, administrador e login geral (022); o banco confere o acesso a cada funcionário.
   const canEdit = () => ['gestor', 'administrador', 'geral'].includes(ctx.state().role);
   const installed = () => ctx.state().schedule?.installed;
@@ -140,7 +146,7 @@ export function initGenerator(ctx) {
   }
 
   function renderEmpty() {
-    G.variants = [];
+    G.variants = []; notice();
     for (const id of ['#gGrid', '#gSummary', '#gCompare', '#gAlerts']) $(id).innerHTML = '';
     $('#gVariants').hidden = true; $('#gExport').disabled = true; $('#gPublish').disabled = true;
   }
@@ -205,11 +211,13 @@ export function initGenerator(ctx) {
   }
 
   // Regras que bloqueiam o ajuste manual: 7 dias seguidos de trabalho e mulher em 2 domingos seguidos.
-  const BLOCKING = new Set(['seguidos', 'domingo-mulher']);
-  const blocking = (result, id) => {
+  // Regras que só avisam na troca: 6 dias seguidos de trabalho e semana com 6 dias de trabalho.
+  const BLOCKING = new Set(['seguidos', 'domingo-mulher']), WARNING = new Set(['seis-seguidos', 'seis-dias']);
+  const issuesOf = (result, id, rules) => {
     const pi = result.employees.findIndex(x => x.id === id);
-    return pi < 0 ? [] : check(result).issues[pi].filter(x => BLOCKING.has(x.rule)).map(x => x.text);
+    return pi < 0 ? [] : check(result).issues[pi].filter(x => rules.has(x.rule)).map(x => x.text);
   };
+  const blocking = (result, id) => issuesOf(result, id, BLOCKING);
 
   // Clique na célula: alterna trabalho ↔ folga e refaz a escala. Se o resultado criar 7 dias seguidos de
   // trabalho ou 2 domingos seguidos para uma mulher, o ajuste é desfeito e aparece o motivo.
@@ -217,14 +225,21 @@ export function initGenerator(ctx) {
     const variant = G.variants[G.active]; if (!variant) return;
     const { result } = variant, pi = +cell.dataset.p, i = +cell.dataset.i, e = result.employees[pi], d = result.days[i];
     const keyMan = `${e.id}|${d.key}`, code = result.codes[pi][i], previous = G.man.get(keyMan);
-    const before = new Set(blocking(result, e.id));
+    const before = new Set(blocking(result, e.id)), warnedBefore = new Set(issuesOf(result, e.id, WARNING));
+    notice();
     if (G.man.has(keyMan)) G.man.delete(keyMan); else G.man.set(keyMan, isWork(code) ? 'F' : 'T');
     await generate();
     const now = G.variants[G.active]?.result, added = now ? blocking(now, e.id).filter(t => !before.has(t)) : [];
     if (added.length) {
       if (previous === undefined) G.man.delete(keyMan); else G.man.set(keyMan, previous);
       await generate();
-      message(`Ajuste bloqueado (${e.nome}): ${added.join('; ')}.`, true);
+      const text = `Ajuste bloqueado (${e.nome}): ${added.join('; ')}.`;
+      message(text, true); notice(text, 'erro'); ctx.toast(text);
+    } else if (now) {
+      const warned = issuesOf(now, e.id, WARNING).filter(t => !warnedBefore.has(t));
+      const text = `Atenção (${e.nome}): esta troca deixa ${warned.join('; ')}. Confira se é isso mesmo.`;
+      // Aviso também no rodapé da tela (some sozinho), visível mesmo com a grade rolada.
+      if (warned.length) { notice(text, 'aviso'); ctx.toast(text); $('#toast').style.background = '#b45f1b'; }
     }
     $(`#gGrid td[data-p="${pi}"][data-i="${i}"]`)?.focus();
   }
@@ -352,6 +367,7 @@ export function initGenerator(ctx) {
   $('#gOpsBox').addEventListener('change', ev => { const i = ev.target.dataset.op; if (i == null) return; G.ops[+i] = ev.target.checked ? 1 : 0; $('#gModel').value = 'custom'; });
   $('#gGenerate').onclick = generate;
   $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
+  $('#gNotice button').onclick = () => notice();
   $('#gExport').onclick = exportXlsx;
   $('#gPublish').onclick = publish;
   $('#gCycle').addEventListener('change', () => { G.man.clear(); G.compared = false; resetFrom(); renderEmpty(); message(''); });

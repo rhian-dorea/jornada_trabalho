@@ -45,7 +45,8 @@ test('operação contínua: mulher nunca em 2 domingos seguidos; homem folga um 
   for (const [year, month] of [[2027, 0], [2027, 1], [2027, 2]]) {
     const result = buildSchedule({ employees, year, month, ops: '1111111', minPerDay: 8 });
     const check = validateSchedule({ ...result, ops: '1111111', minPerDay: 8 });
-    assert.deepEqual(check.issues.flat(), [], `${year}-${month + 1}`);
+    // 6 dias seguidos atravessando a semana é permitido na 5×2 (só aviso).
+    assert.deepEqual(check.issues.flat().filter(x => x.rule !== 'seis-seguidos'), [], `${year}-${month + 1}`);
     assertWeekly(result);
   }
 });
@@ -109,7 +110,7 @@ test('histórico anterior evita 7 dias seguidos e 2 domingos seguidos na virada 
   const history = (_id, d) => d.getDate() >= 22 && d.getMonth() === 11 ? 'T' : '';
   const result = buildSchedule({ employees, year: 2027, month: 0, ops: '1111111', history });
   const check = validateSchedule({ ...result, ops: '1111111', history });
-  assert.deepEqual(check.issues.flat(), []);
+  assert.deepEqual(check.issues.flat().filter(x => x.rule !== 'seis-seguidos'), []);
   assert.equal(result.codes[0][6], 'F'); // domingo 03/01 obrigatório após domingo 27/12 trabalhado
 });
 
@@ -324,4 +325,22 @@ test('regime semanal: semana com 6 dias de trabalho já é erro (DSR e horas) e 
   const o = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days: old, codes: [['T', 'T', 'T', 'T', 'T', 'T', 'F']] });
   assert.deepEqual(o.issues[0].map(x => x.level + ':' + x.rule), ['aviso:seis-dias']);
   assert.equal(o.flags[0][0], 'seis');
+});
+
+test('6 dias seguidos de trabalho atravessando a semana: aviso e marcação; dentro da mesma semana, vale o da semana', () => {
+  setDsrPolicy();
+  // 04/01 a 17/01/2027. Quinta 07 a terça 12: 6 dias seguidos, com 2 folgas em cada semana.
+  const days = buildPeriodDays(new Date(2027, 0, 4), new Date(2027, 0, 17));
+  const row = s => [...s].map(c => c === 'T' ? 'T' : 'F');
+  const v = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [row('FFFTTTT' + 'TTFFTTT')] });
+  const six = v.issues[0].filter(x => x.rule === 'seis-seguidos');
+  assert.equal(six.length, 1); assert.equal(six[0].level, 'aviso'); assert.match(six[0].text, /07\/01 a 12\/01/);
+  assert.deepEqual(v.flags[0].slice(3, 9), ['seis', 'seis', 'seis', 'seis', 'seis', 'seis']);
+  assert.equal(v.flags[0][2], ''); assert.equal(v.flags[0][12], '');
+  assert.equal(errors(v).length, 0);
+  // 5 seguidos: nada. Histórico conta: 1 dia trabalhado antes da grade + 5 no início = 6.
+  assert.deepEqual(validateSchedule({ employees: [{ id: 'c', sexo: 'M' }], days, codes: [row('FFTTTTT' + 'FFTTTTT').map((c, i) => i === 13 ? 'F' : c)] }).issues[0].filter(x => x.rule === 'seis-seguidos'), []);
+  const hist = (_id, d) => d.getMonth() === 0 && d.getDate() === 3 ? 'T' : '';
+  const h = validateSchedule({ employees: [{ id: 'c', sexo: 'M' }], days, codes: [row('TTTTTFF' + 'FTTTTTF')], history: hist });
+  assert.match(h.issues[0].find(x => x.rule === 'seis-seguidos').text, /03\/01 a 08\/01/);
 });
