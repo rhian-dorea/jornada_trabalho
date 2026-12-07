@@ -107,8 +107,28 @@ export function horarioEm(index, funcionarioId, dataKey, regras = JORNADA_REGRAS
   return atual ? { ...atual, padrao: false } : { ...horarioPadrao(regras), vigenteDesde: null, padrao: true };
 }
 
-// Total de horas trabalhadas no dia: soma a jornada individual de quem está escalado para trabalhar.
-// Folga, feriado e dia sem lançamento não somam. O almoço nunca entra (a jornada já é só o tempo trabalhado).
-export function totalMinutosDia(funcionarios, trabalha, cargaDe) {
-  return funcionarios.reduce((total, funcionario) => trabalha(funcionario) ? total + cargaDe(funcionario) : total, 0);
+// Jornadas que valem entre duas datas (AAAA-MM-DD): a vigente no início e as que começam depois, até o fim.
+export function vigenciasNoPeriodo(index, funcionarioId, inicioKey, fimKey, regras = JORNADA_REGRAS) {
+  const lista = [horarioEm(index, funcionarioId, inicioKey, regras)];
+  for (const item of index?.get(funcionarioId) || []) {
+    if (item.vigenteDesde > inicioKey && item.vigenteDesde <= fimKey) lista.push({ ...item, padrao: false });
+  }
+  return lista;
+}
+
+const dataBR = k => k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4);
+// Colunas de jornada em texto (extrações e telas). Quando a jornada muda no período, mostra "08:00 → 08:24".
+export function colunasJornada(vigencias) {
+  const juntar = valores => valores.filter((v, i) => i === 0 || v !== valores[i - 1]).join(' → ');
+  const campo = f => juntar(vigencias.map(f));
+  const temAlmoco = h => h.almoco > 0 && Number.isInteger(h.inicioAlmoco);
+  return {
+    jornada: campo(h => formatHHMM(h.carga)),
+    almoco: campo(h => formatHHMM(h.almoco)),
+    entrada: campo(h => formatHHMM(h.entrada)),
+    inicioAlmoco: campo(h => temAlmoco(h) ? formatHHMM(h.inicioAlmoco) : '—'),
+    fimAlmoco: campo(h => temAlmoco(h) ? formatHHMM(h.inicioAlmoco + h.almoco) : '—'),
+    saida: campo(h => formatHHMM(h.entrada + h.carga + h.almoco)),
+    vigencia: campo(h => h.padrao ? 'Padrão' : 'desde ' + dataBR(h.vigenteDesde))
+  };
 }

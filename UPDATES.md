@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-07 — jornada nas extrações
+
+- Extrações .xlsx (Escala do ciclo, Resumo de DSR e Funcionários) com as colunas **Jornada, Almoço, Entrada, Início almoço, Término almoço, Saída e Vigência da jornada**, depois do Gestor. Quando a jornada muda dentro do ciclo, a célula mostra "08:00 → 08:24"; a lista de funcionários traz a jornada vigente hoje.
+- Aba **Tabela**: removida a linha "Total de horas do dia". A coluna JORNADA continua e, ao passar o mouse, mostra entrada, almoço, saída e vigência.
+- `vigenciasNoPeriodo` e `colunasJornada` em `js/jornada-horario.js` (usadas pela Tabela e pelas extrações); testes atualizados (99 aprovados).
+
 ## 2026-12-07 — jornada de horário
 
 - Nova tela **Jornada** (todos os perfis): jornada diária, duração do almoço, entrada e início do almoço; término do almoço e saída calculados automaticamente a cada alteração (saída = entrada + jornada + almoço; o almoço não conta como hora trabalhada). Padrão editável de 08:24 de jornada e 02:00 de almoço.

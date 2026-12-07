@@ -83,6 +83,27 @@ test('lista de funcionários com situação e sem campos vazios como undefined',
   assert.deepEqual(sheet.rows[1], ['', 'Beto Lima', 'M', 'Analista', 'SETOR A', '', '', 'Desativado']);
 });
 
+test('colunas de jornada nas três extrações, depois do gestor', () => {
+  const hours = { jornada: '08:00 → 08:24', almoco: '02:00', entrada: '08:00', inicioAlmoco: '12:00', fimAlmoco: '14:00', saida: '18:00 → 18:24', vigencia: 'Padrão → desde 04/01/2027' };
+  const hoursOf = () => hours;
+  const expected = ['Jornada', 'Almoço', 'Entrada', 'Início almoço', 'Término almoço', 'Saída', 'Vigência da jornada'];
+  const values = Object.values(hours);
+  const schedule = cycleScheduleSheet({ cycle, employees: [ana], codeAt: () => 'T', dsrOf: () => ({ granted: 9, label: '9 no ciclo', missing: 0 }), hoursOf });
+  assertShape(schedule);
+  assert.deepEqual(headersOf(schedule).slice(5, 13), [...expected, 'Ciclo']);
+  assert.deepEqual(schedule.rows[0].slice(5, 12), values);
+  assert.equal(headersOf(schedule)[13], 'Q 16/12');
+  const [summary] = dsrSummarySheets({ cycle, motiveAt: () => '', hoursOf, entries: [{ employee: ana, summary: { worked: 1, notWorked: 0, holidayOff: 0 },
+    dsr: { granted: 9, label: '9 no ciclo', missing: 0, compliant: true, goalMissing: 0 }, dsrDates: [], holidays: [] }] });
+  assertShape(summary);
+  assert.deepEqual(headersOf(summary).slice(7, 15), [...expected, 'Ciclo']);
+  assert.deepEqual(summary.rows[0].slice(7, 14), values);
+  const list = employeesSheet([ana, beto], hoursOf);
+  assertShape(list);
+  assert.deepEqual(headersOf(list).slice(7), [...expected, 'Situação']);
+  assert.deepEqual(list.rows[1].slice(7), [...values, 'Desativado']);
+});
+
 test('nome do arquivo sem acentos nem caracteres inválidos', () => {
   assert.equal(safeFileName('resumo_dsr_2026-12-16_a_2027-01-15'), 'resumo_dsr_2026-12-16_a_2027-01-15');
   assert.equal(safeFileName('Funcionários / Março: ação'), 'Funcionarios_Marco_acao');
