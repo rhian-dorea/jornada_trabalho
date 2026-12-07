@@ -9,6 +9,22 @@
 - Aba **Tabela**: coluna **JORNADA** (HH:mm) e linha **Total de horas do dia**, que soma a jornada vigente de cada pessoa escalada para trabalhar; folga não soma.
 - Migração 021 (`horarios_jornada`, `salvar_horario_jornada`, `remover_horario_jornada`), `021_rollback.sql`, `verificar_migracoes.sql` com a 021 e `tests/horario_jornada.sql` novo. `tests/jornada-horario.test.mjs` novo (13 testes); 91 testes JavaScript aprovados.
 
+## 2026-12-07 — filtro de DSR, pendentes primeiro e mensal sem cores de fundo
+
+- Página de escalas: filtro **DSR** (todos, falta ajustar o DSR, DSR em dia), com a contagem de cada grupo no ciclo exibido. Soma-se aos filtros de gestor e de funcionário, vale para Tabela, Mensal, Semanal, resumo, avisos e extrações, e é zerado por **Limpar filtros**. "Falta ajustar" é o mesmo critério da coluna Faltam e da "Situação DSR: Pendente" do resumo.
+- Aba **Tabela**: quem ainda tem DSR a ajustar no ciclo aparece sempre primeiro, com o nome em vermelho e uma barra à esquerda; depois quem está em dia, em ordem alfabética. A extração Escala do ciclo e o Resumo de DSR saem na mesma ordem.
+- Visão mensal: as células dos dias ficam com o fundo normal (branco), sem tom de ciclo, fim de semana, feriado ou mês vizinho. Faixa do ciclo e etiquetas continuam.
+
+## 2026-12-07 — extrações em .xlsx
+
+- Página de escalas: menu **Extrair .xlsx** com duas planilhas do ciclo exibido (Tabela e Mensal: ciclo que começa no mês; Semanal: ciclo da semana), respeitando os filtros de gestor e de funcionário:
+  - **Escala do ciclo:** Matrícula, Funcionário, Sexo, Setor, Gestor, Ciclo, um dia por coluna com o código da Tabela (T, F, FE) e DSR do ciclo (concedidos, mínimo e faltam). No descanso obrigatório (⛔ na tela), a célula traz o motivo escrito em vermelho, como "7º dia seguido" ou "2 domingos seguidos".
+  - **Resumo de DSR:** as colunas da análise individual, mais as abas Datas de DSR e Feriados.
+- Tela Funcionários: **Exportar lista (.xlsx)** com a busca e a situação escolhidas.
+- Cada aba sai como tabela do Excel (filtro, listras, cabeçalho e nome congelados, células coloridas pela situação), com título, filtros aplicados e data/autor da extração. Usa ExcelJS 4.4.0 (CDN com SRI), carregado só ao extrair.
+- Disponível para administrador, gestor, gerente e geral; o perfil funcionário não vê as extrações. Os dados são os que o login já enxerga (RLS).
+- `tests/extracoes.test.mjs` novo.
+
 ## 2026-12-04 — login gerente e Tabela como visão principal
 
 - Migração 020: perfil `gerente`, que consulta todos os setores e gestores sem gravar nada (escala, cadastro, gestor e importação recusam o perfil). Script `criar_login_gerente.sql`; `verificar_migracoes.sql` com a 020; `tests/login_gerente.sql` novo. Testes SQL de 014 a 020 aprovados em PostgreSQL 17 descartável.

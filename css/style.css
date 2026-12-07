@@ -820,6 +820,27 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 @media (max-width: 760px) { .schedule-filters { justify-content: flex-start; width: 100%; } .emp-filter-text { flex: 1 1 100%; width: auto; } }
 @media (max-width: 520px) { .ef-panel { width: min(340px, 90vw); } }
 
+/* Extrações (.xlsx) na página de escalas */
+.extract-menu summary { border-color: var(--navy); }
+.ex-list { min-width: 320px; gap: 4px; }
+.ex-list button { display: grid; gap: 2px; width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--navy); text-align: left; cursor: pointer; }
+.ex-list button:hover, .ex-list button:focus-visible { border-color: var(--bd); background: var(--soft); }
+.ex-list button:disabled { opacity: .55; cursor: progress; }
+.ex-list button b { font-size: 13px; }
+.ex-list button small { color: var(--mut); font-size: 11.5px; font-weight: 500; }
+.ex-list .ex-note { margin: 4px 2px 0; padding-top: 6px; border-top: 1px solid var(--bd); color: var(--mut); font-size: 11.5px; }
+
+/* Visão mensal: todas as células do dia com o fundo normal (branco), sem tom de ciclo, fim de semana,
+   feriado ou mês vizinho. Ciclo e feriado continuam indicados pela faixa no topo e pelas etiquetas. */
+.cal .d, .cal .d.o, .cal .d.s, .cal .d.weekend, .cal .d.holiday-day, .cal .d.cyc-a, .cal .d.cyc-b,
+[data-theme="dark"] .cal .d.o { background: var(--card); }
+.cal .d:is(:hover, :focus-visible) { background: var(--soft); }
+
+/* Filtro de DSR e linhas da Tabela com DSR a ajustar (aparecem primeiro) */
+.dsr-filter { width: auto; margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 650; color: var(--navy); }
+.dsr-filter.on { border-color: var(--dg); color: var(--dg); background: var(--dgb); }
+.cycle-sheet tbody tr.dsr-pending th.nm { box-shadow: inset 3px 0 0 var(--dg); color: var(--dg); }
+
 /* Jornada de horário (migração 021): tela Jornada e coluna JORNADA da Tabela do ciclo. */
 @media (min-width: 1001px) { .hours-layout { grid-template-columns: minmax(0, 1.5fr) minmax(330px, .85fr); } }
 .hours-filters { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
