@@ -887,7 +887,4 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .cycle-sheet .jr-col { width: 52px; min-width: 52px; padding: 0 4px; text-align: center; color: var(--navy); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cycle-sheet td.jr-col.std { color: var(--mut); font-weight: 650; }
 .cycle-sheet td.jr-col.over { background: var(--warn-bg); color: var(--warn); }
-.cycle-sheet tfoot th, .cycle-sheet tfoot td { position: sticky; top: auto; bottom: 0; z-index: 3; border-top: 2px solid var(--navy2); background: var(--soft); color: var(--navy); font-weight: 800; }
-.cycle-sheet tfoot th.nm { left: 0; z-index: 6; font-size: 11px; letter-spacing: 0; text-transform: none; }
-.cycle-sheet tfoot td.tot { min-width: 30px; padding: 0 1px; font-size: 8.5px; letter-spacing: -.02em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 520px) { .hours-filters { grid-template-columns: minmax(0, 1fr); } }

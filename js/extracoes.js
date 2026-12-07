@@ -26,27 +26,34 @@ const REST_TONE = ['FEE2E2', 'B91C1C'];
 const STATUS_TONES = Object.freeze({ 'Em dia': ['DCFCE7', '166534'], Pendente: ['FEF3C7', '92400E'] });
 const ACTIVE_TONES = Object.freeze({ Ativo: ['DCFCE7', '166534'], Desativado: ['F1F5F9', '64748B'] });
 
+// Colunas da jornada de horário (migração 021). hoursOf(e) devolve colunasJornada() de jornada-horario.js;
+// sem hoursOf, as colunas não entram (extração sem a jornada carregada).
+const HOURS_FIELDS = [['Jornada', 'jornada', 11], ['Almoço', 'almoco', 9], ['Entrada', 'entrada', 9], ['Início almoço', 'inicioAlmoco', 10],
+  ['Término almoço', 'fimAlmoco', 10], ['Saída', 'saida', 9], ['Vigência da jornada', 'vigencia', 18]];
+const hoursColumns = hoursOf => hoursOf ? HOURS_FIELDS.map(([header, , width]) => ({ header, width, center: true, wrap: true })) : [];
+const hoursCells = (hoursOf, e) => { if (!hoursOf) return []; const h = hoursOf(e) || {}; return HOURS_FIELDS.map(([, field]) => h[field] ?? ''); };
+
 /**
  * Escala do ciclo (aba Tabela): matrícula, funcionário, sexo, setor, gestor, ciclo, um dia por coluna e DSR do ciclo.
  * Cada dia traz T, F ou FE; no descanso obrigatório (⛔ na tela), codeAt devolve o motivo por extenso.
  */
-export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf }) {
+export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf, hoursOf }) {
   const days = cycleDays(cycle), label = cycleLabel(cycle);
   const columns = [
     { header: 'Matrícula', width: 13 }, { header: 'Funcionário', width: 36 }, { header: 'Sexo', width: 7, center: true },
-    { header: 'Setor', width: 34 }, { header: 'Gestor', width: 28 }, { header: 'Ciclo', width: 25 },
+    { header: 'Setor', width: 34 }, { header: 'Gestor', width: 28 }, ...hoursColumns(hoursOf), { header: 'Ciclo', width: 25 },
     ...days.map(d => ({ header: `${SHEET_WEEKDAY[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`, width: 11, center: true, wrap: true, tones: CODE_TONES, otherTone: REST_TONE })),
     { header: 'DSR ciclo', width: 11, center: true }, { header: 'Mínimo DSR', width: 15, center: true }, { header: 'Faltam', width: 9, center: true }
   ];
   const rows = employees.map(e => {
     const dsr = dsrOf(e);
-    return [e.matricula || '', e.name, e.sex || '', e.equipe || '', e.gestor || '', label, ...days.map(d => codeAt(e, d) || ''), dsr.granted, dsr.label, dsr.missing];
+    return [e.matricula || '', e.name, e.sex || '', e.equipe || '', e.gestor || '', ...hoursCells(hoursOf, e), label, ...days.map(d => codeAt(e, d) || ''), dsr.granted, dsr.label, dsr.missing];
   });
   return { name: 'Escala do ciclo', columns, rows, freeze: 2 };
 }
 
 /** Resumo de DSR do ciclo (mesmas colunas da análise individual) e as datas que compõem cada total. */
-export function dsrSummarySheets({ cycle, entries, motiveAt }) {
+export function dsrSummarySheets({ cycle, entries, motiveAt, hoursOf }) {
   const label = cycleLabel(cycle);
   const person = e => [e.matricula || '', e.name];
   const summary = {
@@ -54,13 +61,13 @@ export function dsrSummarySheets({ cycle, entries, motiveAt }) {
     columns: [
       { header: 'Matrícula', width: 13 }, { header: 'Funcionário', width: 36 }, { header: 'Sexo', width: 7, center: true },
       { header: 'Cargo', width: 18 }, { header: 'Setor', width: 34 }, { header: 'Município', width: 20 }, { header: 'Gestor', width: 28 },
-      { header: 'Ciclo', width: 25 }, { header: 'Trabalhou', width: 11, center: true }, { header: 'Não trabalhou', width: 14, center: true },
+      ...hoursColumns(hoursOf), { header: 'Ciclo', width: 25 }, { header: 'Trabalhou', width: 11, center: true }, { header: 'Não trabalhou', width: 14, center: true },
       { header: 'DSR', width: 8, center: true }, { header: 'Mínimo DSR', width: 15, center: true }, { header: 'Faltam', width: 9, center: true },
       { header: 'Feriados sem trabalho', width: 12, center: true }, { header: 'Situação DSR', width: 14, center: true, tones: STATUS_TONES },
       { header: 'Meta da empresa (faltam)', width: 14, center: true }
     ],
     rows: entries.map(({ employee: e, summary: s, dsr }) => [
-      ...person(e), e.sex || '', e.role || '', e.equipe || '', e.municipio || '', e.gestor || '', label,
+      ...person(e), e.sex || '', e.role || '', e.equipe || '', e.municipio || '', e.gestor || '', ...hoursCells(hoursOf, e), label,
       s.worked, s.notWorked, dsr.granted, dsr.label, dsr.missing, s.holidayOff, dsr.compliant ? 'Em dia' : 'Pendente', dsr.goalMissing || 0
     ])
   };
@@ -80,15 +87,15 @@ export function dsrSummarySheets({ cycle, entries, motiveAt }) {
   return [summary, dates, holidays];
 }
 
-/** Lista de funcionários da tela Funcionários (com a busca e a situação escolhidas). */
-export function employeesSheet(employees) {
+/** Lista de funcionários da tela Funcionários (com a busca e a situação escolhidas) e a jornada vigente hoje. */
+export function employeesSheet(employees, hoursOf) {
   return {
     name: 'Funcionários', freeze: 2,
     columns: [{ header: 'Matrícula', width: 13 }, { header: 'Funcionário', width: 36 }, { header: 'Sexo', width: 7, center: true },
       { header: 'Cargo', width: 18 }, { header: 'Setor', width: 40 }, { header: 'Município', width: 20 }, { header: 'Gestor', width: 30 },
-      { header: 'Situação', width: 12, center: true, tones: ACTIVE_TONES }],
+      ...hoursColumns(hoursOf), { header: 'Situação', width: 12, center: true, tones: ACTIVE_TONES }],
     rows: employees.map(e => [e.matricula || '', e.name, e.sex || '', e.role || '', e.equipe || '', e.municipio || '', e.gestor || '',
-      e.ativo ? 'Ativo' : 'Desativado'])
+      ...hoursCells(hoursOf, e), e.ativo ? 'Ativo' : 'Desativado'])
   };
 }
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   JORNADA_REGRAS, AVISO_LIMITE_5X2, parseHHMM, formatHHMM, horarioPadrao, calcularHorario,
-  validarHorario, indexarHorarios, horarioEm, totalMinutosDia
+  validarHorario, indexarHorarios, horarioEm, vigenciasNoPeriodo, colunasJornada
 } from '../js/jornada-horario.js';
 
 const h = (carga, almoco, entrada, inicioAlmoco) =>
@@ -115,16 +115,23 @@ test('vigência: a jornada nova só vale da data em diante e o histórico contin
   assert.equal(horarioEm(index, 'bia', '2027-03-01').padrao, true);
 });
 
-test('total de horas do dia usa a jornada de cada pessoa escalada e ignora folga', () => {
-  const jornada = { A: parseHHMM('08:24'), B: parseHHMM('08:00'), C: parseHHMM('08:24') };
-  const escala = {
-    segunda: { A: 'T', B: 'T', C: 'T' },
-    terca: { A: 'T', B: 'F', C: 'T' },
-    quarta: { A: 'F', B: 'T', C: 'T' }
-  };
-  const total = dia => formatHHMM(totalMinutosDia(['A', 'B', 'C'], f => escala[dia][f] === 'T', f => jornada[f]));
-  assert.equal(total('segunda'), '24:48');
-  assert.equal(total('terca'), '16:48');
-  assert.equal(total('quarta'), '16:24');
-  assert.equal(formatHHMM(totalMinutosDia(['A'], () => false, () => 504)), '00:00');
+test('colunas de jornada do período: padrão, vigência própria e mudança no meio do ciclo', () => {
+  const index = indexarHorarios([
+    { id: 'a', funcionario_id: 'ana', vigente_desde: '2026-12-01', carga_min: 480, almoco_min: 120, entrada_min: 480, inicio_almoco_min: 720 },
+    { id: 'b', funcionario_id: 'ana', vigente_desde: '2027-01-04', carga_min: 504, almoco_min: 60, entrada_min: 420, inicio_almoco_min: 720 },
+    { id: 'c', funcionario_id: 'ana', vigente_desde: '2027-02-01', carga_min: 360, almoco_min: 15, entrada_min: 480, inicio_almoco_min: 600 }
+  ]);
+  assert.deepEqual(colunasJornada(vigenciasNoPeriodo(index, 'bia', '2026-12-16', '2027-01-15')), {
+    jornada: '08:24', almoco: '02:00', entrada: '08:00', inicioAlmoco: '12:00', fimAlmoco: '14:00', saida: '18:24', vigencia: 'Padrão'
+  });
+  const ciclo = vigenciasNoPeriodo(index, 'ana', '2026-12-16', '2027-01-15');
+  assert.deepEqual(ciclo.map(h => h.vigenteDesde), ['2026-12-01', '2027-01-04']);
+  assert.deepEqual(colunasJornada(ciclo), {
+    jornada: '08:00 → 08:24', almoco: '02:00 → 01:00', entrada: '08:00 → 07:00', inicioAlmoco: '12:00',
+    fimAlmoco: '14:00 → 13:00', saida: '18:00 → 16:24', vigencia: 'desde 01/12/2026 → desde 04/01/2027'
+  });
+  assert.equal(colunasJornada(vigenciasNoPeriodo(index, 'ana', '2027-01-20', '2027-01-20')).jornada, '08:24');
+  const curta = colunasJornada([{ carga: 240, almoco: 0, entrada: 480, inicioAlmoco: null, padrao: false, vigenteDesde: '2027-03-01' }]);
+  assert.equal(curta.inicioAlmoco, '—');
+  assert.equal(curta.saida, '12:00');
 });

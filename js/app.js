@@ -8,9 +8,9 @@ import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyD
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
 import { initGenerator } from './generator-page.js?v=jornada-horario';
-import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=extracoes-2';
-import { JORNADA_REGRAS, AVISO_LIMITE_5X2, formatHHMM, indexarHorarios, horarioEm, totalMinutosDia } from './jornada-horario.js?v=jornada-horario';
-import { initHoursPage } from './jornada-page.js?v=jornada-horario';
+import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
+import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
+import { initHoursPage } from './jornada-page.js?v=jornada-extracao';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -86,13 +86,12 @@ const SHEET_WD=['D','S','T','Q','Q','S','S'];
 const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'F',h:'FE',blocked:'⛔',z:''};
 const CELL_SHORT={t:'Trabalho',f:'Folga',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
 // Jornada de horário (021): a vigente em cada dia; sem cadastro, o padrão. Nova vigência não muda dias anteriores.
-const workMinutes=(e,d)=>horarioEm(S.hours,e.id,key(d)).carga;
+const hoursIn=(e,from,to)=>vigenciasNoPeriodo(S.hours,e.id,key(from),key(to));
+const hoursColumnsIn=(from,to)=>e=>colunasJornada(hoursIn(e,from,to));
 function journeyCell(e,days){
-  const spans=[];
-  for(const d of days){const h=horarioEm(S.hours,e.id,key(d));if(!spans.length||spans.at(-1).carga!==h.carga)spans.push({carga:h.carga,from:d,padrao:h.padrao})}
-  const over=spans.some(x=>x.carga>JORNADA_REGRAS.limite5x2);
-  const title=spans.length>1?spans.map(x=>formatHHMM(x.carga)+' desde '+fd(x.from)).join(' · '):spans[0]?.padrao?'Jornada padrão':'Jornada cadastrada';
-  return '<td class="jr-col'+(over?' over':'')+(spans.every(x=>x.padrao)?' std':'')+'" title="'+esc(title+(over?' · '+AVISO_LIMITE_5X2:''))+'">'+spans.map(x=>formatHHMM(x.carga)).join(' → ')+'</td>';
+  const spans=hoursIn(e,days[0],days.at(-1)),cols=colunasJornada(spans),over=spans.some(x=>x.carga>JORNADA_REGRAS.limite5x2);
+  const title='Jornada '+cols.jornada+' · almoço '+cols.inicioAlmoco+'–'+cols.fimAlmoco+' · '+cols.entrada+' às '+cols.saida+' · '+cols.vigencia;
+  return '<td class="jr-col'+(over?' over':'')+(spans.every(x=>x.padrao)?' std':'')+'" title="'+esc(title+(over?' · '+AVISO_LIMITE_5X2:''))+'">'+esc(cols.jornada)+'</td>';
 }
 // Filtro por gestor na página de escalas (gerente e geral): vazio = todos; '' = funcionários sem gestor.
 const canFilterManagers=()=>(role==='gerente'||role==='geral')&&Boolean(S.managers);
@@ -241,18 +240,18 @@ const EXTRACTIONS={
     const cycle=extractCycle();
     return{file:'escala_ciclo_'+isoDate(cycle.start)+'_a_'+isoDate(cycle.end),title:'Escala do ciclo '+cycleLabel(cycle),
       info:['Legenda: T Trabalho · F Folga · FE Feriado não trabalhado · texto em vermelho = descanso obrigatório e o motivo (ex.: 7º dia seguido, 2 domingos seguidos) · vazio = sem lançamento'],
-      sheets:[cycleScheduleSheet({cycle,employees:cycleEmps(cycle),codeAt:extractCode,dsrOf:e=>cycleAnalysis(e,cycle).dsr})]};
+      sheets:[cycleScheduleSheet({cycle,employees:cycleEmps(cycle),codeAt:extractCode,dsrOf:e=>cycleAnalysis(e,cycle).dsr,hoursOf:hoursColumnsIn(cycle.start,cycle.end)})]};
   },
   dsr(){
     const cycle=extractCycle();
     const entries=cycleEmps(cycle).map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
     return{file:'resumo_dsr_'+isoDate(cycle.start)+'_a_'+isoDate(cycle.end),title:'Resumo de DSR · ciclo '+cycleLabel(cycle),
       info:['Feriados não contam como DSR. A regra legal é 2 DSR em cada semana de segunda a domingo; o mínimo do ciclo segue a configuração da empresa.'],
-      sheets:dsrSummarySheets({cycle,entries,motiveAt:(e,d)=>restReasonsOn(e,d).map(r=>r.short).join(' · ')})};
+      sheets:dsrSummarySheets({cycle,entries,motiveAt:(e,d)=>restReasonsOn(e,d).map(r=>r.short).join(' · '),hoursOf:hoursColumnsIn(cycle.start,cycle.end)})};
   },
   employees(){
     const status=$('#empStatus').selectedOptions[0]?.textContent||'',query=$('#empSearch').value.trim();
-    return{file:'funcionarios',title:'Funcionários',info:['Situação: '+status+(query?' · Busca: "'+query+'"':'')],sheets:[employeesSheet(employeesShown())],employeeFilters:true};
+    return{file:'funcionarios',title:'Funcionários',info:['Situação: '+status+(query?' · Busca: "'+query+'"':'')],sheets:[employeesSheet(employeesShown(),hoursColumnsIn(today(),today()))],employeeFilters:true};
   }
 };
 async function runExtraction(kind){
@@ -331,14 +330,7 @@ function render(){
         h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
       h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+cycleTarget:'')+'</td></tr>';
     });
-    // Total de horas do dia: soma a jornada vigente de cada pessoa escalada para trabalhar; folga não soma.
-    if(tEmps.length){
-      h+='</tbody><tfoot><tr class="hours-total"><th scope="row" class="nm" title="Soma da jornada de quem trabalha no dia (sem o almoço)">Total de horas do dia</th><td class="sx-col"></td><td class="jr-col"></td>';
-      days.forEach(d=>{const working=tEmps.filter(e=>W(e.id,d)),total=totalMinutosDia(working,()=>true,e=>workMinutes(e,d));
-        h+='<td class="tot'+colCss(d)+'" title="'+esc(fd(d)+' · '+working.length+' trabalhando · '+formatHHMM(total))+'">'+(total?formatHHMM(total):'—')+'</td>'});
-      h+='<td class="dsr-col"></td></tr></tfoot></table></div>';
-      $('#view').innerHTML=h;
-    }else $('#view').innerHTML=h+'</tbody></table></div>';
+    $('#view').innerHTML=h+'</tbody></table></div>';
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
