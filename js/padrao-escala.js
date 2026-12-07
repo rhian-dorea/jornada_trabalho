@@ -1,8 +1,8 @@
 // Padrão de escala por funcionário (migração 023): dias da semana em que a pessoa trabalha.
 // Módulo puro (sem banco nem DOM): valida o padrão e o projeta nos ciclos seguintes,
 // preenchendo só os dias sem lançamento e respeitando as regras da escala.
-import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO } from './scheduler.js?v=aviso-6-seguidos';
-import { CHANGE_DATE, cycleFor, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
+import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO } from './scheduler.js?v=dsr-ciclo';
+import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
 // Índice 0 = segunda ... 6 = domingo (mesma convenção do gerador).
@@ -79,13 +79,14 @@ function trabalhaNoDia(padrao, d) {
   return (typeof padrao === 'string' ? padrao : padrao.semanas[semanaDoRodizio(padrao, d.date)])[d.dow] === '1';
 }
 
-// Confere o rodízio: no máximo 5 dias por semana, ao menos 1 dia no total e nunca mais de 6 dias seguidos,
-// inclusive da última semana para a primeira (o rodízio recomeça). 6 seguidos é só aviso.
-export function validarRodizio(semanas, regras = PADRAO_REGRAS) {
+// Confere o rodízio: no máximo 5 dias por semana (só na regra semanal; no regime por ciclo a semana pode ter 6),
+// ao menos 1 dia no total e nunca mais de 6 dias seguidos, inclusive da última semana para a primeira
+// (o rodízio recomeça). 6 seguidos é só aviso. O mínimo de DSR do ciclo é conferido na projeção.
+export function validarRodizio(semanas, regras = PADRAO_REGRAS, policy = getDsrPolicy()) {
   const erros = [], avisos = [];
   if (!Array.isArray(semanas) || !semanas.length || semanas.some(s => !normalizarDias(s))) return { erros: ['Marque os dias de trabalho de cada semana.'], avisos };
   semanas.forEach((s, i) => {
-    if (diasTrabalho(s) > regras.maxDiasTrabalho) erros.push('Semana ' + (i + 1) + ': no máximo ' + regras.maxDiasTrabalho + ' dias de trabalho (a escala 5×2 exige ' + regras.dsrPorSemana + ' DSR em cada semana).');
+    if (policy.regime === 'semanal' && diasTrabalho(s) > regras.maxDiasTrabalho) erros.push('Semana ' + (i + 1) + ': no máximo ' + regras.maxDiasTrabalho + ' dias de trabalho (a escala 5×2 exige ' + regras.dsrPorSemana + ' DSR em cada semana).');
   });
   if (!semanas.some(s => diasTrabalho(s) > 0)) erros.push('Marque ao menos 1 dia de trabalho.');
   // Sequências de trabalho no rodízio repetido (duas voltas cobrem a passagem da última para a primeira semana).
@@ -161,6 +162,22 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
         if (!idx.length) continue;
         let dsr = idx.filter(i => row[i] === 'F').length;
         while (dsr < PADRAO_REGRAS.dsrPorSemana) {
+          const cand = idx.filter(i => mine[i] && row[i] === 'T');
+          if (!cand.length) break;
+          const dist = i => Math.min(...idx.filter(j => !isWork(row[j])).map(j => Math.abs(j - i)), 7);
+          cand.sort((a, b) => dist(a) - dist(b) || b - a);
+          row[cand[0]] = 'F'; dsr++; adj.semanas++;
+        }
+      }
+    }
+    // Regime por ciclo (sem mínimo por semana): cada ciclo inteiro da grade precisa de ⌈dias × 2 ÷ 7⌉ DSR.
+    // Falta folga: o dia de trabalho preenchido mais próximo das folgas vira folga.
+    if (policy.regime === 'ciclo') {
+      for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(new Date(c.end.getFullYear(), c.end.getMonth(), c.end.getDate() + 1), policy.cycleStartDay)) {
+        if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
+        const idx = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
+        let dsr = idx.filter(i => row[i] === 'F').length;
+        while (dsr < cycleDsrTarget(c.start, c.end)) {
           const cand = idx.filter(i => mine[i] && row[i] === 'T');
           if (!cand.length) break;
           const dist = i => Math.min(...idx.filter(j => !isWork(row[j])).map(j => Math.abs(j - i)), 7);

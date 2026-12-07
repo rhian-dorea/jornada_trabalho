@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020; a jornada de horário, a 021; o login geral alterando escalas, a 022; o padrão de escala, a **023**. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
+> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020; a jornada de horário, a 021; o login geral alterando escalas, a 022; o padrão de escala, a **023**; o DSR por ciclo (9 no ciclo, sem mínimo por semana), a **024**. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -69,6 +69,7 @@ Sem acordo ou convenção coletiva, a partir de 16/12/2026 vale a **Portaria MTE
 | Configuração | Exigência | Quando usar |
 | --- | --- | --- |
 | `regime_dsr = semanal` (padrão) | 2 DSR em cada semana de segunda a domingo; na semana de 14 a 20/12/2026, entre 16 e 20/12 | Sem ACT/CCT |
+| `regime_dsr = ciclo` (migração 024) | ⌈dias do ciclo × 2 ÷ 7⌉ DSR no ciclo de 16 a 15 (31 dias → 9), em qualquer dia, sem mínimo por semana | Decisão da empresa |
 | `regime_dsr = compensatorio` | Média mensal: dias × 2 ÷ 7, arredondado para cima (8 ou 9); dezembro/2026 1 + 1 + 5 | Somente com ACT/CCT (art. 4º, §§ 3º e 4º) |
 | `meta_dez_2026 = aviso` (padrão), `obrigatoria` ou `off` | Meta interna de 1 + 1 + 5 DSR em dezembro/2026, por cima da regra semanal | Política da empresa; a Portaria não tem regra proporcional |
 

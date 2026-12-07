@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-07 — DSR por ciclo: 9 no ciclo, em qualquer dia (migração 024)
+
+- Novo regime **por ciclo** (`regime_dsr = ciclo`), ligado pela migração 024: sai a exigência de 2 DSR em cada semana. Cada ciclo de 16 a 15 precisa de **⌈dias do ciclo × 2 ÷ 7⌉ DSR** (31 dias → **9**; 28 dias → 8), em qualquer dia do ciclo. A semana pode ter 6 dias de trabalho; 7 dias seguidos continua bloqueado.
+- Exemplo: no ciclo 16/01 a 15/02/2027, quem tem 10 DSR pode trabalhar numa das folgas (fica com 9). Tirar mais uma (ficaria com 8) é bloqueado com a mensagem "o ciclo de … precisa de 9 DSR".
+- Escalas, Gerar escala (conferência e geração), Padrão e Dias fixos seguem o mesmo regime. Semana acima de 42h vira aviso, e não erro, nesse regime.
+- **Aplicar no Supabase:** `sql/024_dsr_ciclo.sql` no SQL Editor (desfazer: `sql/024_rollback.sql`). Sem a 024, o site continua na regra semanal.
+
 ## 2026-12-07 — Dias fixos: ciclo inteiro e até 12 ciclos
 
 - Nos **Dias fixos** (página Escalas), além de **Mesma semana sempre**, há o tipo **Ciclo inteiro (rodízio de semanas)**: uma grade com as semanas do ciclo (segunda a domingo), marcando Trabalho/Folga dia a dia. Depois da última semana o rodízio volta para a primeira e continua nos meses seguintes, mantendo o dia da semana.

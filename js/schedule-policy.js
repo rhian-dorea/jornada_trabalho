@@ -5,6 +5,8 @@ export const uses5x2 = date => date >= CHANGE_DATE;
 
 // Sem ACT/CCT: 'semanal' (Portaria MTE 2.041/2026, art. 4º, § 1º).
 // 'compensatorio' só com convenção ou acordo coletivo (art. 4º, §§ 3º e 4º).
+// 'ciclo' (política da empresa, migração 024): sem mínimo por semana; cada ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR
+// em quaisquer dias dele (31 dias → 9). Continua proibido trabalhar 7 dias seguidos.
 // metaDez: meta interna 1+1+5 de dezembro/2026 — 'obrigatoria', 'aviso' ou 'off'.
 // cycleStartDay: dia em que começa o ciclo da escala (16 → ciclo de 16 a 15 do mês seguinte; 1 → mês do calendário).
 // cycleDsr: 'exato' = cada pessoa fecha o ciclo com ⌈dias × 2 ÷ 7⌉ DSR (política da empresa); 'livre' = só a regra semanal.
@@ -13,7 +15,7 @@ export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso
 export function normalizePolicy(value = {}) {
   const minutes = Number(value.jornadaMin), cycle = Number(value.cycleStartDay);
   return {
-    regime: value.regime === 'compensatorio' ? 'compensatorio' : 'semanal',
+    regime: ['compensatorio', 'ciclo'].includes(value.regime) ? value.regime : 'semanal',
     metaDez: ['obrigatoria', 'aviso', 'off'].includes(value.metaDez) ? value.metaDez : DEFAULT_POLICY.metaDez,
     comercio: value.comercio === true || value.comercio === 'true',
     jornadaMin: Number.isInteger(minutes) && minutes >= 240 && minutes <= 600 ? minutes : DEFAULT_POLICY.jornadaMin,
@@ -106,6 +108,15 @@ export function periodRanges(start, end, kind = 'enforced', current = policy) {
 // DSR do ciclo pela fórmula da Portaria aplicada aos dias do ciclo: ⌈dias × 2 ÷ 7⌉ (31 dias → 9).
 export const cycleDsrTarget = (start, end) =>
   Math.ceil((Math.round((end - start) / 86400000) + 1) * 2 / 7);
-// Alvo exato do ciclo em uso: só com dsr_ciclo = exato e em ciclos da nova escala (a partir de 16/12/2026).
+// Alvo do ciclo em uso: com dsr_ciclo = exato ou no regime por ciclo, em ciclos da nova escala (a partir de 16/12/2026).
 export const activeCycleTarget = (start, end, current = policy) =>
-  current.cycleDsr === 'exato' && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : null;
+  (current.cycleDsr === 'exato' || current.regime === 'ciclo') && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : null;
+
+// Regime por ciclo: mínimo de DSR do ciclo que contém a data (0 fora do regime ou antes de 16/12/2026).
+export function cycleRequirement(date, current = policy) {
+  const { start, end } = cycleFor(date, current.cycleStartDay);
+  const dates = [];
+  for (let d = start; d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) dates.push(d);
+  const required = current.regime === 'ciclo' && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : 0;
+  return { start, end, required, dates };
+}
