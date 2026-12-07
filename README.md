@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
+> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020; a jornada de horário, a **021**. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -26,9 +26,10 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 - **Feriados:** somente nacionais, com nome e fundo próprio. Sábados e domingos recebem destaque suave.
 - **Funcionários:** cadastro, edição, cargos adicionais, desativação e reativação, preservando histórico.
 - **Gerar escala:** importa a planilha de ativos (.xlsx/.xls, formato ATIVOS CLARO BAHIA), gera o mês por setor conforme o modelo de operação (Seg–Sex, Seg–Sáb rotativa, Seg–Dom contínua ou personalizado), confere as regras, permite ajuste por clique, compara "Só a lei" × "Meta da empresa" em dezembro/2026, exporta .xlsx e publica no banco. Gestor e administrador publicam no próprio setor; o login geral gera, exporta e importa em qualquer setor, sem publicar.
+- **Jornada de horário:** tela **Jornada** para todos os perfis. Informe a jornada diária, a duração do almoço, a entrada e o início do almoço; o término do almoço e a saída são calculados na hora (saída = entrada + jornada + almoço; o almoço não conta como hora trabalhada). Padrão: 08:24 de jornada e 02:00 de almoço. Acima de 08:24 (limite da escala 5×2 a partir de 16/12/2026) o salvamento é permitido, com aviso. Aplica a um ou vários funcionários a partir de uma data (hoje ou depois): os dias anteriores mantêm a jornada da época. Na aba **Tabela**, a coluna **JORNADA** e a linha **Total de horas do dia** somam a jornada de cada pessoa escalada para trabalhar; folga não soma. Gravam: login geral, administrador (próprio setor) e gestor (seus funcionários); gerente e funcionário consultam e simulam. Requer a migração 021.
 - **Proteção de edição:** permissões por perfil/equipe, conferência de versão e auditoria no banco.
 
-Nesta versão não há tela de Administração/Configurações nem cadastro de horários de jornada. O regime de DSR e os feriados da empresa ficam em `public.config_escala`, alterada pelo SQL Editor. A exportação é em .xlsx, na tela Gerar escala.
+Nesta versão não há tela de Administração/Configurações. O regime de DSR e os feriados da empresa ficam em `public.config_escala`, alterada pelo SQL Editor. A exportação é em .xlsx, na tela Gerar escala.
 
 ## Uso diário
 
@@ -167,7 +168,7 @@ npm test
 
 A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR semanal e mensal, transição, feriados, contagem sem duplicidade, o gerador de escala (três modelos, metas e ajustes manuais), a importação da planilha, a exportação e os utilitários legados.
 
-Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex_rest_rules.sql` → `legacy_schema_compat.sql` → `monthly_compensation.sql` → `weekly_dsr.sql` (migração 017 sem setores), e no schema completo 001–017 `acesso_por_setor.sql`, `login_geral.sql` e `escala_por_setor.sql`.
+Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex_rest_rules.sql` → `legacy_schema_compat.sql` → `monthly_compensation.sql` → `weekly_dsr.sql` (migração 017 sem setores), e no schema completo 001–017 `acesso_por_setor.sql`, `login_geral.sql` e `escala_por_setor.sql`; com 001–021, `horario_jornada.sql` (jornada de horário).
 
 `tests/dsr_mensal.sql` cria tabelas, funções e roles de teste: **execute apenas em banco descartável vazio**. A validação completa de RLS, permissões e concorrência no Supabase de homologação continua necessária, conforme a [matriz](tests/VALIDACAO_SUPABASE.md).
 
@@ -182,8 +183,9 @@ Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex
 | `js/holidays.js`, `js/monthly-summary.js` | Feriados nacionais e da empresa; totais |
 | `js/scheduler.js` | Gerador e conferência da escala (módulo puro) |
 | `js/generator-page.js`, `js/roster-import.js`, `js/xlsx-export.js` | Tela Gerar escala, leitura da planilha de ativos e exportação .xlsx |
+| `js/jornada-horario.js`, `js/jornada-page.js` | Regras de cálculo e validação da jornada de horário (módulo puro) e tela Jornada |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
-| `sql/001_…` a `sql/020_…`, `sql/017_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
+| `sql/001_…` a `sql/021_…`, `sql/017_rollback.sql`, `sql/021_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
 | `docs/`, `tests/` | Guias, fontes e testes |
 
 O HTML original com dados de demonstração permanece fora do versionamento.

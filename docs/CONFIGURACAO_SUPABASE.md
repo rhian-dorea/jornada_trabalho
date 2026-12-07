@@ -39,6 +39,15 @@ Validado em PostgreSQL 17 descartável, nos schemas completo (001–017) e legad
 
 Para criar um login, conceder acesso de administrador ou vincular o usuário a uma equipe, consulte [Logins e grupos](LOGINS_E_GRUPOS.md).
 
+## Migração 021 — jornada de horário
+
+1. Confirme com `sql/admin/verificar_migracoes.sql` que a 018 e a 020 estão aplicadas.
+2. No **SQL Editor**, execute `sql/021_horario_jornada.sql` inteiro. Ela cria `public.horarios_jornada` (uma linha por funcionário e data de início, em minutos inteiros), as funções `salvar_horario_jornada` e `remover_horario_jornada`, a validação `horario_jornada_erro`, a política de leitura (quem vê o funcionário vê a jornada) e a auditoria.
+3. Rode de novo `verificar_migracoes.sql`: a coluna `021_horario_jornada` deve aparecer `true`.
+4. Atualize o site. Antes da 021, a tela Jornada funciona só como simulação e a Tabela usa o padrão de 08:24 para todos.
+
+Nenhuma jornada é criada automaticamente: sem cadastro, vale o padrão de 08:24 com 02:00 de almoço. Para desfazer, `sql/021_rollback.sql` remove a tabela e as funções (apaga as jornadas cadastradas; não mexe na escala). Teste em banco descartável: `tests/horario_jornada.sql`, com as migrações 001–021.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.
@@ -48,7 +57,7 @@ O teste `tests/legacy_schema_compat.sql` é exclusivo para banco descartável e 
 1. Crie uma conta em [Supabase](https://supabase.com/dashboard) e escolha **New project**. Escolha organização, nome, região e senha forte do banco. Guarde essa senha fora do repositório.
 2. Após a criação, abra **Project Settings → API Keys**. Copie a **Project URL** e a **publishable key** (`sb_publishable_...`). Em instalações com painel antigo, a chave `anon` pública pode existir, mas prefira a publicável. Jamais copie `secret`, `service_role`, senha do banco ou token de usuário para o código.
 3. Edite somente `js/config.js`: defina `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` como strings. Esses valores são públicos; a segurança dos dados depende das políticas do banco.
-4. Em **SQL Editor → New query**, execute as migrações numeradas de 001 a 020 em ordem num projeto vazio. Em uma instalação existente, execute apenas as pendentes. A 014 isola os setores, a 015 e a 016 criam o login geral e a 017 aplica a regra legal sem ACT/CCT (2 DSR em cada semana), cria `config_escala` e as funções de publicação e importação: veja o passo a passo acima. Reexecutar a 007 ou a 009 depois disso reinstala regras antigas.
+4. Em **SQL Editor → New query**, execute as migrações numeradas de 001 a 021 em ordem num projeto vazio. Em uma instalação existente, execute apenas as pendentes. A 014 isola os setores, a 015 e a 016 criam o login geral e a 017 aplica a regra legal sem ACT/CCT (2 DSR em cada semana), cria `config_escala` e as funções de publicação e importação: veja o passo a passo acima. Reexecutar a 007 ou a 009 depois disso reinstala regras antigas.
 5. Em **Database → Table Editor**, confira `empresas`, `funcionarios`, `jornadas`, `perfis`, `perfil_equipes`, `auditoria` e `migracoes_locais`. Confira as políticas RLS em cada tabela. No SQL Editor, execute `select tablename,rowsecurity from pg_tables where schemaname='public';`; todas essas tabelas devem apresentar `true`.
 6. Em **Authentication → Providers → Email**, habilite login por e-mail/senha e desative **Allow new users to sign up** em **Authentication → Settings/General** (o nome pode variar no painel). O frontend não oferece cadastro público, mas desativá-lo no Auth é obrigatório.
 7. Em **Authentication → URL Configuration**, configure **Site URL** com a URL HTTPS exata do GitHub Pages, inclusive `/nome-do-repositorio/`. Adicione nas **Redirect URLs** a URL `https://usuario.github.io/repositorio/index.html`. Para testes locais, adicione `http://localhost:8000/index.html`. Não use curingas amplos em produção.

@@ -30,6 +30,18 @@ Na tela **Gerar escala** (gestor e administrador), o sistema monta o mês inteir
 
 Antes de 16/12/2026 vale a regra antiga (6×1). O gerador respeita os ajustes manuais e os lançamentos já gravados nos dias fora do mês, e nunca publica uma escala com item em vermelho. A publicação grava todo o mês numa única transação (`salvar_escala_lote`), validada pelos mesmos gatilhos do lançamento manual.
 
+## Jornada de horário
+
+Tela **Jornada** (migração 021). Regras em `js/jornada-horario.js`, repetidas no banco por `public.horario_jornada_erro`. Todos os cálculos usam minutos inteiros.
+
+- **Campos informados:** jornada diária, duração do almoço, entrada e início do almoço. **Calculados:** término do almoço = início + duração; saída = entrada + jornada + duração. O almoço não conta como hora trabalhada.
+- **Padrão:** 08:24 de jornada e 02:00 de almoço (entrada 08:00, almoço às 12:00), editáveis. Quem não tem jornada cadastrada usa o padrão.
+- **Escala 5×2 (a partir de 16/12/2026):** 08:24 por dia = 42h semanais. Acima disso a jornada é salva com o aviso "Atenção! A jornada informada ultrapassa o limite diário padrão de 8h24min da nova escala 5x2. Verifique a conformidade da jornada."
+- **Bloqueiam o salvamento:** campo vazio ou fora do formato HH:mm; jornada 00:00, negativa ou acima de 10:00 (CLT, art. 59); almoço negativo; almoço que começa na entrada ou antes dela, ou depois de cumprida a jornada; saída depois da meia-noite; intervalo menor que 1h em jornada acima de 6h ou menor que 15min acima de 4h (CLT, art. 71). Intervalo acima de 2h gera aviso (depende de acordo escrito ou convenção).
+- **Vigência:** cada gravação vale a partir de uma data, hoje ou depois. Os dias anteriores continuam com a jornada da época, então o histórico das escalas e os totais de ciclos passados não mudam. Gravar de novo na mesma data substitui aquela vigência; vigências futuras podem ser canceladas.
+- **Tabela do ciclo:** a coluna JORNADA mostra a jornada vigente (HH:mm; "08:00 → 08:24" quando muda dentro do ciclo). A linha **Total de horas do dia** soma a jornada vigente de cada pessoa com Trabalho no dia, respeitando os filtros. Folga, feriado não trabalhado e dia sem lançamento não somam.
+- **Quem grava:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). Gerente e funcionário consultam e usam o formulário como simulação. Funcionário desativado não recebe jornada nova.
+
 ## Quem pode alterar
 
 Desde a migração 014, cada login tem um único setor ([Logins, setores e funcionários](LOGINS_E_GRUPOS.md)). O administrador cadastra funcionários, importa a planilha e publica escalas **do próprio setor**. O gestor altera e publica a escala do próprio setor. O login geral consulta todos os setores, cadastra e importa funcionários em qualquer setor e gera/exporta escalas, mas não lança nem publica Trabalho/Folga. O perfil de consulta visualiza seu setor. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.

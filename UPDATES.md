@@ -1,5 +1,14 @@
 # Atualizações
 
+## 2026-12-07 — jornada de horário
+
+- Nova tela **Jornada** (todos os perfis): jornada diária, duração do almoço, entrada e início do almoço; término do almoço e saída calculados automaticamente a cada alteração (saída = entrada + jornada + almoço; o almoço não conta como hora trabalhada). Padrão editável de 08:24 de jornada e 02:00 de almoço.
+- Jornada acima de 08:24 (escala 5×2 a partir de 16/12/2026, 42h semanais) é salva com o aviso "Atenção! A jornada informada ultrapassa o limite diário padrão de 8h24min da nova escala 5x2. Verifique a conformidade da jornada."
+- Bloqueios: valores vazios ou negativos, jornada acima de 10:00, almoço fora do período de trabalho, saída depois da meia-noite e intervalo abaixo do mínimo da CLT (art. 71). Mesmas regras no site (`js/jornada-horario.js`) e no banco (`horario_jornada_erro`).
+- Aplica a um ou vários funcionários a partir de uma data (hoje ou depois). Os dias anteriores mantêm a jornada da época; vigências futuras podem ser canceladas. Gravam login geral, administrador (próprio setor) e gestor (seus funcionários); gerente e funcionário consultam e simulam.
+- Aba **Tabela**: coluna **JORNADA** (HH:mm) e linha **Total de horas do dia**, que soma a jornada vigente de cada pessoa escalada para trabalhar; folga não soma.
+- Migração 021 (`horarios_jornada`, `salvar_horario_jornada`, `remover_horario_jornada`), `021_rollback.sql`, `verificar_migracoes.sql` com a 021 e `tests/horario_jornada.sql` novo. `tests/jornada-horario.test.mjs` novo (13 testes); 91 testes JavaScript aprovados.
+
 ## 2026-12-04 — login gerente e Tabela como visão principal
 
 - Migração 020: perfil `gerente`, que consulta todos os setores e gestores sem gravar nada (escala, cadastro, gestor e importação recusam o perfil). Script `criar_login_gerente.sql`; `verificar_migracoes.sql` com a 020; `tests/login_gerente.sql` novo. Testes SQL de 014 a 020 aprovados em PostgreSQL 17 descartável.

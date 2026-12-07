@@ -1,13 +1,15 @@
 import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=analise-ciclo';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager } from './data.js?v=gestor-018';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours } from './data.js?v=jornada-horario';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=ciclo-sem-fds-3';
+import { initGenerator } from './generator-page.js?v=jornada-horario';
+import { JORNADA_REGRAS, AVISO_LIMITE_5X2, formatHHMM, indexarHorarios, horarioEm, totalMinutosDia } from './jornada-horario.js?v=jornada-horario';
+import { initHoursPage } from './jornada-page.js?v=jornada-horario';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -53,13 +55,14 @@ function showPage(nextPage){
   if(!user)return;
   page=nextPage;
   if(page==='generator'&&!canGenerate())page='schedule';
-  for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['generator','generatorPage','bGenerate'],['employees','employeesPage','bEmployees']]){
+  for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['generator','generatorPage','bGenerate'],['employees','employeesPage','bEmployees'],['hours','hoursPage','bHours']]){
     $('#'+id).hidden=name!==page;
     $('#'+button).classList.toggle('active',name===page);
     if(name===page)$('#'+button).setAttribute('aria-current','page');else $('#'+button).removeAttribute('aria-current');
   }
   if(page==='employees')cfg();
   if(page==='generator')generator.show();
+  if(page==='hours')hoursPage.show();
   window.scrollTo({top:0,behavior:'instant'});
 }
 const criticalRest=reasons=>reasons.some(r=>r.kind==='dias'||r.kind==='domingo');
@@ -81,6 +84,15 @@ function info(e,d){
 const SHEET_WD=['D','S','T','Q','Q','S','S'];
 const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'F',h:'FE',blocked:'⛔',z:''};
 const CELL_SHORT={t:'Trabalho',f:'Folga',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
+// Jornada de horário (021): a vigente em cada dia; sem cadastro, o padrão. Nova vigência não muda dias anteriores.
+const workMinutes=(e,d)=>horarioEm(S.hours,e.id,key(d)).carga;
+function journeyCell(e,days){
+  const spans=[];
+  for(const d of days){const h=horarioEm(S.hours,e.id,key(d));if(!spans.length||spans.at(-1).carga!==h.carga)spans.push({carga:h.carga,from:d,padrao:h.padrao})}
+  const over=spans.some(x=>x.carga>JORNADA_REGRAS.limite5x2);
+  const title=spans.length>1?spans.map(x=>formatHHMM(x.carga)+' desde '+fd(x.from)).join(' · '):spans[0]?.padrao?'Jornada padrão':'Jornada cadastrada';
+  return '<td class="jr-col'+(over?' over':'')+(spans.every(x=>x.padrao)?' std':'')+'" title="'+esc(title+(over?' · '+AVISO_LIMITE_5X2:''))+'">'+spans.map(x=>formatHHMM(x.carga)).join(' → ')+'</td>';
+}
 // Filtro por gestor na página de escalas (gerente e geral): vazio = todos; '' = funcionários sem gestor.
 const canFilterManagers=()=>(role==='gerente'||role==='geral')&&Boolean(S.managers);
 let managerFilter=new Set((()=>{try{return JSON.parse(localStorage.getItem('filtroGestores')||'[]')}catch{return[]}})());
@@ -221,19 +233,26 @@ function render(){
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
     const tEmps=viewEmps().filter(e=>e.ativo||days.some(d=>st(e.id,d)));
     let h='<p class="sheet-legend"><b>T</b> Trabalho <b>F</b> Folga <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
-      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
+      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th><th scope="col" class="jr-col" title="Jornada diária (sem o almoço)">Jornada</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
     h+='<th scope="col" class="dsr-col" title="DSR no ciclo'+(cycleTarget?' / meta do ciclo':'')+'">DSR ciclo</th></tr></thead><tbody>';
-    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+3)+'">Nenhum funcionário neste ciclo.</td></tr>';
+    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+4)+'">Nenhum funcionário neste ciclo.</td></tr>';
     tEmps.forEach(e=>{
       const an=analyzeEmployeePeriod(e,cycle.start,cycle.end,st,restReasonsOn,{cycleTarget});
-      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>';
+      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>'+journeyCell(e,days);
       days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'';
         h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
       h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+cycleTarget:'')+'</td></tr>';
     });
-    $('#view').innerHTML=h+'</tbody></table></div>';
+    // Total de horas do dia: soma a jornada vigente de cada pessoa escalada para trabalhar; folga não soma.
+    if(tEmps.length){
+      h+='</tbody><tfoot><tr class="hours-total"><th scope="row" class="nm" title="Soma da jornada de quem trabalha no dia (sem o almoço)">Total de horas do dia</th><td class="sx-col"></td><td class="jr-col"></td>';
+      days.forEach(d=>{const working=tEmps.filter(e=>W(e.id,d)),total=totalMinutosDia(working,()=>true,e=>workMinutes(e,d));
+        h+='<td class="tot'+colCss(d)+'" title="'+esc(fd(d)+' · '+working.length+' trabalhando · '+formatHHMM(total))+'">'+(total?formatHHMM(total):'—')+'</td>'});
+      h+='<td class="dsr-col"></td></tr></tfoot></table></div>';
+      $('#view').innerHTML=h;
+    }else $('#view').innerHTML=h+'</tbody></table></div>';
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
@@ -306,8 +325,8 @@ async function refresh(){
   try{
     const todayKey=key(today());
     const optional=error=>{if(['42P01','42883','PGRST116','PGRST202','PGRST205'].includes(error.code))return null;throw error};
-    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
-      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional)]);
+    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
+      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional)]);
     const schedule=scheduleConfigFrom(scheduleRow);
     setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);
     const records=periodRecords.concat(todayRecords);
@@ -323,10 +342,11 @@ async function refresh(){
     const mapped=emps.map(e=>({...e,name:e.nome,sex:e.sexo,role:canonicalRole(e.cargo),gestor:managerNames.get(e.gestor_id)||''}));
     S={emps:mapped,byId:new Map(mapped.map(e=>[e.id,e])),rec,versions,settings:normalizeSettings(settings||{}),schedule,
       managers:managerRows||null,managerById:new Map((managerRows||[]).map(m=>[m.id,m])),
-      empVersions:Object.fromEntries(emps.map(e=>[e.id,e.atualizado_em]))};
+      empVersions:Object.fromEntries(emps.map(e=>[e.id,e.atualizado_em])),
+      hours:indexarHorarios(hourRows||[]),hoursInstalled:hourRows!==null};
     applyBrand();
     $('#bGenerate').hidden=!canGenerate();
-    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();
+    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
   }catch(error){if(seq===loadSeq){setSync('Falha de conexão',true);toast(explain(error));if(!S.emps.length)$('#view').innerHTML='<div class="empty-state" role="alert"><strong>Não foi possível carregar a escala</strong><p>'+esc(explain(error))+'</p><button id="retryLoad">Tentar novamente</button></div>'}}
@@ -540,10 +560,12 @@ document.addEventListener('keydown',ev=>{
   if(ev.shiftKey&&document.activeElement===items[0]){ev.preventDefault();items.at(-1).focus()}
   else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus()}
 });
-$('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');$('#bGenerate').onclick=()=>showPage('generator');
+$('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');$('#bGenerate').onclick=()=>showPage('generator');$('#bHours').onclick=()=>showPage('hours');
 // Gerar escala: gestor/administrador geram e publicam no próprio setor; o login geral gera, exporta e importa, sem publicar.
 const canGenerate=()=>['gestor','administrador','geral'].includes(role);
 const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}),refresh,toast,explain});
+// Jornada de horário: todos os perfis consultam e simulam; geral, administrador e gestor gravam (021).
+const hoursPage=initHoursPage({state:()=>({emps:S.emps,role,hours:S.hours,hoursInstalled:Boolean(S.hoursInstalled)}),refresh,toast,explain});
 $('#bNewEmployee').onclick=()=>{resetForm();$('#employeeFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fN').focus({preventScroll:true})};
 $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEventListener('change',renderEmployees);
 $('#tM').onclick=()=>{mode='m';refresh()};$('#tT').onclick=()=>{mode='t';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
