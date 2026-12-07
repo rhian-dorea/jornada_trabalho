@@ -1,18 +1,19 @@
 // Dias fixos de trabalho (página Escalas): para os funcionários selecionados, grava nos próximos ciclos
 // (1 a 12, à escolha) os dias de trabalho, SOBRESCREVENDO o que já estiver lançado neles. Dois tipos:
 //  - "Mesma semana sempre": os mesmos dias da semana em todas as semanas;
-//  - "Ciclo inteiro": rodízio de semanas (semana 1, 2, 3...) desenhado na grade ou copiado do que já está
-//    lançado num ciclo; depois da última semana volta para a primeira, nos meses seguintes. Tem prioridade sobre
+//  - "Ciclo inteiro": os dias do ciclo (do dia 16 ao dia 15) desenhados na grade ou copiados do que já está
+//    lançado num ciclo; nos ciclos seguintes cada dia repete o dia equivalente do modelo (mesmo dia da semana,
+//    na mesma altura do ciclo). Os dois tipos têm prioridade sobre
 // o preenchimento da tela Padrão, que só ocupa dias vazios.
 // Projeção, regras e conferência: padrao-escala.js (mesmas da tela Padrão).
 // Modo "limpar": apaga os lançamentos dos selecionados num período (de hoje em diante), deixando os dias
 // sem marcação. Dias passados não são apagados: o histórico é preservado.
-import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, RODIZIO_MAX_SEMANAS, normalizarDias, validarPadrao, descreverPadrao,
+import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias, validarPadrao, descreverPadrao,
   ciclosFuturos, projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza,
-  validarRodizio, descreverRodizio, rodizioDeLancamentos } from './padrao-escala.js?v=dsr-ciclo';
+  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ciclo-modelo';
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=padrao-escala';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=dsr-ciclo';
-import { getDsrPolicy, cycleFor } from './schedule-policy.js?v=analise-ciclo';
+import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=gerar-filtros-2';
 
 const $ = s => document.querySelector(s);
@@ -45,34 +46,36 @@ export function initFixedDays({ state, refresh, toast, explain }) {
   const cycles = (n = count()) => ciclosFuturos(new Date(), n);
   const kind = () => document.querySelector('input[name="fxKind"]:checked')?.value || 'week';
 
-  // Ciclo inteiro: rodízio de semanas. A semana 1 começa na segunda da semana do início do 1º ciclo gravado.
-  let rot = [];
+  // Ciclo inteiro: modelo desenhado nos dias do 1º ciclo gravado (do dia 16 ao dia 15). A grade mostra só esses dias.
+  let modelo = null;
   const monday = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-  const rotStart = () => monday(cycles()[0].start);
-  const weeksOfFirst = () => { const c = cycles()[0]; return Math.round((monday(c.end) - monday(c.start)) / (7 * 86400000)) + 1; };
-  const readRotation = () => ({ semanas: [...rot], inicio: dateKey(rotStart()) });
+  const tpl = () => cycles()[0];
+  const tplDays = () => { const c = tpl(), out = []; for (let d = c.start; d <= c.end; d = addDays(d, 1)) out.push(d); return out; };
+  const byWeekday = semana => tplDays().map(d => semana[(d.getDay() + 6) % 7]).join('');
+  const ensureModel = () => { if (!modelo || modelo.inicio !== dateKey(tpl().start)) modelo = { dias: byWeekday(PADRAO_SUGERIDO), inicio: dateKey(tpl().start) }; };
   const ddmm = d => pad(d.getDate()) + '/' + pad(d.getMonth() + 1);
-  function setWeeks(n) {
-    n = Math.max(1, Math.min(RODIZIO_MAX_SEMANAS, n));
-    while (rot.length < n) rot.push(rot.at(-1) || PADRAO_SUGERIDO);
-    rot.length = n; $('#fxWeeks').value = String(n);
-  }
   function renderCycleGrid() {
-    const start = rotStart(), first = cycles()[0];
+    ensureModel();
+    const c = tpl(), days = tplDays(), weeks = [];
+    for (let w = monday(c.start); w <= c.end; w = addDays(w, 7)) weeks.push(w);
     $('#fxCycleGrid').innerHTML = '<table><thead><tr><th scope="col">Semana</th>' + DIAS_SEMANA.map(d => '<th scope="col">' + d + '</th>').join('') + '<th scope="col">Trabalho</th></tr></thead><tbody>' +
-      rot.map((s, w) => {
-        const n = s.split('').filter(c => c === '1').length;
-        return '<tr><th scope="row">Semana ' + (w + 1) + '<small>' + ddmm(addDays(start, w * 7)) + ' a ' + ddmm(addDays(start, w * 7 + 6)) + '</small></th>' +
-          [...s].map((c, j) => {
-            const date = addDays(start, w * 7 + j), pre = date < first.start;
-            return '<td><label class="cyc-day' + (pre ? ' pre' : '') + '" title="' + (pre ? 'Antes do 1º ciclo gravado: vale nas repetições' : DIAS_SEMANA[j] + ' ' + ddmm(date)) + '"><input type="checkbox" data-cw="' + w + '" data-cd="' + j + '"' + (c === '1' ? ' checked' : '') +
-              ' aria-label="Semana ' + (w + 1) + ', ' + DIAS_SEMANA[j] + ': ' + (c === '1' ? 'trabalho' : 'folga') + '"><span>' + (c === '1' ? 'T' : 'F') + '<small>' + ddmm(date) + '</small></span></label></td>';
-          }).join('') + '<td class="sum' + (n > PADRAO_REGRAS.maxDiasTrabalho ? ' bad' : '') + '">' + n + ' T · ' + (7 - n) + ' F</td></tr>';
+      weeks.map((w, k) => {
+        const inside = [0, 1, 2, 3, 4, 5, 6].map(j => addDays(w, j)).filter(d => d >= c.start && d <= c.end);
+        const idx = d => Math.round((d - c.start) / 86400000), n = inside.filter(d => modelo.dias[idx(d)] === '1').length;
+        return '<tr><th scope="row">Semana ' + (k + 1) + '<small>' + ddmm(inside[0]) + ' a ' + ddmm(inside.at(-1)) + '</small></th>' +
+          [0, 1, 2, 3, 4, 5, 6].map(j => {
+            const date = addDays(w, j);
+            if (date < c.start || date > c.end) return '<td class="out" aria-hidden="true"></td>';
+            const i = idx(date), on = modelo.dias[i] === '1';
+            return '<td><label class="cyc-day" title="' + DIAS_SEMANA[j] + ' ' + ddmm(date) + '"><input type="checkbox" data-ci="' + i + '"' + (on ? ' checked' : '') +
+              ' aria-label="' + DIAS_SEMANA[j] + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'folga') + '"><span>' + (on ? 'T' : 'F') + '<small>' + ddmm(date) + '</small></span></label></td>';
+          }).join('') + '<td class="sum' + (n > PADRAO_REGRAS.maxDiasTrabalho && getDsrPolicy().regime === 'semanal' ? ' bad' : '') + '">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
       }).join('') + '</tbody></table>';
-    const list = cycles(), total = Math.round((monday(list.at(-1).end) - start) / (7 * 86400000)) + 1;
-    $('#fxCycleInfo').textContent = 'A semana 1 começa em ' + br(start) + ' (segunda). Depois da semana ' + rot.length + ' volta para a semana 1, sem parar: ' + total + ' semanas até ' + br(list.at(-1).end) + '. ' +
-      'Datas de exemplo são da 1ª volta; dias tracejados ficam antes do 1º ciclo gravado e só valem nas repetições.';
+    const folgas = days.length - modelo.dias.split('').filter(x => x === '1').length, list = cycles();
+    const minimo = getDsrPolicy().regime === 'ciclo' ? ' (mínimo do ciclo: ' + cycleDsrTarget(c.start, c.end) + ')' : '';
+    $('#fxCycleInfo').textContent = 'Ciclo modelo: ' + br(c.start) + ' a ' + br(c.end) + ' (' + days.length + ' dias, ' + folgas + ' folga' + (folgas === 1 ? '' : 's') + minimo + '). ' +
+      (list.length > 1 ? 'Nos ciclos seguintes, até ' + br(list.at(-1).end) + ', cada dia repete o dia do modelo com o mesmo dia da semana, na mesma altura do ciclo.' : '');
     update();
   }
   function fillCopyOptions() {
@@ -95,12 +98,12 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     const c = cycleFor(fromKey(key), getDsrPolicy().cycleStartDay), name = activeEmps().find(e => e.id === id)?.name || '';
     $('#fxCopy').disabled = true;
     try {
-      const rows = await journeys(dateKey(monday(c.start)), dateKey(addDays(monday(c.end), 6)));
+      const rows = await journeys(dateKey(c.start), dateKey(c.end));
       const rec = new Map(rows.filter(r => r.funcionario_id === id).map(r => [r.data, REC[r.situacao] || '']));
       if (!rec.size) { $('#fxResult').innerHTML = '<p class="hours-msg aviso">⚠ ' + esc(name) + ' não tem lançamentos de ' + br(c.start) + ' a ' + br(c.end) + '. Escolha outro ciclo ou marque na grade.</p>'; return; }
-      rot = rodizioDeLancamentos({ registro: (_id, k) => rec.get(k) || '', id, start: c.start, end: c.end });
-      setWeeks(rot.length); renderCycleGrid();
-      $('#fxResult').innerHTML = '<p class="hours-msg ok">Copiado de ' + esc(name) + ', ciclo ' + br(c.start) + ' a ' + br(c.end) + ' (' + rot.length + ' semanas, de segunda a domingo). Folga, feriado e dia sem lançamento entram como folga. Ajuste na grade se precisar.</p>';
+      modelo = modeloDeLancamentos({ registro: (_id, k) => rec.get(k) || '', id, origem: c, modeloCiclo: tpl() });
+      renderCycleGrid();
+      $('#fxResult').innerHTML = '<p class="hours-msg ok">Copiado de ' + esc(name) + ', ciclo ' + br(c.start) + ' a ' + br(c.end) + ', para o ciclo modelo ' + br(tpl().start) + ' a ' + br(tpl().end) + ' (mesmo dia da semana, na mesma altura do ciclo). Folga, feriado e dia sem lançamento entram como folga. Ajuste na grade se precisar.</p>';
     } catch (error) { toast(explain(error)); }
     finally { $('#fxCopy').disabled = false; }
   }
@@ -111,7 +114,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     $('#fxDays').hidden = cyc; $('#fxCycleBox').hidden = !cyc;
     $('#fxT').textContent = clear ? 'Limpar escala' : 'Dias fixos de trabalho';
     $('#fxIntro').innerHTML = clear ? 'Escolha os funcionários e o período. Os lançamentos (Trabalho, Folga e Feriado) desses dias são <b>apagados</b> e os dias ficam sem marcação. Dias passados não são apagados.'
-      : cyc ? 'Escolha os funcionários e desenhe as semanas do ciclo (ou copie do que já está lançado). O rodízio de semanas se repete nos próximos ciclos, <b>substituindo o que já estiver lançado</b>.'
+      : cyc ? 'Escolha os funcionários e marque os dias do ciclo, do dia 16 ao dia 15 (ou copie do que já está lançado). O mesmo modelo se repete nos próximos ciclos, <b>substituindo o que já estiver lançado</b>.'
       : 'Escolha os funcionários e os dias da semana em que trabalham. Os próximos ciclos são gravados com esses dias, <b>substituindo o que já estiver lançado</b>.';
     if (clear) {
       const err = validarPeriodoLimpeza($('#fxFrom').value, $('#fxTo').value, todayKey());
@@ -126,10 +129,11 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     const { schedule, patternsInstalled } = state(), list = cycles();
     let erros;
     if (cyc) {
-      const v = validarRodizio(rot); erros = v.erros;
+      ensureModel();
+      const v = validarModeloCiclo(modelo, list[0].start, list.at(-1).end); erros = v.erros;
       $('#fxMsgs').innerHTML = erros.map(m => '<p class="hours-msg erro" role="alert">⛔ ' + esc(m) + '</p>').join('') +
         v.avisos.map(m => '<p class="hours-msg aviso">⚠ ' + esc(m) + '</p>').join('') +
-        (!erros.length ? '<p class="hours-msg ok">' + esc(descreverRodizio(rot)) + '</p>' : '');
+        (!erros.length ? '<p class="hours-msg ok">' + esc(descreverModeloCiclo(modelo)) + '</p>' : '');
     } else {
       const dias = readDays(), n = (dias || '').split('').filter(c => c === '1').length;
       erros = validarPadrao(dias).erros;
@@ -174,16 +178,14 @@ export function initFixedDays({ state, refresh, toast, explain }) {
   $('#fxDays').addEventListener('change', update);
   for (const r of document.querySelectorAll('input[name="fxKind"]')) r.addEventListener('change', () => { if (kind() === 'cycle') renderCycleGrid(); else update(); });
   $('#fxCount').addEventListener('change', () => { if (kind() === 'cycle') renderCycleGrid(); else update(); });
-  $('#fxWeeks').innerHTML = Array.from({ length: RODIZIO_MAX_SEMANAS }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
-  $('#fxWeeks').addEventListener('change', () => { setWeeks(Number($('#fxWeeks').value)); renderCycleGrid(); });
   $('#fxCycleGrid').addEventListener('change', ev => {
-    const x = ev.target.closest('[data-cw]'); if (!x) return;
-    const w = +x.dataset.cw, j = +x.dataset.cd;
-    rot[w] = rot[w].slice(0, j) + (x.checked ? '1' : '0') + rot[w].slice(j + 1);
+    const x = ev.target.closest('[data-ci]'); if (!x) return;
+    const i = +x.dataset.ci;
+    modelo.dias = modelo.dias.slice(0, i) + (x.checked ? '1' : '0') + modelo.dias.slice(i + 1);
     renderCycleGrid();
-    document.querySelector('[data-cw="' + w + '"][data-cd="' + j + '"]')?.focus();
+    document.querySelector('[data-ci="' + i + '"]')?.focus();
   });
-  $('#fxCycleFill').onclick = () => { rot = rot.map(() => PADRAO_SUGERIDO); renderCycleGrid(); };
+  $('#fxCycleFill').onclick = () => { modelo = { dias: byWeekday(PADRAO_SUGERIDO), inicio: dateKey(tpl().start) }; renderCycleGrid(); };
   $('#fxCopy').onclick = copyCycle;
   $('#fxFrom').addEventListener('input', update);
   $('#fxTo').addEventListener('input', update);
@@ -218,10 +220,11 @@ export function initFixedDays({ state, refresh, toast, explain }) {
 
   $('#fxApply').onclick = async () => {
     if (mode === 'clear') return applyClear();
-    const cyc = kind() === 'cycle', dias = cyc ? readRotation() : readDays(), ids = [...selected];
-    if (busy || !ids.length || (cyc ? validarRodizio(rot).erros.length : validarPadrao(dias).erros.length)) return;
-    const desc = cyc ? descreverRodizio(rot) : descreverPadrao(dias);
+    if (kind() === 'cycle') ensureModel();
+    const cyc = kind() === 'cycle', dias = cyc ? { ...modelo } : readDays(), ids = [...selected];
     const list = cycles(), start = list[0].start, end = list.at(-1).end;
+    if (busy || !ids.length || (cyc ? validarModeloCiclo(dias, start, end).erros.length : validarPadrao(dias).erros.length)) return;
+    const desc = cyc ? descreverModeloCiclo(dias) : descreverPadrao(dias);
     const targets = activeEmps().filter(e => selected.has(e.id));
     busy = true; update();
     try {
@@ -274,7 +277,6 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     open(nextMode = 'fixed') {
       mode = nextMode;
       const today = todayKey(), list = cycles(PADRAO_REGRAS.ciclosAFrente);
-      if (!rot.length) setWeeks(weeksOfFirst());
       if (kind() === 'cycle') renderCycleGrid();
       Object.assign($('#fxFrom'), { min: today }); Object.assign($('#fxTo'), { min: today });
       if (!$('#fxFrom').value || $('#fxFrom').value < today) $('#fxFrom').value = today;

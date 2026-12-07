@@ -5,7 +5,7 @@ import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRe
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 import { validateCycleDsrWork, validateWeeklyDsrWork, cycleRestRestrictions } from '../js/monthly-dsr.js?v=dsr-ciclo';
 import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=dsr-ciclo';
-import { projetarPadrao, prepararPublicacao, validarRodizio } from '../js/padrao-escala.js?v=dsr-ciclo';
+import { projetarPadrao, prepararPublicacao, validarModeloCiclo } from '../js/padrao-escala.js?v=ciclo-modelo';
 
 // Regime por ciclo (migração 024): sem mínimo por semana; o ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR em qualquer dia.
 const CICLO = { regime: 'ciclo' };
@@ -76,12 +76,13 @@ test('Gerar escala: fecha o ciclo 16/01 a 15/02 com 9 DSR por pessoa, sem 7 dias
   }
 }));
 
-test('Padrão / Dias fixos: projeção garante o mínimo do ciclo; rodízio aceita semana de 6 dias', withPolicy(CICLO, () => {
+test('Padrão / Dias fixos: projeção garante o mínimo do ciclo; modelo do ciclo aceita semana de 6 dias', withPolicy(CICLO, () => {
   const bruno = { id: 'b', name: 'Bruno', sexo: 'M' };
-  // Rodízio: semana de 6 dias seguida de semana de 3 dias.
-  assert.deepEqual(validarRodizio(['1111110', '0001110']).erros, []);
-  assert.match(validarRodizio(['1111110', '0001110'], undefined, normalizePolicy({})).erros[0], /no máximo 5/);
-  const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', { semanas: ['1111110', '1110000'], inicio: '2027-01-11' }]]),
+  // Modelo do ciclo 16/01 a 15/02/2027: só domingo de folga (6 dias por semana) → 5 folgas, abaixo do mínimo 9.
+  const modelo = { dias: Array.from({ length: 31 }, (_, i) => d(2027, 1, 16 + i).getDay() === 0 ? '0' : '1').join(''), inicio: '2027-01-16' };
+  assert.deepEqual(validarModeloCiclo(modelo, d(2027, 1, 16), d(2027, 2, 15)).erros, []);
+  assert.match(validarModeloCiclo(modelo, d(2027, 1, 16), d(2027, 2, 15), undefined, normalizePolicy({})).erros[0], /no máximo 5/);
+  const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', modelo]]),
     start: d(2027, 1, 16), end: d(2027, 2, 15), sobrescrever: true });
   const out = prepararPublicacao(p);
   assert.equal(out.bloqueados.length, 0, JSON.stringify(out.bloqueados));

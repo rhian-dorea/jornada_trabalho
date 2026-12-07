@@ -12,7 +12,7 @@ import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtractio
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=gerar-filtros-2';
 import { initPatternPage } from './padrao-page.js?v=dsr-ciclo';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=dsr-ciclo';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=ciclo-modelo';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

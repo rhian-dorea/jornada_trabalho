@@ -75,6 +75,15 @@ Para desfazer, `sql/023_rollback.sql` remove a tabela e a função (apaga os pad
 
 Para voltar à regra semanal, `sql/024_rollback.sql` restaura a função da 017 e grava `regime_dsr = semanal` (não mexe na escala já publicada).
 
+## Migração 025 — gestores que dividem a equipe
+
+1. Confirme com `sql/admin/verificar_migracoes.sql` que a 018, a 019 e a 022 estão aplicadas.
+2. No **SQL Editor**, execute `sql/025_gestores_compartilhados.sql` inteiro. Ela cria `public.gestores_compartilhados` (o gestor X também vê os funcionários do gestor Y) e a função `acessa_gestor`, usada nas permissões de ver e alterar funcionários e no cadastro.
+3. Execute `sql/admin/compartilhar_gestores.sql` com uma linha por gestor do grupo. Ele grava as duas direções, e todos do grupo passam a ver a soma das equipes.
+4. Rode de novo `verificar_migracoes.sql` (coluna `025_gestores_compartilhados` = `true`). Os gestores atualizam o site (Ctrl+F5).
+
+Para desfazer, `sql/025_rollback.sql` volta cada gestor a ver só a própria equipe e apaga os compartilhamentos.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.
