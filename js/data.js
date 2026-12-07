@@ -38,6 +38,11 @@ export const importEmployees = items => db.rpc('importar_funcionarios', { p_iten
 export const managers = async () => check(await db.from('gestores').select('id,nome,ativo').order('nome'));
 export const setManager = (employeeId, managerId) =>
   db.rpc('definir_gestor', { p_funcionario: employeeId, p_gestor: managerId }).then(check);
+// Migração 021: jornada de horário por funcionário, com vigência (minutos inteiros).
+export const workHours = () => all('horarios_jornada', 'id,funcionario_id,vigente_desde,carga_min,almoco_min,entrada_min,inicio_almoco_min,atualizado_em',
+  q => q.order('funcionario_id').order('vigente_desde').order('id'));
+export const saveWorkHours = payload => db.rpc('salvar_horario_jornada', payload).then(check);
+export const removeWorkHours = id => db.rpc('remover_horario_jornada', { p_id: id }).then(check);
 // Setor do login (perfil_equipes; RLS mostra só as linhas do próprio usuário).
 export const mySectors = async () => check(await db.from('perfil_equipes').select('equipe')).map(row => row.equipe);
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);

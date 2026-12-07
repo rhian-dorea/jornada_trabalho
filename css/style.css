@@ -840,3 +840,54 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .dsr-filter { width: auto; margin: 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 650; color: var(--navy); }
 .dsr-filter.on { border-color: var(--dg); color: var(--dg); background: var(--dgb); }
 .cycle-sheet tbody tr.dsr-pending th.nm { box-shadow: inset 3px 0 0 var(--dg); color: var(--dg); }
+
+/* Jornada de horário (migração 021): tela Jornada e coluna JORNADA da Tabela do ciclo. */
+@media (min-width: 1001px) { .hours-layout { grid-template-columns: minmax(0, 1.5fr) minmax(330px, .85fr); } }
+.hours-filters { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.hours-bulk { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.hours-bulk .gen-check { margin: 0; white-space: nowrap; }
+.hours-bulk input { width: auto; }
+.hours-sel { color: var(--tbt); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.hours-list { max-height: 650px; overflow: auto; border: 1px solid var(--bd); border-radius: 10px; }
+.hours-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+.hours-table th, .hours-table td { min-width: 0; padding: 7px 9px; border-right: 0; border-bottom: 1px solid var(--bd); text-align: left; white-space: nowrap; font-size: 12.5px; }
+.hours-table thead th { font-size: 10px; }
+.hours-table tbody th { position: static; background: transparent; color: var(--tx); font-weight: 650; letter-spacing: 0; text-transform: none; white-space: normal; }
+.hours-table tbody th small { display: block; color: var(--mut); font-size: 11px; font-weight: 500; }
+.hours-table td { font-variant-numeric: tabular-nums; }
+.hours-table .ck { width: 34px; padding-right: 0; }
+.hours-table .ck input { width: auto; }
+.hours-table tbody tr.sel > * { background: var(--tb); }
+.hours-table td.jr { color: var(--navy); font-weight: 800; }
+.hours-table tr.over td.jr { color: var(--warn); }
+.hours-table .vig small { display: block; color: var(--mut); font-size: 11px; }
+.hours-table .vig small.hours-next { color: var(--tbt); font-weight: 700; }
+.hours-tag { display: inline-block; padding: 1px 7px; border-radius: 4px; background: var(--soft); color: var(--mut); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+button.link { padding: 0; border: 0; background: none; color: var(--navy); font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: transparent; }
+button.link:hover { background: none; text-decoration-color: currentColor; }
+.hours-grid > div:first-child { grid-column: auto; }
+.hours-grid > .hours-from { grid-column: 1 / -1; }
+.hours-grid label small { color: var(--mut); font-weight: 600; }
+.hours-calc { display: block; padding: 9px 11px; border: 1px dashed var(--bd); border-radius: 9px; background: var(--soft); color: var(--navy); font-weight: 800; font-variant-numeric: tabular-nums; }
+.hours-target { margin: 4px 0 0; color: var(--mut); font-size: 12.5px; }
+.hours-msgs { display: grid; gap: 6px; margin-top: 12px; }
+.hours-msgs:empty { display: none; }
+.hours-msg { margin: 0; padding: 8px 10px; border-radius: 9px; font-size: 12.5px; font-weight: 650; }
+.hours-msg.erro { background: var(--dgb); color: var(--dg); }
+.hours-msg.aviso { border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); background: var(--warn-bg); color: var(--warn); }
+.hours-hint { margin: 12px 0 0; color: var(--mut); font-size: 12px; }
+.hours-history { margin-top: 16px; }
+.hours-history:empty { display: none; }
+.hours-history h4 { margin: 0 0 8px; color: var(--navy); font-size: 14px; }
+.hours-history .hours-table { border: 1px solid var(--bd); border-radius: 10px; }
+.hours-history button.clear { padding: 4px 9px; color: var(--dg); font-size: 11px; }
+.hours-empty { margin: 0; color: var(--mut); font-size: 12.5px; }
+.hours-notice { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cycle-sheet .jr-col { width: 52px; min-width: 52px; padding: 0 4px; text-align: center; color: var(--navy); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cycle-sheet td.jr-col.std { color: var(--mut); font-weight: 650; }
+.cycle-sheet td.jr-col.over { background: var(--warn-bg); color: var(--warn); }
+.cycle-sheet tfoot th, .cycle-sheet tfoot td { position: sticky; top: auto; bottom: 0; z-index: 3; border-top: 2px solid var(--navy2); background: var(--soft); color: var(--navy); font-weight: 800; }
+.cycle-sheet tfoot th.nm { left: 0; z-index: 6; font-size: 11px; letter-spacing: 0; text-transform: none; }
+.cycle-sheet tfoot td.tot { min-width: 30px; padding: 0 1px; font-size: 8.5px; letter-spacing: -.02em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 520px) { .hours-filters { grid-template-columns: minmax(0, 1fr); } }
