@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-07 — padrão de escala
+
+- Nova tela **Padrão** (gestor, administrador e geral): marque em quais dias da semana cada funcionário trabalha (1 a 5 dias), para um ou vários de uma vez.
+- Botão **Aplicar nos próximos 3 ciclos**: preenche os 3 ciclos seguintes ao atual com o padrão, só nos dias sem lançamento. Feriado vira feriado não trabalhado; mulher não trabalha 2 domingos seguidos; homem folga um domingo a cada 4 (comércio: 3); semana com menos de 2 DSR ganha folga. A escala é conferida com as regras do Gerar escala antes de publicar; quem tem conflito fica de fora, com o motivo.
+- Migração 023: tabela `padroes_escala` e função `salvar_padrao_escala` (mesmas permissões de lançar escala), com auditoria. `sql/023_rollback.sql` e `tests/padrao_escala.sql` novos; `verificar_migracoes.sql` com a coluna da 023.
+- `js/padrao-escala.js` (módulo puro) e `js/padrao-page.js`; testes em `tests/padrao-escala.test.mjs`.
+
 ## 2026-12-07 — login geral altera escalas
 
 - Migração 022: o login geral passa a alterar escalas como o administrador, em qualquer setor. Lança Trabalho/Folga/Feriado (`salvar_jornada`), publica a escala gerada (`salvar_escala_lote`) e corrige o lançamento existente de funcionário desativado. `pode_gerir_funcionario` aceita o geral. Administrador (próprio setor), gestor (seus funcionários), gerente e funcionário não mudam.

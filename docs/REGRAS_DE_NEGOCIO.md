@@ -43,6 +43,17 @@ Tela **Jornada** (migração 021). Regras em `js/jornada-horario.js`, repetidas 
 - **Extrações (.xlsx):** Escala do ciclo, Resumo de DSR e Funcionários trazem Jornada, Almoço, Entrada, Início almoço, Término almoço, Saída e Vigência da jornada, logo depois do Gestor. Nas duas do ciclo, valores que mudam dentro do ciclo saem como "08:00 → 08:24"; na lista de funcionários, a jornada vigente hoje.
 - **Quem grava:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). Gerente e funcionário consultam e usam o formulário como simulação. Funcionário desativado não recebe jornada nova.
 
+## Padrão de escala
+
+Tela **Padrão** (migração 023). Regras em `js/padrao-escala.js`; o banco repete o limite de dias em `public.padroes_escala`.
+
+- **Padrão:** dias da semana em que a pessoa trabalha, de segunda a domingo. De 1 a 5 dias: a escala 5×2 exige 2 DSR por semana.
+- **Aplicar:** preenche os 3 ciclos seguintes ao atual (ex.: em 07/12/2026, de 16/12/2026 a 15/03/2027). Com funcionários selecionados, aplica só a eles; sem seleção, a todos com padrão no alcance do login.
+- **Só dias vazios:** um dia que já tem lançamento (Trabalho, Folga ou Feriado) não muda. O padrão também não reescreve dias passados nem o ciclo atual.
+- **Ajustes automáticos (sempre mais descanso):** dia de trabalho em feriado vira feriado não trabalhado; mulher não trabalha 2 domingos seguidos (CLT, art. 386); homem folga um domingo a cada 4, ou a cada 3 no comércio (Portaria MTE 2.041/2026, art. 5º); semana com menos de 2 DSR (feriado no dia de folga, ou a semana de transição de 16/12/2026) ganha folga no dia de trabalho mais próximo das folgas.
+- **Conferência:** antes de publicar, a escala projetada passa pela mesma conferência do Gerar escala. Quem tem erro (por exemplo, por um lançamento já feito que deixa a semana sem DSR) fica de fora, com o motivo na tela; os demais são publicados. O banco confere de novo cada dia.
+- **Quem grava e aplica:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). Funcionário desativado não recebe padrão.
+
 ## Quem pode alterar
 
 Desde a migração 014, cada login tem um único setor ([Logins, setores e funcionários](LOGINS_E_GRUPOS.md)). O administrador cadastra funcionários, importa a planilha e publica escalas **do próprio setor**. O gestor altera e publica a escala do próprio setor. O login geral consulta todos os setores, cadastra e importa funcionários em qualquer setor e, desde a migração 022, altera escalas como o administrador em qualquer setor: lança, publica e corrige o histórico de funcionário desativado. O perfil de consulta visualiza seu setor. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.

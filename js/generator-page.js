@@ -1,5 +1,5 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
-import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=jornada-horario';
+import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=padrao-escala';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
   toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ciclo-sem-fds-3';
 import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
