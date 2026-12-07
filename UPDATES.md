@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-07 — filtros das telas Jornada e Padrão
+
+- A busca única virou quatro filtros combináveis: **Nome** (ou matrícula), **Função**, **Setor** (o centro de custo da planilha de ativos) e **Gestor**, com a opção "Sem …" nos três últimos.
+- Os filtros se ajustam entre si: ao escolher um setor, Função e Gestor listam só o que existe nele (e vice-versa), com a quantidade de pessoas em cada opção.
+- "Selecionar todos os exibidos" respeita os filtros. A lista mostra função, setor e gestor de cada pessoa.
+- Módulo compartilhado `js/filtros-funcionarios.js`, com testes. Sem migração nova.
+
 ## 2026-12-07 — padrão de escala
 
 - Nova tela **Padrão** (gestor, administrador e geral): marque em quais dias da semana cada funcionário trabalha (1 a 5 dias), para um ou vários de uma vez.

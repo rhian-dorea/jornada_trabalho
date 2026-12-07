@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { filtrarFuncionarios, opcoesCampo, SEM } from '../js/filtros-funcionarios.js';
+
+const emps = [
+  { id: 'a', name: 'Ana Souza', matricula: '4001', role: 'Instalador', equipe: 'CLARO GPON ITABUNA', gestor: 'DIEGO' },
+  { id: 'b', name: 'Bruno Lima', matricula: '4002', role: 'Supervisor', equipe: 'CLARO GPON ITABUNA', gestor: '' },
+  { id: 'c', name: 'Caio Prado', matricula: '4003', role: 'Instalador', equipe: 'FIBRASIL MANUT', gestor: 'DIEGO' },
+  { id: 'd', name: 'Débora', matricula: null, role: '', equipe: '', gestor: 'VANESSA' }
+];
+const ids = list => list.map(e => e.id).join('');
+const opts = (filtros, key) => { const o = opcoesCampo(emps, filtros, key); return o.valores.map(x => x.valor + ':' + x.n).join(',') + (o.vazios ? ',sem:' + o.vazios : '') + ' /' + o.total; };
+
+test('filtros: nome ou matrícula, função, setor e gestor, combináveis', () => {
+  assert.equal(ids(filtrarFuncionarios(emps)), 'abcd');
+  assert.equal(ids(filtrarFuncionarios(emps, { name: 'debora' })), 'd');          // sem acento e sem caixa
+  assert.equal(ids(filtrarFuncionarios(emps, { name: '4003' })), 'c');            // matrícula
+  assert.equal(ids(filtrarFuncionarios(emps, { name: 'gpon' })), '');             // setor não entra na busca por nome
+  assert.equal(ids(filtrarFuncionarios(emps, { role: 'Instalador' })), 'ac');
+  assert.equal(ids(filtrarFuncionarios(emps, { role: SEM })), 'd');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: 'CLARO GPON ITABUNA' })), 'ab');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: SEM })), 'd');
+  assert.equal(ids(filtrarFuncionarios(emps, { manager: SEM })), 'b');
+  assert.equal(ids(filtrarFuncionarios(emps, { role: 'Instalador', sector: 'CLARO GPON ITABUNA', manager: 'DIEGO' })), 'a');
+});
+
+test('filtros se ajustam: cada lista mostra só o que existe com os outros filtros, com a quantidade', () => {
+  assert.equal(opts({}, 'role'), 'Instalador:2,Supervisor:1,sem:1 /4');
+  // Setor escolhido: função e gestor só daquele setor.
+  const setor = { sector: 'CLARO GPON ITABUNA' };
+  assert.equal(opts(setor, 'role'), 'Instalador:1,Supervisor:1 /2');
+  assert.equal(opts(setor, 'manager'), 'DIEGO:1,sem:1 /2');
+  // A lista do próprio setor não se restringe pela escolha dele (dá para trocar de setor).
+  assert.equal(opts(setor, 'sector'), 'CLARO GPON ITABUNA:2,FIBRASIL MANUT:1,sem:1 /4');
+  // Função escolhida: setores e gestores de quem tem essa função.
+  assert.equal(opts({ role: 'Instalador' }, 'sector'), 'CLARO GPON ITABUNA:1,FIBRASIL MANUT:1 /2');
+  assert.equal(opts({ role: 'Instalador' }, 'manager'), 'DIEGO:2 /2');
+  // Nome também restringe as opções.
+  assert.equal(opts({ name: 'caio' }, 'sector'), 'FIBRASIL MANUT:1 /1');
+  // A escolha atual continua na lista mesmo sem ninguém com os outros filtros.
+  assert.equal(opts({ role: 'Supervisor', manager: 'VANESSA' }, 'manager'), 'VANESSA:0,sem:1 /1');
+});
+
+test('Jornada e Padrão usam os mesmos filtros: nome, função, setor e gestor', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const id of ['hSearch', 'hRole', 'hSector', 'hManager', 'ptSearch', 'ptRole', 'ptSector', 'ptManager']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.doesNotMatch(html, /id="(h|pt)Cost"/);
+  for (const file of ['jornada-page.js', 'padrao-page.js'])
+    assert.match(readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8'), /createEmployeeFilters\(\{ name: '#\w+', role: '#\w+', sector: '#\w+', manager: '#\w+' \}/);
+});

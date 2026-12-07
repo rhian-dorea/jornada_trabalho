@@ -10,8 +10,8 @@ import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261
 import { initGenerator } from './generator-page.js?v=padrao-escala';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
-import { initHoursPage } from './jornada-page.js?v=padrao-escala';
-import { initPatternPage } from './padrao-page.js?v=padrao-escala';
+import { initHoursPage } from './jornada-page.js?v=filtros-2';
+import { initPatternPage } from './padrao-page.js?v=filtros-2';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
