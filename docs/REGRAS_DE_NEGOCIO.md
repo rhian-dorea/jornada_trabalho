@@ -6,7 +6,9 @@
 
 **Com ACT/CCT (`regime_dsr = compensatorio`):** a semana pode ter seis dias de trabalho, desde que a meta mensal seja cumprida.
 
-Nos dois regimes, sete dias seguidos são bloqueados. Ao inserir Trabalho entre lançamentos já existentes, o sistema conta as datas consecutivas dos dois lados. Folga, descanso ou uma interrupção nos lançamentos quebra a sequência, e a contagem atravessa meses e anos.
+**Por ciclo (`regime_dsr = ciclo`, migração 024):** sem mínimo por semana. Cada ciclo de 16 a 15 precisa de ⌈dias do ciclo × 2 ÷ 7⌉ DSR (31 dias → 9; 28 dias → 8), em qualquer dia. A semana pode ter seis dias de trabalho (fica só o aviso). Trabalho é bloqueado quando deixaria o ciclo com menos dias livres do que o mínimo; quando os dias livres do ciclo são exatamente o mínimo, eles aparecem como descanso obrigatório.
+
+Em todos os regimes, sete dias seguidos são bloqueados. Ao inserir Trabalho entre lançamentos já existentes, o sistema conta as datas consecutivas dos dois lados. Folga, descanso ou uma interrupção nos lançamentos quebra a sequência, e a contagem atravessa meses e anos.
 
 | Escala existente | Tentativa | Sem ACT/CCT | Com ACT/CCT |
 | --- | --- | --- | --- |

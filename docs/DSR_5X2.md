@@ -31,6 +31,16 @@ Semanas do ciclo 1:  14–20/12 (conta 16–20) · 21–27/12 · 28/12–03/01 �
   - Se ajustes manuais impedirem o alvo, a conferência mostra um aviso para a pessoa. Com `dsr_ciclo: livre`, vale só a regra semanal e o total varia de 8 a 10.
 - A meta da empresa de dezembro (5 DSR de 16 a 31/12) cabe inteira no ciclo 1 e continua como aviso (ou obrigatória, se configurada).
 
+## Por ciclo (`regime_dsr = ciclo`, migração 024)
+
+| Ciclo | Mínimo |
+| --- | ---: |
+| 31 dias (ex.: 16/01 a 15/02/2027) | 9 |
+| 30 dias | 9 |
+| 28 ou 29 dias (16/02 a 15/03) | 8 |
+
+Sem mínimo por semana: os DSR podem cair em qualquer dia do ciclo de 16 a 15, e a semana pode ter seis dias de trabalho. Sete dias seguidos continuam bloqueados, mulheres não trabalham dois domingos seguidos e feriado não conta como DSR. O gerador fecha cada pessoa com o mínimo do ciclo; a conferência mostra erro para quem ficar abaixo.
+
 ## Com ACT/CCT (`regime_dsr = compensatorio`)
 
 | Período | Mínimo | Como conferir |

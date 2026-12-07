@@ -1,7 +1,7 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=padrao-escala';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=aviso-6-seguidos';
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=dsr-ciclo';
 import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
@@ -75,7 +75,8 @@ export function initGenerator(ctx) {
 
   function renderRegime() {
     const p = getDsrPolicy();
-    const regime = p.regime === 'semanal' ? 'Semanal sem ACT/CCT: 2 DSR em cada semana (Portaria 2.041, art. 4º, § 1º)'
+    const regime = p.regime === 'ciclo' ? 'Por ciclo: ⌈dias × 2 ÷ 7⌉ DSR no ciclo (31 dias → 9), em qualquer dia, sem mínimo por semana'
+      : p.regime === 'semanal' ? 'Semanal sem ACT/CCT: 2 DSR em cada semana (Portaria 2.041, art. 4º, § 1º)'
       : 'Compensatório (ACT/CCT): média de 2 DSR por semana no mês e no máximo 6 dias seguidos';
     const meta = { aviso: 'aviso (não bloqueia)', obrigatoria: 'obrigatória', off: 'desligada' }[p.metaDez];
     $('#genRegime').innerHTML = `<span class="pill"><b>Regime:</b> ${esc(regime)}</span><span class="pill"><b>Meta dez/26 (1+1+5):</b> ${meta}</span>`

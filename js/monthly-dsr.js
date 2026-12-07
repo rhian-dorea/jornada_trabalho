@@ -1,4 +1,4 @@
-import { weekDates, uses5x2, weekRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=analise-ciclo';
+import { weekDates, uses5x2, weekRequirement, cycleRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=analise-ciclo';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 import { holidayOf } from './holidays.js?v=20261205-1';
 
@@ -88,6 +88,28 @@ export function validateWeeklyDsrWork(employee, date, isWorking, statusAt = () =
   const left = week.dates.length - unavailable;
   return left < week.required
     ? `Bloqueado: a semana de ${fmt(week.start)} a ${fmt(week.end)} precisa de ${week.required} DSR (${PORTARIA_SEMANA}). Este lançamento deixaria ${left} dia${left === 1 ? '' : 's'} para DSR.` : '';
+}
+
+// Regime por ciclo (migração 024): o ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR em quaisquer dias dele.
+export function validateCycleDsrWork(employee, date, isWorking, statusAt = () => '') {
+  const cycle = cycleRequirement(date);
+  if (!cycle.required) return '';
+  const same = d => +d === +new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const unavailable = cycle.dates.filter(d => same(d) || holidayOf(employee, d) || isWorking(employee.id, d) || statusAt(employee.id, d) === 'H').length;
+  const left = cycle.dates.length - unavailable;
+  return left < cycle.required
+    ? `Bloqueado: o ciclo de ${fmt(cycle.start)} a ${fmt(cycle.end)} precisa de ${cycle.required} DSR (dias do ciclo × 2 ÷ 7, em qualquer dia). Este lançamento deixaria ${left} dia${left === 1 ? '' : 's'} para DSR.` : '';
+}
+
+// Regime por ciclo: quando só restam os dias livres exigidos no ciclo, eles viram descanso obrigatório.
+export function cycleRestRestrictions(employee, date, statusAt) {
+  const cycle = cycleRequirement(date);
+  if (!cycle.required || holidayOf(employee, date) || statusAt(employee.id, date)) return [];
+  const free = cycle.dates.filter(d => !holidayOf(employee, d) && !['T', 'H'].includes(statusAt(employee.id, d)));
+  return free.length <= cycle.required ? [{
+    kind: 'ciclo', short: cycle.required + ' DSR no ciclo',
+    message: `Bloqueado: o ciclo de ${fmt(cycle.start)} a ${fmt(cycle.end)} precisa de ${cycle.required} DSR; restam ${free.length} dia${free.length === 1 ? '' : 's'} livre${free.length === 1 ? '' : 's'}.`
+  }] : [];
 }
 
 export function weeklyDsr(employee, date, statusAt, restrictionsAt) {

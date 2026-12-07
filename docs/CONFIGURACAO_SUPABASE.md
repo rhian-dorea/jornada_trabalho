@@ -66,6 +66,15 @@ Para desfazer, `sql/022_rollback.sql` volta ao comportamento anterior (não apag
 
 Para desfazer, `sql/023_rollback.sql` remove a tabela e a função (apaga os padrões; não mexe na escala já publicada). Teste em banco descartável: `tests/padrao_escala.sql`, com as migrações 001–023.
 
+## Migração 024 — DSR por ciclo (9 no ciclo, em qualquer dia)
+
+1. Confirme com `sql/admin/verificar_migracoes.sql` que a 017 está aplicada.
+2. No **SQL Editor**, execute `sql/024_dsr_ciclo.sql` inteiro. Ela aceita `regime_dsr = 'ciclo'`, troca a função do gatilho `validar_dsr_mensal_trigger` e já liga o regime (`regras || '{"regime_dsr":"ciclo"}'`).
+3. Neste regime, a partir do ciclo que começa em 16/12/2026, o banco bloqueia o lançamento que deixaria o ciclo (16 a 15) com menos de ⌈dias × 2 ÷ 7⌉ dias disponíveis para DSR (31 dias → 9). Não há mínimo por semana. Sete dias seguidos continuam bloqueados.
+4. Rode de novo `verificar_migracoes.sql`: a coluna `024_dsr_ciclo` deve aparecer `true`. Atualize o site (Ctrl+F5); o Gerar escala mostra "Regime: Por ciclo".
+
+Para voltar à regra semanal, `sql/024_rollback.sql` restaura a função da 017 e grava `regime_dsr = semanal` (não mexe na escala já publicada).
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.
