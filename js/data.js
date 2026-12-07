@@ -43,6 +43,9 @@ export const workHours = () => all('horarios_jornada', 'id,funcionario_id,vigent
   q => q.order('funcionario_id').order('vigente_desde').order('id'));
 export const saveWorkHours = payload => db.rpc('salvar_horario_jornada', payload).then(check);
 export const removeWorkHours = id => db.rpc('remover_horario_jornada', { p_id: id }).then(check);
+// Migração 023: padrão de escala (dias da semana de trabalho) por funcionário.
+export const schedulePatterns = () => all('padroes_escala', 'funcionario_id,dias,atualizado_em', q => q.order('funcionario_id'));
+export const saveSchedulePattern = (ids, dias) => db.rpc('salvar_padrao_escala', { p_funcionarios: ids, p_dias: dias }).then(check);
 // Setor do login (perfil_equipes; RLS mostra só as linhas do próprio usuário).
 export const mySectors = async () => check(await db.from('perfil_equipes').select('equipe')).map(row => row.equipe);
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);

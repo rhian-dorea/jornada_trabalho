@@ -4,7 +4,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 
 **Stack:** HTML, CSS e JavaScript em módulos; Supabase Auth e PostgreSQL. O frontend é estático, sem etapa de build.
 
-> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020; a jornada de horário, a 021; o login geral alterando escalas, a **022**. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
+> O isolamento dos setores requer a 014; o login geral, a 015 e a 016; o gestor por matrícula, a 018; o cadastro de funcionários pelo gestor, a 019; o login gerente, a 020; a jornada de horário, a 021; o login geral alterando escalas, a 022; o padrão de escala, a **023**. A regra semanal de DSR sem ACT/CCT, a geração automática e a importação da planilha de ativos requerem a **017** ([passo a passo](docs/CONFIGURACAO_SUPABASE.md#migração-017--regra-semanal-geração-e-importação-passo-a-passo)). Publicar o site não executa o SQL no Supabase.
 
 ## Documentação
 
@@ -29,6 +29,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 - **Filtro de DSR:** na página de escalas, mostra todos, só quem falta ajustar o DSR do ciclo ou só quem está em dia. Na Tabela, quem falta ajustar aparece sempre primeiro.
 - **Extrações (.xlsx):** na página de escalas, Escala do ciclo e Resumo de DSR do ciclo exibido, com os filtros de gestor e funcionário; em Funcionários, a lista filtrada. Todas trazem as colunas de jornada (jornada, almoço, entrada, início e término do almoço, saída e vigência). Formatadas como tabela do Excel. Administrador, gestor, gerente e geral.
 - **Jornada de horário:** tela **Jornada** para todos os perfis. Informe a jornada diária, a duração do almoço, a entrada e o início do almoço; o término do almoço e a saída são calculados na hora (saída = entrada + jornada + almoço; o almoço não conta como hora trabalhada). Padrão: 08:24 de jornada e 02:00 de almoço. Acima de 08:24 (limite da escala 5×2 a partir de 16/12/2026) o salvamento é permitido, com aviso. Aplica a um ou vários funcionários a partir de uma data (hoje ou depois): os dias anteriores mantêm a jornada da época. Na aba **Tabela**, a coluna **JORNADA** mostra a jornada de cada pessoa no ciclo, e as extrações .xlsx trazem as colunas de jornada. Gravam: login geral, administrador (próprio setor) e gestor (seus funcionários); gerente e funcionário consultam e simulam. Requer a migração 021.
+- **Padrão de escala:** tela **Padrão** (gestor, administrador e geral). Marque em quais dias da semana cada funcionário trabalha (de 1 a 5 dias, por causa dos 2 DSR da escala 5×2), para um ou vários de uma vez. O botão **Aplicar nos próximos 3 ciclos** preenche os 3 ciclos seguintes ao atual com esse padrão, **só nos dias ainda sem lançamento**. Ajustes automáticos, sempre para mais descanso: feriado vira feriado não trabalhado, mulher não trabalha 2 domingos seguidos, homem folga um domingo a cada 4 (comércio: 3) e a semana que ficaria com menos de 2 DSR ganha folga. Antes de publicar, a escala é conferida com as mesmas regras do Gerar escala; quem tem conflito com lançamentos já feitos fica de fora e aparece na tela. Requer a migração 023.
 - **Proteção de edição:** permissões por perfil/equipe, conferência de versão e auditoria no banco.
 
 Nesta versão não há tela de Administração/Configurações. O regime de DSR e os feriados da empresa ficam em `public.config_escala`, alterada pelo SQL Editor. A exportação é em .xlsx, na tela Gerar escala.
@@ -136,7 +137,7 @@ Podem existir vários administradores, cada um com sua própria conta no Supabas
 
 **Requisitos:** projeto Supabase configurado, servidor HTTP local e acesso à CDN do SDK. Node.js é necessário para os testes, não para compilar a aplicação.
 
-1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 022**, na ordem. Em instalações existentes, execute as pendentes. A 017 aplica a regra semanal sem ACT/CCT e cria a configuração, a publicação em lote e a importação de funcionários.
+1. Siga o [guia de configuração](docs/CONFIGURACAO_SUPABASE.md). Em banco novo, aplique as migrações **001 a 023**, na ordem. Em instalações existentes, execute as pendentes. A 017 aplica a regra semanal sem ACT/CCT e cria a configuração, a publicação em lote e a importação de funcionários.
 2. Configure a URL e a **chave publicável** em `js/config.js`. Nunca inclua senha de banco ou chave `service_role` no frontend.
 3. Crie a conta inicial no Supabase Auth e seu perfil Administrador.
 4. Inicie um servidor na raiz:
@@ -170,7 +171,7 @@ npm test
 
 A suíte cobre sequências de trabalho, domingos, correções retroativas, DSR semanal e mensal, transição, feriados, contagem sem duplicidade, o gerador de escala (três modelos, metas e ajustes manuais), a importação da planilha, a exportação e os utilitários legados.
 
-Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex_rest_rules.sql` → `legacy_schema_compat.sql` → `monthly_compensation.sql` → `weekly_dsr.sql` (migração 017 sem setores), e no schema completo 001–017 `acesso_por_setor.sql`, `login_geral.sql` e `escala_por_setor.sql`; com 001–021, `horario_jornada.sql` (jornada de horário); com 001–022, `geral_altera_escalas.sql`.
+Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex_rest_rules.sql` → `legacy_schema_compat.sql` → `monthly_compensation.sql` → `weekly_dsr.sql` (migração 017 sem setores), e no schema completo 001–017 `acesso_por_setor.sql`, `login_geral.sql` e `escala_por_setor.sql`; com 001–021, `horario_jornada.sql` (jornada de horário); com 001–022, `geral_altera_escalas.sql`; com 001–023, `padrao_escala.sql`.
 
 `tests/dsr_mensal.sql` cria tabelas, funções e roles de teste: **execute apenas em banco descartável vazio**. A validação completa de RLS, permissões e concorrência no Supabase de homologação continua necessária, conforme a [matriz](tests/VALIDACAO_SUPABASE.md).
 
@@ -187,8 +188,9 @@ Testes SQL em PostgreSQL descartável: a cadeia legada `dsr_mensal.sql` → `sex
 | `js/generator-page.js`, `js/roster-import.js`, `js/xlsx-export.js` | Tela Gerar escala, leitura da planilha de ativos e exportação .xlsx |
 | `js/extracoes.js` | Extrações formatadas (.xlsx) da página de escalas e de funcionários |
 | `js/jornada-horario.js`, `js/jornada-page.js` | Regras de cálculo e validação da jornada de horário (módulo puro) e tela Jornada |
+| `js/padrao-escala.js`, `js/padrao-page.js` | Padrão de escala por funcionário e projeção nos próximos ciclos (módulo puro) e tela Padrão |
 | `js/data.js`, `js/config.js`, `js/settings.js` | Supabase e parâmetros |
-| `sql/001_…` a `sql/022_…`, `sql/017_rollback.sql`, `sql/021_rollback.sql`, `sql/022_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
+| `sql/001_…` a `sql/023_…`, `sql/017_rollback.sql`, `sql/021_rollback.sql`, `sql/022_rollback.sql`, `sql/023_rollback.sql`, `sql/verificar_semanas_017.sql` | Schema, permissões, auditoria, validações, reversão da 017 e conferência de semanas antigas |
 | `docs/`, `tests/` | Guias, fontes e testes |
 
 O HTML original com dados de demonstração permanece fora do versionamento.

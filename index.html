@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=jornada-extracao">
+<link rel="stylesheet" href="./css/style.css?v=padrao-escala">
 </head>
 <body>
 <header>
@@ -16,7 +16,7 @@
   <div class="head-actions"><span id="sync" role="status">Aguardando conexão</span><span id="user"></span><button id="bReload" hidden>Atualizar</button><button id="bOut" hidden>Sair</button></div>
 </header>
 <nav class="main-nav" id="mainNav" aria-label="Navegação principal" hidden>
-  <div class="main-nav-inner"><button id="bSchedule" class="active" aria-current="page">Escalas</button><button id="bGenerate" hidden>Gerar escala</button><button id="bEmployees">Funcionários</button><button id="bHours">Jornada</button></div>
+  <div class="main-nav-inner"><button id="bSchedule" class="active" aria-current="page">Escalas</button><button id="bGenerate" hidden>Gerar escala</button><button id="bEmployees">Funcionários</button><button id="bHours">Jornada</button><button id="bPattern" hidden>Padrão</button></div>
 </nav>
 <main id="main" hidden>
   <div class="page-section" id="schedulePage">
@@ -83,6 +83,20 @@
       </section>
     </div>
   </section>
+  <section class="page-section" id="patternPage" hidden>
+    <div class="page-heading"><div><span class="eyebrow">Escala</span><h2>Padrão de escala</h2><p>Marque em quais dias da semana cada funcionário trabalha. O botão preenche os próximos ciclos com esse padrão, só nos dias ainda sem lançamento.</p></div><div class="page-heading-actions"><span id="patternCount" class="page-count"></span></div></div>
+    <div id="patternNotice"></div>
+    <div class="management-layout hours-layout">
+      <section class="panel management-panel"><div class="panel-heading"><div><span class="eyebrow">Funcionários</span><h3>Dias de trabalho</h3></div></div><div class="employee-filters hours-filters"><div><label for="ptSearch">Buscar funcionário</label><input id="ptSearch" type="search" placeholder="Nome, setor, matrícula ou gestor" autocomplete="off"></div><div class="hours-bulk"><label id="ptAllWrap" class="gen-check"><input type="checkbox" id="ptAll"> Selecionar todos os exibidos</label><span id="ptSelCount" class="hours-sel"></span></div></div><div id="ptList" class="hours-list" role="region" aria-label="Padrão de escala por funcionário" tabindex="0"></div></section>
+      <section class="panel management-panel form-panel" id="patternFormPanel"><div class="panel-heading"><div><span class="eyebrow">Configuração</span><h3>Padrão da semana</h3><p id="ptTarget" class="hours-target"></p></div></div>
+        <fieldset id="ptDays" class="pattern-days"></fieldset>
+        <div id="ptMsgs" class="hours-msgs" aria-live="polite"></div>
+        <div class="form-actions"><button class="p" id="ptSave">Salvar padrão</button><button id="ptPreset" type="button">Seg–Sex</button><button id="ptRemove" type="button" class="clear">Remover padrão</button></div>
+        <p class="hours-hint" id="ptRule"></p>
+        <div id="ptApplyBox" class="pattern-apply"><h4>Preencher os próximos ciclos</h4><p id="ptCycles" class="hours-hint"></p><button class="p" id="ptApply" type="button">Aplicar nos próximos ciclos</button><div id="ptResult" class="hours-msgs" aria-live="polite"></div></div>
+      </section>
+    </div>
+  </section>
 </main>
 
 <div class="ov" id="ovDay"><div class="box day-box" role="dialog" aria-modal="true" aria-labelledby="dT"><div class="modal-heading"><div><span class="eyebrow">Lançamentos do dia</span><h2 id="dT"></h2></div><button class="icon-button" data-close="ovDay" aria-label="Fechar">×</button></div><div id="dSummary" class="day-summary"></div><div class="day-tools"><div><label for="dSearch">Buscar funcionário</label><input id="dSearch" type="search" placeholder="Digite um nome" autocomplete="off"></div><div><label for="dFilter">Mostrar</label><select id="dFilter"><option value="all">Todos</option><option value="work">Trabalho</option><option value="off">Folga</option><option value="holiday">Feriado não trabalhado</option><option value="blocked">Descanso obrigatório</option><option value="exception">Avisos</option><option value="empty">Sem lançamento</option></select></div></div><div id="dB"></div><div class="modal-footer"><button data-close="ovDay">Fechar</button></div></div></div>
@@ -95,6 +109,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=geral-escalas"></script>
+<script type="module" src="./js/app.js?v=padrao-escala"></script>
 </body>
 </html>

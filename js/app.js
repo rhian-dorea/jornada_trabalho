@@ -1,16 +1,17 @@
 import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=analise-ciclo';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours } from './data.js?v=jornada-horario';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns } from './data.js?v=padrao-escala';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=geral-escalas';
+import { initGenerator } from './generator-page.js?v=padrao-escala';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
-import { initHoursPage } from './jornada-page.js?v=jornada-extracao';
+import { initHoursPage } from './jornada-page.js?v=padrao-escala';
+import { initPatternPage } from './padrao-page.js?v=padrao-escala';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -55,8 +56,8 @@ function applyBrand(){
 function showPage(nextPage){
   if(!user)return;
   page=nextPage;
-  if(page==='generator'&&!canGenerate())page='schedule';
-  for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['generator','generatorPage','bGenerate'],['employees','employeesPage','bEmployees'],['hours','hoursPage','bHours']]){
+  if((page==='generator'||page==='pattern')&&!canGenerate())page='schedule';
+  for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['generator','generatorPage','bGenerate'],['employees','employeesPage','bEmployees'],['hours','hoursPage','bHours'],['pattern','patternPage','bPattern']]){
     $('#'+id).hidden=name!==page;
     $('#'+button).classList.toggle('active',name===page);
     if(name===page)$('#'+button).setAttribute('aria-current','page');else $('#'+button).removeAttribute('aria-current');
@@ -64,6 +65,7 @@ function showPage(nextPage){
   if(page==='employees')cfg();
   if(page==='generator')generator.show();
   if(page==='hours')hoursPage.show();
+  if(page==='pattern')patternPage.show();
   window.scrollTo({top:0,behavior:'instant'});
 }
 const criticalRest=reasons=>reasons.some(r=>r.kind==='dias'||r.kind==='domingo');
@@ -405,8 +407,8 @@ async function refresh(){
   try{
     const todayKey=key(today());
     const optional=error=>{if(['42P01','42883','PGRST116','PGRST202','PGRST205'].includes(error.code))return null;throw error};
-    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
-      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional)]);
+    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows,patternRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
+      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional),schedulePatterns().catch(optional)]);
     const schedule=scheduleConfigFrom(scheduleRow);
     setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);
     const records=periodRecords.concat(todayRecords);
@@ -423,10 +425,11 @@ async function refresh(){
     S={emps:mapped,byId:new Map(mapped.map(e=>[e.id,e])),rec,versions,settings:normalizeSettings(settings||{}),schedule,
       managers:managerRows||null,managerById:new Map((managerRows||[]).map(m=>[m.id,m])),
       empVersions:Object.fromEntries(emps.map(e=>[e.id,e.atualizado_em])),
-      hours:indexarHorarios(hourRows||[]),hoursInstalled:hourRows!==null};
+      hours:indexarHorarios(hourRows||[]),hoursInstalled:hourRows!==null,
+      patterns:new Map((patternRows||[]).map(r=>[r.funcionario_id,r.dias])),patternsInstalled:patternRows!==null};
     applyBrand();
-    $('#bGenerate').hidden=!canGenerate();
-    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();
+    $('#bGenerate').hidden=!canGenerate();$('#bPattern').hidden=!canGenerate();
+    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();if(page==='pattern')patternPage.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
   }catch(error){if(seq===loadSeq){setSync('Falha de conexão',true);toast(explain(error));if(!S.emps.length)$('#view').innerHTML='<div class="empty-state" role="alert"><strong>Não foi possível carregar a escala</strong><p>'+esc(explain(error))+'</p><button id="retryLoad">Tentar novamente</button></div>'}}
@@ -647,12 +650,14 @@ document.addEventListener('keydown',ev=>{
   if(ev.shiftKey&&document.activeElement===items[0]){ev.preventDefault();items.at(-1).focus()}
   else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus()}
 });
-$('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');$('#bGenerate').onclick=()=>showPage('generator');$('#bHours').onclick=()=>showPage('hours');
+$('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');$('#bGenerate').onclick=()=>showPage('generator');$('#bHours').onclick=()=>showPage('hours');$('#bPattern').onclick=()=>showPage('pattern');
 // Gerar escala: gestor e administrador publicam no próprio escopo; o login geral publica em qualquer setor (022).
 const canGenerate=()=>['gestor','administrador','geral'].includes(role);
 const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}),refresh,toast,explain});
 // Jornada de horário: todos os perfis consultam e simulam; geral, administrador e gestor gravam (021).
 const hoursPage=initHoursPage({state:()=>({emps:S.emps,role,hours:S.hours,hoursInstalled:Boolean(S.hoursInstalled)}),refresh,toast,explain});
+// Padrão de escala (023): gestor, administrador e geral marcam os dias de trabalho e preenchem os 3 ciclos seguintes.
+const patternPage=initPatternPage({state:()=>({emps:S.emps,role,patterns:S.patterns,patternsInstalled:Boolean(S.patternsInstalled),schedule:S.schedule}),refresh,toast,explain});
 $('#bNewEmployee').onclick=()=>{resetForm();$('#employeeFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fN').focus({preventScroll:true})};
 $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEventListener('change',renderEmployees);
 $('#tM').onclick=()=>{mode='m';refresh()};$('#tT').onclick=()=>{mode='t';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
