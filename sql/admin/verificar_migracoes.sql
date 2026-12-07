@@ -1,4 +1,4 @@
--- Quais migrações já estão aplicadas neste banco? (013 a 024) Só lê dados. Cole no SQL Editor e clique em Run.
+-- Quais migrações já estão aplicadas neste banco? (013 a 025) Só lê dados. Cole no SQL Editor e clique em Run.
 -- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
 select
   coalesce((select public.dsr_minimo_mensal(date '2026-12-20') = 7
@@ -19,4 +19,5 @@ select
             where proname = 'pode_gerir_funcionario'), false)                        as "022_geral_altera_escalas",
   to_regclass('public.padroes_escala') is not null                                   as "023_padrao_escala",
   coalesce((select pg_get_constraintdef(oid) like '%ciclo%' from pg_constraint
-            where conname = 'config_escala_regras_validas'), false)                  as "024_dsr_ciclo";
+            where conname = 'config_escala_regras_validas'), false)                  as "024_dsr_ciclo",
+  to_regclass('public.gestores_compartilhados') is not null                          as "025_gestores_compartilhados";

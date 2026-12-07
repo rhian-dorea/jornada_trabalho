@@ -18,6 +18,7 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Ver quais migrações já estão aplicadas | [verificar_migracoes.sql](../sql/admin/verificar_migracoes.sql) |
 | Importar a planilha Matrícula → Gestor (requer a 018) | [importar_gestores.sql](../sql/admin/importar_gestores.sql) |
 | Ligar o e-mail (login) de um ou vários gestores | [vincular_login_gestor.sql](../sql/admin/vincular_login_gestor.sql) |
+| Dois ou mais gestores verem os mesmos funcionários (requer a 025) | [compartilhar_gestores.sql](../sql/admin/compartilhar_gestores.sql) |
 | Trocar o gestor de um funcionário | [trocar_gestor.sql](../sql/admin/trocar_gestor.sql) |
 | Ver gestores, logins e quantos funcionários estão sem gestor | [listar_gestores.sql](../sql/admin/listar_gestores.sql) |
 | Ver quais funcionários estão sem gestor | [funcionarios_sem_gestor.sql](../sql/admin/funcionarios_sem_gestor.sql) |
@@ -92,6 +93,8 @@ Com a [migração 018](../sql/018_gestor_por_matricula.sql), cada funcionário p
 Com a [migração 019](../sql/019_gestor_cadastra_funcionarios.sql), o gestor também usa **Funcionários → Novo funcionário** e **Editar**: escolhe o setor, e quem ele cadastra fica ligado a ele automaticamente. Ele edita e desativa só os funcionários ligados a ele e não vê o campo Gestor.
 
 No aplicativo, a lista de funcionários mostra o gestor de cada pessoa, e a busca aceita o nome do gestor. Administrador (no próprio setor) e geral (em qualquer setor) trocam o gestor em **Funcionários → Editar → Gestor**; novos cadastros já podem sair com gestor. Desativar um gestor (`gestores.ativo = false`) retira o acesso do login dele sem mudar os funcionários.
+
+**Gestores que dividem a equipe (migração 025):** com [compartilhar_gestores.sql](../sql/admin/compartilhar_gestores.sql), dois ou mais gestores passam a ver e alterar os funcionários uns dos outros, como se fossem da própria equipe. Cada funcionário continua com um gestor só (o do cadastro); quem um deles cadastrar fica ligado a quem cadastrou e aparece para todos do grupo.
 
 ## Login gerente
 

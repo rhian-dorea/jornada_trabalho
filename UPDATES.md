@@ -1,5 +1,15 @@
 # Atualizações
 
+## 2026-12-07 — Dias fixos: ciclo inteiro mostra só os dias do ciclo
+
+- No tipo **Ciclo inteiro (dia 16 ao dia 15)** a grade mostra só os dias do ciclo (ex.: 16/12 a 15/01), sem os dias do mês que ficam fora dele. Saiu a escolha de semanas do rodízio.
+- Nos ciclos seguintes, cada dia repete o dia do modelo com o mesmo dia da semana, na mesma altura do ciclo; cada ciclo recomeça no dia 16. **Copiar** usa a mesma correspondência. Sem migração nova.
+
+## 2026-12-07 — Gestores que dividem a equipe (migração 025)
+
+- Dois ou mais gestores podem ver e alterar os mesmos funcionários (a soma das equipes deles): escala, publicação, cadastro, jornada de horário e padrão.
+- **Aplicar no Supabase:** `sql/025_gestores_compartilhados.sql` e, depois, `sql/admin/compartilhar_gestores.sql` com os nomes dos gestores do grupo. Desfazer: `sql/025_rollback.sql`.
+
 ## 2026-12-07 — DSR por ciclo: 9 no ciclo, em qualquer dia (migração 024)
 
 - Novo regime **por ciclo** (`regime_dsr = ciclo`), ligado pela migração 024: sai a exigência de 2 DSR em cada semana. Cada ciclo de 16 a 15 precisa de **⌈dias do ciclo × 2 ÷ 7⌉ DSR** (31 dias → **9**; 28 dias → 8), em qualquer dia do ciclo. A semana pode ter 6 dias de trabalho; 7 dias seguidos continua bloqueado.
