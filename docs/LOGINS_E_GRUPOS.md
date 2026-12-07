@@ -64,7 +64,7 @@ Para mudar o setor de um login, use [transferir_login.sql](../sql/admin/transfer
 
 ## Login geral
 
-O perfil `geral` consulta funcionários e escalas de **todos** os setores, inclusive funcionários legados sem setor. Ele também cadastra e edita funcionários de qualquer setor: nome, sexo, cargo, matrícula, setor e situação. Não lança Trabalho/Folga. Não tem setor próprio. Requer as migrações [015](../sql/015_login_geral.sql) e [016](../sql/016_geral_cadastra_funcionarios.sql).
+O perfil `geral` consulta funcionários e escalas de **todos** os setores, inclusive funcionários legados sem setor. Ele também cadastra e edita funcionários de qualquer setor: nome, sexo, cargo, matrícula, setor e situação. Com a [migração 022](../sql/022_geral_altera_escalas.sql), altera escalas como o administrador, mas em qualquer setor: lança Trabalho/Folga/Feriado, publica a escala gerada e corrige o lançamento existente de funcionário desativado. Não tem setor próprio. Requer as migrações [015](../sql/015_login_geral.sql) e [016](../sql/016_geral_cadastra_funcionarios.sql); para alterar escalas, a 022.
 
 - Conta nova: crie o usuário em **Authentication → Users → Add user** e execute [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) com o e-mail.
 - Login existente: execute [tornar_geral.sql](../sql/admin/tornar_geral.sql) com o e-mail. O vínculo com o setor antigo é removido e aparece na coluna `setor_removido`.

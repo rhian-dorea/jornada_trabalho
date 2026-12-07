@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-07 — login geral altera escalas
+
+- Migração 022: o login geral passa a alterar escalas como o administrador, em qualquer setor. Lança Trabalho/Folga/Feriado (`salvar_jornada`), publica a escala gerada (`salvar_escala_lote`) e corrige o lançamento existente de funcionário desativado. `pode_gerir_funcionario` aceita o geral. Administrador (próprio setor), gestor (seus funcionários), gerente e funcionário não mudam.
+- Site: para o login geral, os botões Trabalho/Folga/Feriado, "+ Adicionar", "Editar" do dia e "Publicar" em Gerar escala ficam disponíveis.
+- `sql/022_rollback.sql` e `tests/geral_altera_escalas.sql` novos; `verificar_migracoes.sql` com a coluna da 022.
+
 ## 2026-12-07 — jornada nas extrações
 
 - Extrações .xlsx (Escala do ciclo, Resumo de DSR e Funcionários) com as colunas **Jornada, Almoço, Entrada, Início almoço, Término almoço, Saída e Vigência da jornada**, depois do Gestor. Quando a jornada muda dentro do ciclo, a célula mostra "08:00 → 08:24"; a lista de funcionários traz a jornada vigente hoje.

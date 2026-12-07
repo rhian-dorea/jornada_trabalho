@@ -45,7 +45,7 @@ Tela **Jornada** (migração 021). Regras em `js/jornada-horario.js`, repetidas 
 
 ## Quem pode alterar
 
-Desde a migração 014, cada login tem um único setor ([Logins, setores e funcionários](LOGINS_E_GRUPOS.md)). O administrador cadastra funcionários, importa a planilha e publica escalas **do próprio setor**. O gestor altera e publica a escala do próprio setor. O login geral consulta todos os setores, cadastra e importa funcionários em qualquer setor e gera/exporta escalas, mas não lança nem publica Trabalho/Folga. O perfil de consulta visualiza seu setor. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.
+Desde a migração 014, cada login tem um único setor ([Logins, setores e funcionários](LOGINS_E_GRUPOS.md)). O administrador cadastra funcionários, importa a planilha e publica escalas **do próprio setor**. O gestor altera e publica a escala do próprio setor. O login geral consulta todos os setores, cadastra e importa funcionários em qualquer setor e, desde a migração 022, altera escalas como o administrador em qualquer setor: lança, publica e corrige o histórico de funcionário desativado. O perfil de consulta visualiza seu setor. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.
 
 ## Mensagens de bloqueio
 

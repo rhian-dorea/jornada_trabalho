@@ -1,4 +1,4 @@
--- Quais migrações já estão aplicadas neste banco? (013 a 021) Só lê dados. Cole no SQL Editor e clique em Run.
+-- Quais migrações já estão aplicadas neste banco? (013 a 022) Só lê dados. Cole no SQL Editor e clique em Run.
 -- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
 select
   coalesce((select public.dsr_minimo_mensal(date '2026-12-20') = 7
@@ -14,4 +14,6 @@ select
             where proname = 'salvar_funcionario'), false)                            as "019_gestor_cadastra",
   coalesce((select pg_get_constraintdef(oid) like '%gerente%' from pg_constraint
             where conname = 'perfis_perfil_check'), false)                           as "020_login_gerente",
-  to_regclass('public.horarios_jornada') is not null                                 as "021_horario_jornada";
+  to_regclass('public.horarios_jornada') is not null                                 as "021_horario_jornada",
+  coalesce((select bool_or(prosrc like '%''geral''%') from pg_proc
+            where proname = 'pode_gerir_funcionario'), false)                        as "022_geral_altera_escalas";
