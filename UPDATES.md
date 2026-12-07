@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-07 — dias fixos e limpar escala na página Escalas
+
+- Botão **Limpar escala**: selecione funcionários e um período (de hoje em diante) e apague os lançamentos desses dias, que ficam sem marcação. Dias passados não são apagados; pede confirmação com a quantidade.
+- Botão **Dias fixos** na página Escalas (gestor, administrador e geral): selecione um ou vários funcionários, marque os dias da semana de trabalho e grave nos 3 ciclos seguintes ao atual, **substituindo o que já estiver lançado**. Tem prioridade sobre a tela Padrão, que só preenche dias vazios.
+- Mesmos ajustes automáticos e conferência de regras do Padrão; confirmação mostra quantos dias serão substituídos. Opção de salvar os mesmos dias como padrão do funcionário.
+- `projetarPadrao` ganhou o modo `sobrescrever` e `contarMudancas`; novo `js/escala-fixa.js`. Sem migração nova.
+
 ## 2026-12-07 — filtros das telas Jornada e Padrão
 
 - A busca única virou quatro filtros combináveis: **Nome** (ou matrícula), **Função**, **Setor** (o centro de custo da planilha de ativos) e **Gestor**, com a opção "Sem …" nos três últimos.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizarDias, validarPadrao, descreverPadrao, diasTrabalho, ciclosFuturos, projetarPadrao, prepararPublicacao,
-  PADRAO_REGRAS } from '../js/padrao-escala.js';
+  contarMudancas, itensParaLimpar, validarPeriodoLimpeza, PADRAO_REGRAS } from '../js/padrao-escala.js';
 import { dateKey, isWork } from '../js/scheduler.js?v=ciclo-sem-fds-3';
 import { setDsrPolicy, DEFAULT_POLICY } from '../js/schedule-policy.js?v=analise-ciclo';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
@@ -102,6 +102,47 @@ test('quem não tem padrão fica de fora', () => {
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   const p = projetarPadrao({ employees: [ana, bruno], padroes: new Map([['a', '1111100']]), start: first.start, end: last.end });
   assert.deepEqual(p.employees.map(e => e.id), ['a']);
+});
+
+test('dias fixos (sobrescrever): troca os lançamentos do período, mantém os de fora e conta as mudanças', () => {
+  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  const [first, , last] = ciclosFuturos(d('2026-12-07'));
+  // Bruno tinha Seg–Sex lançado na semana de 04 a 10/01 e trabalho em 14 e 15/12 (ciclo atual, fora do período).
+  const registro = records({ 'b|2027-01-04': 'T', 'b|2027-01-05': 'T', 'b|2027-01-06': 'T', 'b|2027-01-07': 'T', 'b|2027-01-08': 'T',
+    'b|2027-01-09': 'F', 'b|2027-01-10': 'F', 'b|2026-12-14': 'T', 'b|2026-12-15': 'T' });
+  const padroes = new Map([['b', '0011111']]); // passa a trabalhar Qua–Dom
+  const kept = projetarPadrao({ employees: [bruno], padroes, start: first.start, end: last.end, registro });
+  assert.equal(codeOn(kept, 'b', '2027-01-04'), 'T');                       // sem sobrescrever: mantém
+  const p = projetarPadrao({ employees: [bruno], padroes, start: first.start, end: last.end, registro, sobrescrever: true });
+  assert.equal(codeOn(p, 'b', '2027-01-04'), 'F');                          // segunda vira folga
+  assert.equal(codeOn(p, 'b', '2027-01-09'), 'T');                          // sábado vira trabalho
+  assert.equal(fillOn(p, 'b', '2027-01-04'), true);
+  assert.equal(codeOn(p, 'b', '2026-12-14'), 'T');                          // fora do período: continua como está
+  assert.equal(fillOn(p, 'b', '2026-12-14'), false);
+  const out = prepararPublicacao(p, { registro });
+  assert.equal(out.bloqueados.length, 0, JSON.stringify(out.bloqueados));
+  assert.equal(out.itens.length, 90);                                       // todos os dias do período
+  const m = contarMudancas(out.itens, registro);
+  assert.equal(m.novos + m.alterados + m.iguais, 90);
+  assert.equal(m.novos, 83);
+  assert.ok(m.alterados >= 3 && m.iguais >= 1, JSON.stringify(m));
+});
+
+test('limpar escala: remove só os lançamentos dos selecionados no período; nunca dias passados', () => {
+  const rows = [
+    { funcionario_id: 'a', data: '2026-12-06', situacao: 'trabalho' },
+    { funcionario_id: 'a', data: '2026-12-07', situacao: 'folga' },
+    { funcionario_id: 'a', data: '2027-01-10', situacao: 'feriado' },
+    { funcionario_id: 'b', data: '2026-12-20', situacao: 'trabalho' },
+    { funcionario_id: 'c', data: '2026-12-20', situacao: 'trabalho' }];
+  assert.deepEqual(itensParaLimpar(rows, ['a', 'b'], '2026-12-07', '2026-12-31'), [
+    { funcionario_id: 'a', data: '2026-12-07', situacao: '' }, { funcionario_id: 'b', data: '2026-12-20', situacao: '' }]);
+  const hoje = '2026-12-07';
+  assert.equal(validarPeriodoLimpeza('2026-12-07', '2027-03-15', hoje), '');
+  assert.match(validarPeriodoLimpeza('2026-12-06', '2026-12-31', hoje), /antes de hoje/);
+  assert.match(validarPeriodoLimpeza('2026-12-20', '2026-12-10', hoje), /antes do início/);
+  assert.match(validarPeriodoLimpeza('2026-12-07', '2028-01-01', hoje), /366 dias/);
+  assert.match(validarPeriodoLimpeza('', '2026-12-31', hoje), /Informe/);
 });
 
 test('migração 023: limite de 5 dias e mesma permissão de lançar escala', () => {

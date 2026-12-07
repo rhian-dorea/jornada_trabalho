@@ -11,7 +11,8 @@ import { initGenerator } from './generator-page.js?v=padrao-escala';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=filtros-2';
-import { initPatternPage } from './padrao-page.js?v=filtros-2';
+import { initPatternPage } from './padrao-page.js?v=limpar-escala';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=limpar-escala';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -428,8 +429,8 @@ async function refresh(){
       hours:indexarHorarios(hourRows||[]),hoursInstalled:hourRows!==null,
       patterns:new Map((patternRows||[]).map(r=>[r.funcionario_id,r.dias])),patternsInstalled:patternRows!==null};
     applyBrand();
-    $('#bGenerate').hidden=!canGenerate();$('#bPattern').hidden=!canGenerate();
-    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();if(page==='pattern')patternPage.refreshData();
+    $('#bGenerate').hidden=!canGenerate();$('#bPattern').hidden=!canGenerate();$('#bFixed').hidden=$('#bClear').hidden=!canFixDays(role)||!S.schedule?.installed;
+    render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();if(page==='pattern')patternPage.refreshData();fixedDays.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
   }catch(error){if(seq===loadSeq){setSync('Falha de conexão',true);toast(explain(error));if(!S.emps.length)$('#view').innerHTML='<div class="empty-state" role="alert"><strong>Não foi possível carregar a escala</strong><p>'+esc(explain(error))+'</p><button id="retryLoad">Tentar novamente</button></div>'}}
@@ -641,7 +642,7 @@ $('#dSearch').addEventListener('input',()=>renderDayRows($('#dB').dataset.d));
 $('#dFilter').addEventListener('change',()=>renderDayRows($('#dB').dataset.d));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.close).style.display='none';modalReturnFocus?.focus()});
 document.addEventListener('keydown',ev=>{
-  const open=['ovDay','ovView'].find(id=>$('#'+id).style.display==='flex');
+  const open=['ovDay','ovView','ovFixed'].find(id=>$('#'+id).style.display==='flex');
   if(!open)return;
   if(ev.key==='Escape'){$('#'+open).style.display='none';modalReturnFocus?.focus();return}
   if(ev.key!=='Tab')return;
@@ -657,6 +658,10 @@ const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}
 // Jornada de horário: todos os perfis consultam e simulam; geral, administrador e gestor gravam (021).
 const hoursPage=initHoursPage({state:()=>({emps:S.emps,role,hours:S.hours,hoursInstalled:Boolean(S.hoursInstalled)}),refresh,toast,explain});
 // Padrão de escala (023): gestor, administrador e geral marcam os dias de trabalho e preenchem os 3 ciclos seguintes.
+// Dias fixos e Limpar escala (página Escalas): sobrescrevem ou apagam os lançamentos dos selecionados. Mesmos perfis que lançam escala.
+const fixedDays=initFixedDays({state:()=>({emps:S.emps,role,patterns:S.patterns,patternsInstalled:Boolean(S.patternsInstalled),schedule:S.schedule}),refresh,toast,explain});
+$('#bFixed').onclick=()=>{modalReturnFocus=document.activeElement;fixedDays.open('fixed')};
+$('#bClear').onclick=()=>{modalReturnFocus=document.activeElement;fixedDays.open('clear')};
 const patternPage=initPatternPage({state:()=>({emps:S.emps,role,patterns:S.patterns,patternsInstalled:Boolean(S.patternsInstalled),schedule:S.schedule}),refresh,toast,explain});
 $('#bNewEmployee').onclick=()=>{resetForm();$('#employeeFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#fN').focus({preventScroll:true})};
 $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEventListener('change',renderEmployees);

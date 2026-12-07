@@ -56,6 +56,22 @@ Tela **Padrão** (migração 023). Regras em `js/padrao-escala.js`; o banco repe
 - **Conferência:** antes de publicar, a escala projetada passa pela mesma conferência do Gerar escala. Quem tem erro (por exemplo, por um lançamento já feito que deixa a semana sem DSR) fica de fora, com o motivo na tela; os demais são publicados. O banco confere de novo cada dia.
 - **Quem grava e aplica:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). Funcionário desativado não recebe padrão.
 
+## Dias fixos (página Escalas)
+
+- **O que faz:** grava os dias da semana escolhidos nos 3 ciclos seguintes ao atual para os funcionários selecionados, **substituindo** os lançamentos existentes nesses dias (Trabalho, Folga ou Feriado). O ciclo atual e os dias passados não mudam.
+- **Prioridade:** maior que a da tela Padrão. O Padrão só preenche dias vazios; os Dias fixos sobrescrevem. Aplicar o Padrão depois não desfaz os Dias fixos, porque esses dias já estão lançados.
+- **Regras:** as mesmas do Padrão (1 a 5 dias; feriado vira feriado não trabalhado; domingos de mulheres e homens; 2 DSR por semana) e a mesma conferência do Gerar escala. Os lançamentos do ciclo atual entram na conferência das semanas de borda; quem ficar com erro fica de fora, com o motivo.
+- **Confirmação:** antes de gravar, mostra quantos dias serão substituídos, preenchidos e já iguais.
+- **Padrão:** a opção "Salvar também como padrão" (marcada por padrão) grava os mesmos dias na tela Padrão, para os ciclos seguintes.
+- **Quem usa:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). O banco confere cada funcionário.
+
+## Limpar escala (página Escalas)
+
+- **O que faz:** apaga os lançamentos (Trabalho, Folga e Feriado) dos funcionários selecionados num período; os dias ficam sem marcação.
+- **Período:** de hoje em diante, até 366 dias (padrão: de hoje até o fim dos 3 ciclos seguintes). Dias passados não são apagados, para preservar o histórico.
+- **Confirmação:** mostra quantos lançamentos de quantos funcionários serão apagados. A remoção é auditada no banco.
+- **Quem usa:** os mesmos perfis que lançam escala (geral, administrador do próprio setor e gestor dos seus funcionários). Funcionário desativado não aparece na lista.
+
 ## Quem pode alterar
 
 Desde a migração 014, cada login tem um único setor ([Logins, setores e funcionários](LOGINS_E_GRUPOS.md)). O administrador cadastra funcionários, importa a planilha e publica escalas **do próprio setor**. O gestor altera e publica a escala do próprio setor. O login geral consulta todos os setores, cadastra e importa funcionários em qualquer setor e, desde a migração 022, altera escalas como o administrador em qualquer setor: lança, publica e corrige o histórico de funcionário desativado. O perfil de consulta visualiza seu setor. O banco confere as permissões, valida a versão do registro e audita as alterações. Desativar um funcionário preserva seu histórico.
