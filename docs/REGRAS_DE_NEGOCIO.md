@@ -22,7 +22,7 @@ O descanso por sete dias ou dois domingos aparece em vermelho e informa o motivo
 
 ## Gerar escala
 
-Na tela **Gerar escala** (gestor e administrador), o sistema monta o mês inteiro para uma equipe, conforme o modelo de operação:
+Na tela **Gerar escala** (gestor e administrador), o sistema monta o ciclo inteiro para os funcionários ativos escolhidos pelos filtros **Funcionário**, **Função**, **Setor** e **Gestor**. Cada filtro aceita 1 ou mais opções marcadas (sem marcação = todos; Função, Setor e Gestor têm "Sem …"), e os filtros se ajustam entre si como na Jornada. A escala segue o modelo de operação:
 
 - **Seg–Sex:** folga no sábado e no domingo.
 - **Seg–Sáb rotativa:** domingo de folga e a segunda folga espalhada pelo dia com menos gente de folga.

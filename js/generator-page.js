@@ -6,6 +6,7 @@ import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } 
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
+import { createMultiFilters, SEM } from './filtros-funcionarios.js?v=gerar-filtros-2';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,7 +14,6 @@ const pad = n => String(n).padStart(2, '0');
 const DW = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], DWN = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const CELL = { T: 'T', HT: 'T◆', F: 'D', H: '◆' };
 const REC = { trabalho: 'T', folga: 'F', feriado: 'H' };
-const ALL = '__all__';
 
 export function initGenerator(ctx) {
   // ctx: { state(): {emps, role, schedule}, refresh(), toast(msg, ok), explain(error) }
@@ -57,10 +57,14 @@ export function initGenerator(ctx) {
   const canEdit = () => ['gestor', 'administrador', 'geral'].includes(ctx.state().role);
   const installed = () => ctx.state().schedule?.installed;
 
+  // Quem entra na escala: funcionários ativos que passam nos filtros de funcionário, função, setor e gestor.
+  // Cada filtro aceita 1 ou mais opções marcadas; os filtros se ajustam entre si (cascata).
+  const activeEmployees = () => ctx.state().emps.filter(e => e.ativo);
+  const filters = createMultiFilters({ employee: '#gEmp', role: '#gRole', sector: '#gSector', manager: '#gManager' }, () => {
+    fillFilters(); G.man.clear(); G.compared = false; renderEmpty(); message('');
+  }, { chips: '#gChips' });
   function teamEmployees() {
-    const team = $('#gTeam').value;
-    return ctx.state().emps.filter(e => e.ativo && (team === ALL || e.equipe === team))
-      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return filters.apply(activeEmployees()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
   function renderRegime() {
@@ -75,13 +79,11 @@ export function initGenerator(ctx) {
       + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>');
   }
 
-  function fillTeams() {
-    const current = $('#gTeam').value, counts = new Map();
-    for (const e of ctx.state().emps) if (e.ativo && e.equipe) counts.set(e.equipe, (counts.get(e.equipe) || 0) + 1);
-    const total = ctx.state().emps.filter(e => e.ativo).length;
-    $('#gTeam').innerHTML = [...counts].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
-      .map(([t, n]) => `<option value="${esc(t)}">${esc(t)} (${n})</option>`).join('') + `<option value="${ALL}">Todas as equipes visíveis (${total})</option>`;
-    if ([...$('#gTeam').options].some(o => o.value === current)) $('#gTeam').value = current;
+  function fillFilters() {
+    filters.fill(activeEmployees());
+    const n = teamEmployees().length;
+    $('#gCount').textContent = n === 1 ? '1 funcionário' : `${n} funcionários`;
+    $('#gCount').classList.toggle('zero', !n);
   }
 
   // Dias fora do mês e dias anteriores a "publicar a partir de" usam o que já está gravado, se houver.
@@ -96,7 +98,7 @@ export function initGenerator(ctx) {
     const cycle = currentCycle();
     if (!cycle) { message('Escolha o ciclo.', true); return; }
     const employees = teamEmployees();
-    if (!employees.length) { message('Nenhum funcionário ativo nesta equipe.', true); renderEmpty(); return; }
+    if (!employees.length) { message('Nenhum funcionário ativo com esses filtros.', true); renderEmpty(); return; }
     G.busy = true; message('Gerando…');
     try {
       const days = buildPeriodDays(cycle.start, cycle.end);
@@ -178,7 +180,7 @@ export function initGenerator(ctx) {
         return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
       }).join('');
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
-      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
     const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => !days[i].inPeriod ? '' : `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inPeriod ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
     $('#gGrid').innerHTML = `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
@@ -214,7 +216,11 @@ export function initGenerator(ctx) {
     if (!G.variants.length) return;
     try {
       const XLSX = await loadSheetJS();
-      const team = $('#gTeam').value === ALL ? 'todas' : $('#gTeam').value;
+      // Nome do arquivo: as escolhas dos filtros (mais de 2 em um filtro vira "N_funcionarios", "N_setores"...).
+      const plural = { employee: 'funcionarios', role: 'funcoes', sector: 'setores', manager: 'gestores' };
+      const chosen = Object.entries(filters.read()).flatMap(([key, values]) => values.length > 2 ? [`${values.length}_${plural[key]}`]
+        : values.filter(v => v !== SEM).map(v => filters.labelOf(key, v)));
+      const team = chosen.length ? chosen.join('_') : 'todos';
       const safeName = team.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50);
       const sheets = (G.variants.length > 1 ? G.variants : [G.variants[G.active]]).map(x => ({ name: x.name.split(' (')[0], rows: scheduleRows(x.result) }));
       downloadWorkbook(XLSX, sheets, `escala_${safeName}_${$('#gCycle').value}.xlsx`);
@@ -331,7 +337,7 @@ export function initGenerator(ctx) {
   $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
   $('#gExport').onclick = exportXlsx;
   $('#gPublish').onclick = publish;
-  for (const id of ['#gTeam', '#gCycle']) $(id).addEventListener('change', () => { G.man.clear(); G.compared = false; if (id === '#gCycle') resetFrom(); renderEmpty(); message(''); });
+  $('#gCycle').addEventListener('change', () => { G.man.clear(); G.compared = false; resetFrom(); renderEmpty(); message(''); });
   $('#gFrom').addEventListener('change', () => { if (G.variants.length) generate(); });
   $('#gVariants').addEventListener('click', ev => { const b = ev.target.closest('[data-variant]'); if (b) { G.active = +b.dataset.variant; render(); } });
   $('#gGrid').addEventListener('click', ev => { const c = ev.target.closest('td[data-p]'); if (c && !G.busy) toggleCell(c); });
@@ -356,9 +362,9 @@ export function initGenerator(ctx) {
 
   return {
     show() {
-      fillTeams(); renderRegime(); fillCycles();
+      fillFilters(); renderRegime(); fillCycles();
       if (G.variants.length) render();
     },
-    refreshData() { fillTeams(); renderRegime(); fillCycles(); }
+    refreshData() { fillFilters(); renderRegime(); fillCycles(); }
   };
 }

@@ -5,7 +5,7 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPad
 import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=padrao-escala';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=ciclo-sem-fds-3';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
-import { createEmployeeFilters } from './filtros-funcionarios.js?v=filtros-2';
+import { createEmployeeFilters } from './filtros-funcionarios.js?v=gerar-filtros-2';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

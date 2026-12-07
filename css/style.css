@@ -482,7 +482,44 @@ td.h { background: var(--fb); }
 .pill.warn { border-color: #f0c9a8; background: var(--warn-bg); color: var(--warn); }
 .pill.bad { border-color: #efb6c3; background: var(--dgb); color: var(--dg); }
 .gen-panel { padding: 18px; }
-.gen-controls { display: grid; grid-template-columns: minmax(0, 1.6fr) 240px minmax(0, 1.4fr) 150px 160px; gap: 12px; }
+.gen-filter-box { margin-bottom: 16px; padding: 14px; border: 1px solid var(--bd); border-radius: 14px; background: var(--soft); }
+.gen-filter-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.gen-filter-head small { display: block; margin-top: 2px; color: var(--mut); font-size: 12px; }
+.gen-count { flex: none; padding: 5px 12px; border-radius: 999px; background: var(--navy2); color: #fff; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+.gen-count.zero { background: var(--dg); }
+.gen-filters { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ms-title { display: block; margin: 0 0 4px; color: var(--mut); font-size: 12px; font-weight: 700; }
+/* Filtro de marcar 1 ou mais (lista com caixas de seleção). */
+.ms { position: relative; }
+.ms-trigger { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 11px; border-radius: 9px; background: var(--card); color: var(--tx); font-weight: 500; text-align: left; }
+.ms.active .ms-trigger { border-color: var(--navy2); box-shadow: inset 3px 0 0 var(--navy2); font-weight: 700; }
+.ms.open .ms-trigger { border-color: var(--navy2); box-shadow: 0 0 0 3px rgba(30, 75, 126, .18); }
+.ms-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-badge { flex: none; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--navy2); color: #fff; font-size: 11px; font-weight: 800; text-align: center; }
+.ms-caret { flex: none; width: 8px; height: 8px; margin: -4px 2px 0; border-right: 2px solid var(--mut); border-bottom: 2px solid var(--mut); transform: rotate(45deg); transition: transform .16s; }
+.ms.open .ms-caret { margin-top: 4px; transform: rotate(225deg); }
+.ms-panel { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: max(100%, 300px); max-width: min(380px, 92vw); padding: 10px; border: 1px solid var(--bd); border-radius: 12px; background: var(--card); box-shadow: 0 18px 44px rgba(10, 25, 47, .22); }
+.gen-filters > div:last-child .ms-panel { right: 0; left: auto; }
+.ms-search { margin-bottom: 8px; }
+.ms-tools { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.ms-tools button { padding: 4px 9px; font-size: 12px; }
+.ms-list { display: grid; gap: 2px; max-height: 280px; overflow: auto; }
+.ms-opt { display: flex; align-items: center; gap: 9px; margin: 0; padding: 7px 8px; border-radius: 8px; color: var(--tx); font-size: 13px; font-weight: 500; cursor: pointer; }
+.ms-opt:hover { background: var(--soft); }
+.ms-opt.on { background: var(--tb, var(--soft)); font-weight: 700; }
+.ms-opt.zero { opacity: .6; }
+.ms-opt.none .ms-text > span { font-style: italic; }
+.ms-opt input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
+.ms-text { flex: 1; min-width: 0; }
+.ms-text > span, .ms-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-text small { color: var(--mut); font-size: 11px; font-weight: 500; }
+.ms-n { flex: none; min-width: 26px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--mut); font-size: 11px; font-weight: 800; text-align: center; }
+.ms-empty { margin: 8px; color: var(--mut); font-size: 13px; }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ms-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-color: var(--navy2); border-radius: 999px; background: var(--card); font-size: 12px; font-weight: 500; }
+.ms-chip span { color: var(--mut); font-size: 14px; line-height: 1; }
+.ms-chip.ms-clear { border-style: dashed; color: var(--dg); font-weight: 700; }
+.gen-controls { display: grid; grid-template-columns: 310px minmax(0, 1.4fr) 150px 160px; gap: 12px; }
 .gen-controls label { margin-top: 0; }
 .gen-ops { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; padding: 9px 12px; border: 1px solid var(--bd); border-radius: 11px; }
 .gen-ops legend { padding: 0 6px; color: var(--mut); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
@@ -555,8 +592,9 @@ td.h { background: var(--fb); }
 .import-preview tr.outside td { opacity: .45; text-decoration: line-through; }
 .import-preview select { min-height: 0; padding: 3px 6px; }
 .analysis-goal { display: block; margin-top: 3px; color: var(--warn); font-size: 11px; }
-@media (max-width: 1000px) { .gen-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .gen-controls { grid-template-columns: 1fr; } .gen-grid .nm { min-width: 150px; } }
+@media (max-width: 1100px) { .gen-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gen-filters > div:nth-child(2n) .ms-panel { right: 0; left: auto; } }
+@media (max-width: 1000px) { .gen-controls, .gen-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .gen-controls, .gen-filters { grid-template-columns: 1fr; } .gen-grid .nm { min-width: 150px; } }
 
 /* Identidade R2 Telecom: degradê azul-escuro, logos Claro e R2 e destaque vermelho. */
 :root { --r2-red: #e30613; --r2-deep: #050f2b; --r2-navy: #0a2257; --r2-blue: #14408c; }

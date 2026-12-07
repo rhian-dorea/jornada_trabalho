@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=limpar-escala">
+<link rel="stylesheet" href="./css/style.css?v=gerar-filtros-2">
 </head>
 <body>
 <header>
@@ -33,11 +33,15 @@
     </section>
   </div>
   <section class="page-section" id="generatorPage" hidden>
-    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Escolha a equipe, o ciclo e o modelo de operação. O sistema distribui as folgas, confere as regras e só publica o que estiver dentro delas.</p></div></div>
+    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Filtre por funcionário, função, setor e gestor, escolha o ciclo e o modelo de operação. O sistema distribui as folgas, confere as regras e só publica o que estiver dentro delas.</p></div></div>
     <div id="genRegime" class="gen-regime" aria-label="Regras ativas"></div>
     <section class="panel gen-panel">
+      <div class="gen-filter-box">
+        <div class="gen-filter-head"><div><span class="eyebrow">Quem entra na escala</span><small>Marque 1 ou mais opções em cada filtro. Sem marcação = todos.</small></div><span id="gCount" class="gen-count" role="status"></span></div>
+        <div class="gen-filters"><div><span class="ms-title">Funcionário</span><div id="gEmp"></div></div><div><span class="ms-title">Função</span><div id="gRole"></div></div><div><span class="ms-title">Setor</span><div id="gSector"></div></div><div><span class="ms-title">Gestor</span><div id="gManager"></div></div></div>
+        <div id="gChips" class="ms-chips" aria-label="Filtros ativos" hidden></div>
+      </div>
       <div class="gen-controls">
-        <div><label for="gTeam">Equipe (filial · setor)</label><select id="gTeam"></select></div>
         <div><label for="gCycle" id="gCycleLabel">Ciclo (dia 16 ao dia 15)</label><select id="gCycle"></select></div>
         <div><label for="gModel">Modelo de operação</label><select id="gModel"></select></div>
         <div><label for="gMin">Mínimo de pessoas por dia</label><input id="gMin" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
@@ -124,6 +128,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=limpar-escala"></script>
+<script type="module" src="./js/app.js?v=gerar-filtros-2"></script>
 </body>
 </html>
