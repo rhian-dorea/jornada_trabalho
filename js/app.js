@@ -7,7 +7,7 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=jornada-horario';
+import { initGenerator } from './generator-page.js?v=geral-escalas';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=jornada-extracao';
@@ -439,7 +439,7 @@ async function mutate(action,onError){
   finally{busy=false}
 }
 async function setSt(id,ds,v){
-  if(role!=='gestor'&&role!=='administrador')return;
+  if(!canLaunch())return;
   const e=S.emps.find(x=>x.id===id);if(!e)return;
   const date=fromKey(ds);
   if(v==='F'&&(restrictionsOn(e,date).length||st(id,date)==='T'&&blockingWarningsOn(e,date).length)){
@@ -470,7 +470,7 @@ function renderDayRows(ds){
     return rank(a)-rank(b)||a.name.localeCompare(b.name,'pt-BR');
   });
   $('#dB').innerHTML=emps.length?emps.map(e=>{
-    const c=st(e.id,d),o=info(e,d),reasons=restrictionsOn(e,d),warnings=c==='T'?warningsOn(e,d):[],blockingWarnings=c==='T'?blockingWarningsOn(e,d):[],bl=reasons[0]?.message||'',can=(role==='gestor'||role==='administrador')&&(e.ativo||c&&role==='administrador');
+    const c=st(e.id,d),o=info(e,d),reasons=restrictionsOn(e,d),warnings=c==='T'?warningsOn(e,d):[],blockingWarnings=c==='T'?blockingWarningsOn(e,d):[],bl=reasons[0]?.message||'',can=canLaunch()&&(e.ativo||c&&fixesHistory());
     const noOff=reasons.length>0||blockingWarnings.length>0;
     const meta=[e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · ');
     const holidayReasons=holidayOf(e,d)?restReasonsOn(e,d):[];
@@ -495,8 +495,10 @@ function openDay(ds,selectedId){
   $('#dB').dataset.d=ds;$('#dB').dataset.employee=selectedId||'';renderDayRows(ds);$('#ovDay').style.display='flex';
   if(opening){const selected=selectedId?$('#dB [data-e="'+selectedId+'"][data-s="T"]:not(:disabled)')||$('#dB [data-e="'+selectedId+'"][data-s="F"]:not(:disabled)'):null;(selected||$('#dSearch')).focus()}
 }
-// Lançar Trabalho/Folga: gestor e administrador (o banco confere o acesso a cada funcionário).
-const canLaunch=()=>role==='gestor'||role==='administrador';
+// Lançar Trabalho/Folga: gestor, administrador e geral (022); o banco confere o acesso a cada funcionário.
+const canLaunch=()=>['gestor','administrador','geral'].includes(role);
+// Corrigir lançamento já existente de funcionário desativado: administrador e geral (022).
+const fixesHistory=()=>role==='administrador'||role==='geral';
 const plain=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
 // Visualizar: lista só de leitura com quem tem lançamento salvo no dia, separado por situação.
 function openView(ds){
@@ -646,7 +648,7 @@ document.addEventListener('keydown',ev=>{
   else if(!ev.shiftKey&&document.activeElement===items.at(-1)){ev.preventDefault();items[0].focus()}
 });
 $('#bSchedule').onclick=()=>showPage('schedule');$('#bEmployees').onclick=()=>showPage('employees');$('#bGenerate').onclick=()=>showPage('generator');$('#bHours').onclick=()=>showPage('hours');
-// Gerar escala: gestor/administrador geram e publicam no próprio setor; o login geral gera, exporta e importa, sem publicar.
+// Gerar escala: gestor e administrador publicam no próprio escopo; o login geral publica em qualquer setor (022).
 const canGenerate=()=>['gestor','administrador','geral'].includes(role);
 const generator=initGenerator({state:()=>({emps:S.emps,role,schedule:S.schedule}),refresh,toast,explain});
 // Jornada de horário: todos os perfis consultam e simulam; geral, administrador e gestor gravam (021).

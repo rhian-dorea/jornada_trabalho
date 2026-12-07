@@ -53,7 +53,8 @@ export function initGenerator(ctx) {
     $('#gOpsBox').innerHTML = DWN.map((d, i) => `<label class="gen-check"><input type="checkbox" data-op="${i}"${G.ops[i] ? ' checked' : ''}> ${d}</label>`).join('');
   }
   const message = (text, error = false) => { $('#gMsg').textContent = text; $('#gMsg').classList.toggle('error', error); };
-  const canEdit = () => ['gestor', 'administrador'].includes(ctx.state().role);
+  // Publicar: gestor, administrador e login geral (022); o banco confere o acesso a cada funcionário.
+  const canEdit = () => ['gestor', 'administrador', 'geral'].includes(ctx.state().role);
   const installed = () => ctx.state().schedule?.installed;
 
   function teamEmployees() {
