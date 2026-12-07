@@ -910,3 +910,18 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .pattern-apply { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--bd); }
 .pattern-apply h4 { margin: 0 0 4px; color: var(--navy); font-size: 14px; }
 .pattern-apply .hours-hint { margin: 0 0 10px; }
+
+/* Dias fixos de trabalho (página Escalas) */
+.fixed-box { width: min(900px, 100%); }
+.fixed-box > p:first-of-type { margin-top: 0; }
+.fixed-list { max-height: 300px; margin-bottom: 14px; }
+.fixed-list .vig { color: var(--mut); font-size: 11.5px; text-align: right; }
+.fixed-days { margin-bottom: 4px; }
+.fixed-save { margin: 12px 0 0; }
+.fixed-save input { width: auto; }
+.fixed-box .hours-hint { margin-top: 8px; }
+.fixed-box .modal-footer { gap: 8px; }
+.fixed-clear { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 4px; }
+.fixed-clear > div:first-child { grid-column: auto; }
+#fxApply.danger { border-color: var(--dg); background: var(--dg); color: #fff; }
+#fxApply.danger:disabled { opacity: .55; }

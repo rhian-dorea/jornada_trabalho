@@ -26,3 +26,16 @@ test('migração 022 libera o geral no banco sem mexer nos outros perfis', () =>
   const rollback = read('sql/022_rollback.sql');
   assert.doesNotMatch(rollback, /when 'geral'/);
 });
+
+test('dias fixos (página Escalas): sobrescreve com confirmação e só para quem lança escala', () => {
+  const app = read('js/app.js'), fixed = read('js/escala-fixa.js'), html = read('index.html');
+  assert.match(fixed, /export const canFixDays = role => \['geral', 'administrador', 'gestor'\]\.includes\(role\)/);
+  assert.match(fixed, /projetarPadrao\(\{[^}]*sobrescrever: true \}\)/);
+  assert.match(fixed, /saveScheduleBatch\(chunks\[i\], true\)/);
+  assert.match(fixed, /if \(!confirm\(/);
+  assert.match(app, /\$\('#bFixed'\)\.hidden=\$\('#bClear'\)\.hidden=!canFixDays\(role\)\|\|!S\.schedule\?\.installed/);
+  assert.match(html, /id="bFixed"[^>]* hidden/);
+  assert.match(html, /id="bClear"[^>]* hidden/);
+  // Limpar: só remove (situação vazia), com confirmação, sobrescrevendo.
+  assert.match(fixed, /async function applyClear\(\)[\s\S]*if \(!confirm\('Apagar '[\s\S]*saveScheduleBatch\(chunks\[i\], true\)/);
+});
