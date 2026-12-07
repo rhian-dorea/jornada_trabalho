@@ -159,6 +159,8 @@ export function initFixedDays({ state, refresh, toast, explain }) {
       const dias = patterns?.get(e.id);
       return '<tr class="' + (selected.has(e.id) ? 'sel' : '') + '"><td class="ck"><input type="checkbox" data-fxsel="' + esc(e.id) + '"' + (selected.has(e.id) ? ' checked' : '') + ' aria-label="Selecionar ' + esc(e.name) + '"></td>' +
         '<th scope="row">' + esc(e.name) + '<small>' + esc([e.role, e.equipe, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ')) + '</small></th>' +
+        // Município: os feriados municipais valem só para quem trabalha lá.
+        '<td class="mun">' + (e.municipio ? '<span class="fixed-city" title="Município">📍 ' + esc(e.municipio) + '</span>' : '<span class="hours-tag">Sem município</span>') + '</td>' +
         '<td class="vig">' + (dias ? 'Padrão: ' + esc(descreverPadrao(dias)) : '<span class="hours-tag">Sem padrão</span>') + '</td></tr>';
     }).join('') + '</tbody></table>' : '<div class="empty">' + (pool.length ? 'Ninguém encontrado com estes filtros.' : 'Nenhum funcionário ativo.') + '</div>';
     update();

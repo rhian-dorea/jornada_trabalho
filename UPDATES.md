@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-07 — Dias fixos: município de cada funcionário
+
+- A lista de funcionários dos **Dias fixos** mostra o município (📍) de cada pessoa, ou "Sem município". Os feriados municipais valem só para quem trabalha no município. Sem migração nova.
+
 ## 2026-12-07 — Dias fixos: ciclo inteiro mostra só os dias do ciclo
 
 - No tipo **Ciclo inteiro (dia 16 ao dia 15)** a grade mostra só os dias do ciclo (ex.: 16/12 a 15/01), sem os dias do mês que ficam fora dele. Saiu a escolha de semanas do rodízio.
