@@ -64,11 +64,14 @@ Tela **Padrão** (migração 023). Regras em `js/padrao-escala.js`; o banco repe
 
 ## Dias fixos (página Escalas)
 
-- **O que faz:** grava os dias da semana escolhidos nos 3 ciclos seguintes ao atual para os funcionários selecionados, **substituindo** os lançamentos existentes nesses dias (Trabalho, Folga ou Feriado). O ciclo atual e os dias passados não mudam.
+- **O que faz:** grava os dias de trabalho nos ciclos seguintes ao atual (de 1 a 12, à escolha; começa em 3) para os funcionários selecionados, **substituindo** os lançamentos existentes nesses dias (Trabalho, Folga ou Feriado). O ciclo atual e os dias passados não mudam.
+- **Dois tipos:**
+  - **Mesma semana sempre:** os mesmos dias da semana em todas as semanas (ex.: Seg–Sex).
+  - **Ciclo inteiro (rodízio de semanas):** uma grade com as semanas do ciclo (de segunda a domingo; de 1 a 6 semanas, começando com as do 1º ciclo gravado), marcando Trabalho/Folga dia a dia. Depois da última semana o rodízio volta para a semana 1, sem parar, nos meses seguintes. Como repete por semana (e não pela data), cada dia mantém o dia da semana. O botão **Copiar** traz o que já está lançado para um funcionário num ciclo escolhido (3 antes até 3 depois do atual): trabalho vira Trabalho; folga, feriado e dia sem lançamento viram Folga. Cada semana do rodízio tem no máximo 5 dias de trabalho; mais de 6 dias seguidos, inclusive da última semana para a primeira, impede gravar; 6 seguidos é aviso.
 - **Prioridade:** maior que a da tela Padrão. O Padrão só preenche dias vazios; os Dias fixos sobrescrevem. Aplicar o Padrão depois não desfaz os Dias fixos, porque esses dias já estão lançados.
 - **Regras:** as mesmas do Padrão (1 a 5 dias; feriado vira feriado não trabalhado; domingos de mulheres e homens; 2 DSR por semana) e a mesma conferência do Gerar escala. Os lançamentos do ciclo atual entram na conferência das semanas de borda; quem ficar com erro fica de fora, com o motivo.
 - **Confirmação:** antes de gravar, mostra quantos dias serão substituídos, preenchidos e já iguais.
-- **Padrão:** a opção "Salvar também como padrão" (marcada por padrão) grava os mesmos dias na tela Padrão, para os ciclos seguintes.
+- **Padrão:** a opção "Salvar também como padrão" (marcada por padrão) grava os mesmos dias na tela Padrão, para os ciclos seguintes. Só no tipo "Mesma semana sempre": a tela Padrão guarda uma semana só.
 - **Quem usa:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). O banco confere cada funcionário.
 
 ## Limpar escala (página Escalas)

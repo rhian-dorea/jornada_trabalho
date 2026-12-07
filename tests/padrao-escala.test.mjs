@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizarDias, validarPadrao, descreverPadrao, diasTrabalho, ciclosFuturos, projetarPadrao, prepararPublicacao,
-  contarMudancas, itensParaLimpar, validarPeriodoLimpeza, PADRAO_REGRAS } from '../js/padrao-escala.js';
+  contarMudancas, itensParaLimpar, validarPeriodoLimpeza, PADRAO_REGRAS, normalizarRodizio, semanaDoRodizio, validarRodizio,
+  descreverRodizio, rodizioDeLancamentos } from '../js/padrao-escala.js';
 import { dateKey, isWork } from '../js/scheduler.js?v=aviso-6-seguidos';
 import { setDsrPolicy, DEFAULT_POLICY } from '../js/schedule-policy.js?v=analise-ciclo';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
@@ -150,4 +151,55 @@ test('migração 023: limite de 5 dias e mesma permissão de lançar escala', ()
   assert.match(sql, /length\(replace\(dias, '0', ''\)\) between 1 and 5/);
   assert.match(sql, /pode_gerir_funcionario\(v_func\.equipe, v_func\.gestor_id\)/);
   assert.match(sql, /using \(exists\(select 1 from public\.funcionarios f where f\.id = funcionario_id\s+and public\.pode_ver_funcionario/);
+});
+
+test('ciclo inteiro: rodízio de semanas se repete nos ciclos seguintes, mantendo o dia da semana', () => {
+  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  const ciclos = ciclosFuturos(d('2026-12-07'), 6);
+  assert.equal(ciclos.length, 6);
+  assert.deepEqual([dateKey(ciclos[5].start), dateKey(ciclos[5].end)], ['2027-05-16', '2027-06-15']);
+  // Semana 1 começa na segunda 14/12/2026. S1 Seg–Sex, S2 Ter–Sáb, S3 Qua–Sáb.
+  const rodizio = { semanas: ['1111100', '0111110', '0011110'], inicio: '2026-12-14' };
+  assert.deepEqual(normalizarRodizio(rodizio), rodizio);
+  assert.equal(normalizarRodizio({ ...rodizio, inicio: '2026-12-15' }), null);          // precisa ser segunda
+  assert.equal(normalizarRodizio({ semanas: [], inicio: '2026-12-14' }), null);
+  assert.equal(semanaDoRodizio(rodizio, d('2026-12-20')), 0);
+  assert.equal(semanaDoRodizio(rodizio, d('2026-12-21')), 1);
+  assert.equal(semanaDoRodizio(rodizio, d('2027-01-04')), 0);                         // volta para a semana 1
+  assert.equal(semanaDoRodizio(rodizio, d('2027-06-14')), (26 % 3));
+  const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', rodizio]]), start: ciclos[0].start, end: ciclos[5].end, sobrescrever: true });
+  assert.equal(codeOn(p, 'b', '2026-12-19'), 'F');   // S1 sábado folga
+  assert.equal(codeOn(p, 'b', '2026-12-26'), 'T');   // S2 sábado trabalha
+  assert.equal(codeOn(p, 'b', '2026-12-28'), 'F');   // S3 segunda folga
+  assert.equal(codeOn(p, 'b', '2027-01-04'), 'T');   // S1 de novo
+  // 6 ciclos à frente: 07/06/2027 está 25 semanas depois de 14/12 → S2 (Ter–Sáb): segunda folga, terça trabalha.
+  assert.equal(semanaDoRodizio(rodizio, d('2027-06-07')), 1);
+  assert.equal(codeOn(p, 'b', '2027-06-07'), 'F');
+  assert.equal(codeOn(p, 'b', '2027-06-08'), 'T');
+  const out = prepararPublicacao(p);
+  assert.equal(out.bloqueados.length, 0, JSON.stringify(out.bloqueados));
+  assert.equal(out.itens.length, p.days.filter(x => x.inPeriod).length);
+  assert.match(descreverRodizio(rodizio.semanas), /^Rodízio de 3 semanas: S1 Seg–Sex · S2 Ter–Sáb · S3 Qua–Sáb$/);
+});
+
+test('ciclo inteiro: conferência do rodízio (5 dias por semana, 7 seguidos na virada, 6 seguidos só avisa)', () => {
+  assert.deepEqual(validarRodizio(['1111100', '0111110']).erros, []);
+  assert.match(validarRodizio(['1111110']).erros[0], /Semana 1: no máximo 5/);
+  assert.match(validarRodizio(['0000000', '0000000']).erros[0], /ao menos 1 dia/);
+  // Qua–Dom seguido de Seg–Sex: 10 dias seguidos (5 + 5) → erro.
+  assert.match(validarRodizio(['0011111', '1111100']).erros[0], /10 dias seguidos/);
+  // Da última semana para a primeira (o rodízio recomeça): S2 Qua–Dom + S1 Seg–Ter = 7 seguidos.
+  assert.match(validarRodizio(['1100000', '0011111']).erros[0], /7 dias seguidos/);
+  // Exatamente 6 seguidos: aviso.
+  assert.deepEqual(validarRodizio(['0001111', '1100000']).erros, []);
+  assert.match(validarRodizio(['0001111', '1100000']).avisos[0], /6 dias seguidos/);
+});
+
+test('ciclo inteiro: copiar os lançamentos de um ciclo vira o rodízio (trabalho = 1)', () => {
+  const rec = { '2026-12-14': 'T', '2026-12-15': 'T', '2026-12-16': 'F', '2026-12-25': 'H', '2026-12-26': 'T' };
+  const semanas = rodizioDeLancamentos({ registro: (_id, k) => rec[k] || '', id: 'b', start: d('2026-12-16'), end: d('2027-01-15') });
+  assert.equal(semanas.length, 5);                     // 14/12 a 17/01: 5 semanas
+  assert.equal(semanas[0], '1100000');
+  assert.equal(semanas[1], '0000010');                 // feriado 25/12 conta como folga
+  assert.deepEqual(semanas.slice(2), ['0000000', '0000000', '0000000']);
 });

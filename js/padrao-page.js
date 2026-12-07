@@ -1,7 +1,7 @@
 // Tela Padrão: dias de trabalho de cada funcionário e preenchimento automático dos próximos ciclos (migração 023).
 // Regras e projeção ficam em padrao-escala.js; aqui só a interface.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPadrao, descreverPadrao, ciclosFuturos,
-  projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=aviso-6-seguidos';
+  projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=dias-fixos-ciclo';
 import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=padrao-escala';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=aviso-6-seguidos';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';

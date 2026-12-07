@@ -11,8 +11,8 @@ import { initGenerator } from './generator-page.js?v=aviso-6-seguidos';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=gerar-filtros-2';
-import { initPatternPage } from './padrao-page.js?v=aviso-6-seguidos';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=aviso-6-seguidos';
+import { initPatternPage } from './padrao-page.js?v=dias-fixos-ciclo';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=dias-fixos-ciclo';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
