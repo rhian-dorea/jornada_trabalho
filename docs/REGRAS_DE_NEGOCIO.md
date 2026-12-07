@@ -33,6 +33,7 @@ Antes de 16/12/2026 vale a regra antiga (6×1). O gerador respeita os ajustes ma
 Na grade do Gerar escala:
 
 - **Bloqueado:** 7 dias seguidos de trabalho e mulher trabalhando 2 domingos seguidos (CLT, art. 386). O clique na célula que causaria isso é desfeito, com o motivo; o que vier de lançamentos já gravados aparece em vermelho e impede publicar.
+- **Aviso de 6 dias seguidos:** 6 dias seguidos de trabalho, mesmo atravessando a semana (ex.: domingo a sexta), ficam marcados (canto laranja) e aparecem na conferência; os dias trabalhados antes do ciclo contam. Na troca de uma célula que deixe a pessoa assim, aparece um aviso acima da grade e no rodapé da tela. Não impede publicar.
 - **Aviso:** semana (segunda a domingo) com 6 dias de trabalho fica marcada (canto laranja nos dias trabalhados) e aparece na conferência. Não impede publicar. A partir de 16/12/2026 essa semana já é erro (menos de 2 DSR ou acima de 42h), e o aviso não se repete; na 6×1, antes de 16/12/2026, fica só o aviso.
 
 ## Jornada de horário

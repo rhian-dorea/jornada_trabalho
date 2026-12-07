@@ -248,6 +248,19 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
       run++;
       if (run > 6) { mark(pi, i, 'erro'); if (run === 7) add('erro', `7 dias seguidos de trabalho até ${dm(days[i].date)} (máximo 6)`, 'seguidos'); }
     });
+    // Exatamente 6 dias seguidos de trabalho (por exemplo, quinta a terça, atravessando a semana): aviso, não bloqueia.
+    // Conta os dias trabalhados antes da grade. Se os 6 dias caem na mesma semana, o aviso (ou erro) da semana já cobre.
+    let streak = s.run;
+    const closeStreak = last => {
+      if (streak !== 6) return;
+      const first = last - 5, from = Math.max(0, first);
+      if (!days.slice(from, last + 1).some(d => d.inPeriod)) return;
+      for (let k = from; k <= last; k++) mark(pi, k, 'seis');
+      if (first >= 0 && Math.floor(first / 7) === Math.floor(last / 7)) return;
+      add('aviso', `6 dias seguidos de trabalho (${dm(addDays(days[0].date, first))} a ${dm(days[last].date)})`, 'seis-seguidos');
+    };
+    row.forEach((code, i) => { if (isWork(code)) streak++; else { if (i > 0) closeStreak(i - 1); streak = 0; } });
+    closeStreak(row.length - 1);
     for (let w = 0; w < days.length / 7; w++) {
       const wk = days.slice(w * 7, w * 7 + 7), cs = row.slice(w * 7, w * 7 + 7), label = `semana de ${dm(wk[0].date)} a ${dm(wk[6].date)}`;
       let weekError = false;

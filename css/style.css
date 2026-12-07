@@ -531,6 +531,11 @@ td.h { background: var(--fb); }
 .gen-actions button:disabled { opacity: .55; cursor: not-allowed; }
 #gMsg { color: var(--mut); font-size: 13px; }
 #gMsg.error { color: var(--dg); }
+.gen-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 11px 14px; border: 1px solid #f0c9a8; border-left: 5px solid #d9893f; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 13.5px; font-weight: 650; }
+.gen-notice[hidden] { display: none; }
+.gen-notice.erro { border-color: #efb6c3; border-left-color: var(--dg); background: var(--dgb); color: var(--dg); }
+.gen-notice span { flex: 1; }
+.gen-notice button { flex: none; padding: 2px 9px; background: transparent; border-color: transparent; color: inherit; font-size: 18px; line-height: 1; }
 .gen-hint { margin: 12px 0 0; color: var(--mut); font-size: 12px; }
 .gen-variants { margin: 16px 0 0; }
 .gen-compare-box { margin-top: 14px; padding: 14px 16px; }

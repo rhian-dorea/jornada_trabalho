@@ -7,12 +7,12 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions } from './monthly-dsr.js?v=analise-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=bloqueios';
+import { initGenerator } from './generator-page.js?v=aviso-6-seguidos';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=jornada-extracao';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=gerar-filtros-2';
-import { initPatternPage } from './padrao-page.js?v=bloqueios';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=bloqueios';
+import { initPatternPage } from './padrao-page.js?v=aviso-6-seguidos';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=aviso-6-seguidos';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
