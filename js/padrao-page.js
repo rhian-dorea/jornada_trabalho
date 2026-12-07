@@ -5,11 +5,11 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPad
 import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=padrao-escala';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=ciclo-sem-fds-3';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
+import { createEmployeeFilters } from './filtros-funcionarios.js?v=filtros-2';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const plain = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
 const br = d => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
 const REC = { trabalho: 'T', folga: 'F', feriado: 'H' };
 // Gravam e aplicam: os mesmos que lançam escala (gestor, administrador e geral). O banco confere cada funcionário.
@@ -24,7 +24,9 @@ export function initPatternPage({ state, refresh, toast, explain }) {
   const readDays = () => normalizarDias([...document.querySelectorAll('[data-ptday]')].map(x => x.checked));
   const fillDays = dias => { const v = normalizarDias(dias) || '0000000'; document.querySelectorAll('[data-ptday]').forEach((x, i) => { x.checked = v[i] === '1'; }); update(); };
   const activeEmps = () => state().emps.filter(e => e.ativo);
-  const shownEmps = () => { const q = plain($('#ptSearch').value.trim()); return activeEmps().filter(e => !q || [e.name, e.equipe, e.matricula, e.gestor].some(v => plain(v).includes(q))); };
+  // Filtros: nome (ou matrícula), função, setor e gestor, que se ajustam entre si (filtros-funcionarios.js).
+  const filters = createEmployeeFilters({ name: '#ptSearch', role: '#ptRole', sector: '#ptSector', manager: '#ptManager' }, () => renderList());
+  const shownEmps = () => filters.apply(activeEmps());
   const cycles = () => ciclosFuturos(new Date());
   // Quem recebe a aplicação: os selecionados com padrão; sem seleção, todos com padrão.
   const applyTargets = () => {
@@ -59,7 +61,9 @@ export function initPatternPage({ state, refresh, toast, explain }) {
   }
 
   function renderList() {
-    const { role, patterns } = state(), edit = canEditPattern(role), pool = activeEmps(), shown = shownEmps();
+    const { role, patterns } = state(), edit = canEditPattern(role), pool = activeEmps();
+    filters.fill(pool);
+    const shown = shownEmps();
     for (const id of [...selected]) if (!pool.some(e => e.id === id)) selected.delete(id);
     const withPattern = pool.filter(e => patterns?.has(e.id)).length;
     $('#patternCount').textContent = withPattern + ' de ' + pool.length + ' com padrão';
@@ -71,12 +75,12 @@ export function initPatternPage({ state, refresh, toast, explain }) {
       const cells = DIAS_SEMANA.map((d, i) => '<td class="pt-d' + (dias ? (dias[i] === '1' ? ' on' : ' off') : '') + '" aria-label="' + d + ': ' + (dias ? (dias[i] === '1' ? 'trabalha' : 'folga') : 'sem padrão') + '">' + (dias ? (dias[i] === '1' ? 'T' : 'F') : '·') + '</td>').join('');
       return '<tr class="' + (selected.has(e.id) ? 'sel' : '') + '">' +
         (edit ? '<td class="ck"><input type="checkbox" data-ptsel="' + esc(e.id) + '"' + (selected.has(e.id) ? ' checked' : '') + ' aria-label="Selecionar ' + esc(e.name) + '"></td>' : '') +
-        '<th scope="row"><button type="button" class="link" data-ptopen="' + esc(e.id) + '">' + esc(e.name) + '</button><small>' + esc([e.equipe, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ')) + '</small></th>' +
+        '<th scope="row"><button type="button" class="link" data-ptopen="' + esc(e.id) + '">' + esc(e.name) + '</button><small>' + esc([e.role, e.equipe, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ')) + '</small></th>' +
         cells + '<td class="vig">' + (dias ? esc(descreverPadrao(dias)) : '<span class="hours-tag">Sem padrão</span>') + '</td></tr>';
     }).join('');
     $('#ptList').innerHTML = shown.length ? '<table class="hours-table pattern-table"><thead><tr>' + (edit ? '<th class="ck" scope="col"><span class="sr-only">Selecionar</span></th>' : '') +
       '<th scope="col">Funcionário</th>' + DIAS_SEMANA.map(d => '<th scope="col" class="pt-d">' + d + '</th>').join('') + '<th scope="col">Padrão</th></tr></thead><tbody>' + rows + '</tbody></table>'
-      : '<div class="empty">' + (pool.length ? 'Ninguém encontrado para a busca.' : 'Nenhum funcionário ativo.') + '</div>';
+      : '<div class="empty">' + (pool.length ? 'Ninguém encontrado com estes filtros.' : 'Nenhum funcionário ativo.') + '</div>';
   }
 
   function render() { renderNotice(); renderList(); update(); }
@@ -100,7 +104,6 @@ export function initPatternPage({ state, refresh, toast, explain }) {
     for (const e of shownEmps()) if ($('#ptAll').checked) selected.add(e.id); else selected.delete(e.id);
     renderList(); update();
   });
-  $('#ptSearch').addEventListener('input', renderList);
   $('#ptDays').addEventListener('change', update);
   $('#ptPreset').onclick = () => fillDays(PADRAO_SUGERIDO);
 

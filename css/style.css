@@ -888,6 +888,11 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .cycle-sheet td.jr-col.std { color: var(--mut); font-weight: 650; }
 .cycle-sheet td.jr-col.over { background: var(--warn-bg); color: var(--warn); }
 @media (max-width: 520px) { .hours-filters { grid-template-columns: minmax(0, 1fr); } }
+/* Jornada: filtros de nome, setor e gestor numa linha; seleção em massa abaixo. */
+.hours-filters.hours-filters-3 { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)); }
+.hours-filters-3 .hours-bulk { grid-column: 1 / -1; min-height: 0; }
+@media (max-width: 1250px) { .hours-filters.hours-filters-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .hours-filters.hours-filters-3 { grid-template-columns: minmax(0, 1fr); } }
 
 /* Padrão de escala (023) */
 .pattern-days { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }

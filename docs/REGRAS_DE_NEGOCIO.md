@@ -42,12 +42,14 @@ Tela **Jornada** (migração 021). Regras em `js/jornada-horario.js`, repetidas 
 - **Tabela do ciclo:** a coluna JORNADA mostra a jornada vigente no ciclo (HH:mm; "08:00 → 08:24" quando muda dentro do ciclo; o detalhe de horários aparece ao passar o mouse).
 - **Extrações (.xlsx):** Escala do ciclo, Resumo de DSR e Funcionários trazem Jornada, Almoço, Entrada, Início almoço, Término almoço, Saída e Vigência da jornada, logo depois do Gestor. Nas duas do ciclo, valores que mudam dentro do ciclo saem como "08:00 → 08:24"; na lista de funcionários, a jornada vigente hoje.
 - **Quem grava:** login geral (todos), administrador (próprio setor) e gestor (funcionários ligados a ele). Gerente e funcionário consultam e usam o formulário como simulação. Funcionário desativado não recebe jornada nova.
+- **Filtros da lista:** nome (ou matrícula), função, setor (o centro de custo da planilha de ativos) e gestor, combináveis; função, setor e gestor têm a opção "Sem …". Os filtros se ajustam entre si: cada lista mostra só as opções que existem com os outros filtros escolhidos, com a quantidade de pessoas. "Selecionar todos os exibidos" respeita os filtros.
 
 ## Padrão de escala
 
 Tela **Padrão** (migração 023). Regras em `js/padrao-escala.js`; o banco repete o limite de dias em `public.padroes_escala`.
 
 - **Padrão:** dias da semana em que a pessoa trabalha, de segunda a domingo. De 1 a 5 dias: a escala 5×2 exige 2 DSR por semana.
+- **Filtros da lista:** os mesmos da Jornada (nome ou matrícula, função, setor e gestor), ajustados entre si. Os filtros só mudam o que aparece; para aplicar a um grupo filtrado, use "Selecionar todos os exibidos".
 - **Aplicar:** preenche os 3 ciclos seguintes ao atual (ex.: em 07/12/2026, de 16/12/2026 a 15/03/2027). Com funcionários selecionados, aplica só a eles; sem seleção, a todos com padrão no alcance do login.
 - **Só dias vazios:** um dia que já tem lançamento (Trabalho, Folga ou Feriado) não muda. O padrão também não reescreve dias passados nem o ciclo atual.
 - **Ajustes automáticos (sempre mais descanso):** dia de trabalho em feriado vira feriado não trabalhado; mulher não trabalha 2 domingos seguidos (CLT, art. 386); homem folga um domingo a cada 4, ou a cada 3 no comércio (Portaria MTE 2.041/2026, art. 5º); semana com menos de 2 DSR (feriado no dia de folga, ou a semana de transição de 16/12/2026) ganha folga no dia de trabalho mais próximo das folgas.

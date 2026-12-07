@@ -2,11 +2,11 @@
 // Cálculo e validação ficam em jornada-horario.js; aqui só a interface.
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, parseHHMM, formatHHMM, horarioPadrao, validarHorario, horarioEm } from './jornada-horario.js?v=jornada-extracao';
 import { saveWorkHours, removeWorkHours } from './data.js?v=padrao-escala';
+import { createEmployeeFilters } from './filtros-funcionarios.js?v=filtros-2';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const plain = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR');
 const todayKey = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const br = k => k ? k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4) : '';
 // Gravam: login geral (todos), administrador (próprio setor) e gestor (seus funcionários). Os demais simulam.
@@ -32,6 +32,9 @@ export function initHoursPage({ state, refresh, toast, explain }) {
     update();
   };
   const activeEmps = () => state().emps.filter(e => e.ativo);
+  // Filtros: nome (ou matrícula), função, setor e gestor, que se ajustam entre si (filtros-funcionarios.js).
+  const filters = createEmployeeFilters({ name: '#hSearch', role: '#hRole', sector: '#hSector', manager: '#hManager' }, () => renderList());
+  const shownEmps = () => filters.apply(activeEmps());
 
   function update() {
     const { role, hoursInstalled } = state(), h = readForm(), result = validarHorario(h);
@@ -64,9 +67,10 @@ export function initHoursPage({ state, refresh, toast, explain }) {
   }
 
   function renderList() {
-    const { role, hours } = state(), today = todayKey(), q = plain($('#hSearch').value.trim()), edit = canEditHours(role);
+    const { role, hours } = state(), today = todayKey(), edit = canEditHours(role);
     const pool = activeEmps();
-    const shown = pool.filter(e => !q || [e.name, e.equipe, e.matricula, e.gestor].some(v => plain(v).includes(q)));
+    filters.fill(pool);
+    const shown = shownEmps();
     for (const id of [...selected]) if (!pool.some(e => e.id === id)) selected.delete(id);
     $('#hoursCount').textContent = pool.length + ' funcionário' + (pool.length === 1 ? '' : 's') + ' ativo' + (pool.length === 1 ? '' : 's');
     $('#hAllWrap').hidden = !edit;
@@ -78,12 +82,12 @@ export function initHoursPage({ state, refresh, toast, explain }) {
       const future = next ? '<small class="hours-next">→ ' + formatHHMM(next.carga) + ' a partir de ' + br(next.vigenteDesde) + '</small>' : '';
       return '<tr class="' + (selected.has(e.id) ? 'sel' : '') + (h.carga > JORNADA_REGRAS.limite5x2 ? ' over' : '') + '">' +
         (edit ? '<td class="ck"><input type="checkbox" data-hsel="' + esc(e.id) + '"' + (selected.has(e.id) ? ' checked' : '') + ' aria-label="Selecionar ' + esc(e.name) + '"></td>' : '') +
-        '<th scope="row"><button type="button" class="link" data-hopen="' + esc(e.id) + '">' + esc(e.name) + '</button><small>' + esc([e.equipe, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ')) + '</small></th>' +
+        '<th scope="row"><button type="button" class="link" data-hopen="' + esc(e.id) + '">' + esc(e.name) + '</button><small>' + esc([e.role, e.equipe, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ')) + '</small></th>' +
         cellsFor(h) + '<td class="vig">' + tag + future + '</td></tr>';
     }).join('');
     $('#hList').innerHTML = shown.length ? '<table class="hours-table"><thead><tr>' + (edit ? '<th class="ck" scope="col"><span class="sr-only">Selecionar</span></th>' : '') +
       '<th scope="col">Funcionário</th><th scope="col">Jornada</th><th scope="col">Almoço</th><th scope="col">Entrada</th><th scope="col">Intervalo</th><th scope="col">Saída</th><th scope="col">Vigência</th></tr></thead><tbody>' + rows + '</tbody></table>'
-      : '<div class="empty">' + (pool.length ? 'Ninguém encontrado para a busca.' : 'Nenhum funcionário ativo.') + '</div>';
+      : '<div class="empty">' + (pool.length ? 'Ninguém encontrado com estes filtros.' : 'Nenhum funcionário ativo.') + '</div>';
   }
 
   function renderHistory() {
@@ -131,12 +135,9 @@ export function initHoursPage({ state, refresh, toast, explain }) {
     $('#hoursFormPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   $('#hAll').addEventListener('change', () => {
-    const q = plain($('#hSearch').value.trim());
-    const shown = activeEmps().filter(e => !q || [e.name, e.equipe, e.matricula, e.gestor].some(v => plain(v).includes(q)));
-    for (const e of shown) if ($('#hAll').checked) selected.add(e.id); else selected.delete(e.id);
+    for (const e of shownEmps()) if ($('#hAll').checked) selected.add(e.id); else selected.delete(e.id);
     renderList(); renderHistory(); update();
   });
-  $('#hSearch').addEventListener('input', renderList);
   for (const [, id] of FIELDS) {
     $(id).addEventListener('input', update);
     $(id).addEventListener('blur', () => { $(id).value = normalizeHHMM($(id).value); update(); });
