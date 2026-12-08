@@ -7,6 +7,8 @@ import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, SEM } from './filtros-funcionarios.js?v=gerar-filtros-2';
+import { GRUPO_LIMITES, DIAS, novoPadrao, redimensionar, alternarDia, escalonar, analisarPadrao, nomeDia, validarEscolha,
+  ajustesDoPadrao, lerPadroes, salvarPadrao, excluirPadrao } from './padrao-grupo.js?v=padrao-grupo';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -199,7 +201,9 @@ export function initGenerator(ctx) {
         return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
       }).join('');
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
-      return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      // Linha de uma altura só: nome e detalhes na mesma linha (cortados com …); o texto inteiro aparece no mouse.
+      const info = [e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ');
+      return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
     $('#gGrid').innerHTML = `<table><thead>${head}${cov}</thead><tbody>${body}</tbody></table>`;
     const lines = zeroDays.map(i => `<li class="erro"><b>${ddmm(days[i].date)} (${DWN[days[i].dow]})</b>: ninguém trabalhando neste dia.</li>`)
@@ -255,6 +259,88 @@ export function initGenerator(ctx) {
       if (warned.length) { notice(text, 'aviso'); ctx.toast(text); $('#toast').style.background = '#b45f1b'; }
     }
     $(`#gGrid td[data-p="${pi}"][data-i="${i}"]`)?.focus();
+  }
+
+  // Padrão de grupo: revezamento desenhado para 2, 3, 4... pessoas; os dias viram ajustes manuais (G.man) dos
+  // funcionários escolhidos, do "Publicar a partir de" até o fim do ciclo. Regras puras em padrao-grupo.js.
+  const GP = { padrao: null, ids: [], inicio: 0 };
+  const groupPool = () => teamEmployees();
+  const groupAnalysis = () => analisarPadrao(GP.padrao, { semanal: getDsrPolicy().regime !== 'ciclo' });
+  const optionList = (n, from, label) => Array.from({ length: n }, (_, i) => `<option value="${i + from}">${label(i + from)}</option>`).join('');
+  function openGroup() {
+    if (!GP.padrao) GP.padrao = novoPadrao(2, 1);
+    $('#grPeople').innerHTML = optionList(GRUPO_LIMITES.maxPessoas - GRUPO_LIMITES.minPessoas + 1, GRUPO_LIMITES.minPessoas, n => n);
+    $('#grWeeks').innerHTML = optionList(GRUPO_LIMITES.maxSemanas, 1, n => n === 1 ? '1 semana' : n + ' semanas');
+    fillSavedGroups();
+    renderGroup();
+    $('#ovGroup').style.display = 'flex';
+    $('#grPeople').focus();
+  }
+  function fillSavedGroups() {
+    const saved = lerPadroes(), current = GP.padrao.nome;
+    $('#grSaved').innerHTML = '<option value="">Novo padrão</option>' + saved.map(p => `<option value="${esc(p.nome)}">${esc(p.nome)} (${p.pessoas} pessoas · ${p.semanas} sem.)</option>`).join('');
+    $('#grSaved').value = saved.some(p => p.nome === current) ? current : '';
+    $('#grDelete').hidden = !$('#grSaved').value;
+  }
+  function renderGroup() {
+    const p = GP.padrao, a = groupAnalysis(), tam = p.semanas * 7, pool = groupPool();
+    GP.ids = GP.ids.slice(0, p.pessoas); GP.inicio = Math.min(GP.inicio, p.semanas - 1);
+    $('#grPeople').value = String(p.pessoas); $('#grWeeks').value = String(p.semanas);
+    if (document.activeElement !== $('#grName')) $('#grName').value = p.nome;
+    $('#grStart').innerHTML = optionList(p.semanas, 0, i => 'semana ' + (i + 1) + ' do padrão');
+    $('#grStart').value = String(GP.inicio); $('#grStart').disabled = p.semanas === 1;
+    const nameOf = k => pool.find(e => e.id === GP.ids[k])?.nome;
+    const weekHead = p.semanas > 1 ? `<tr><th></th>${Array.from({ length: p.semanas }, (_, w) => `<th colspan="7" class="wk">Semana ${w + 1}</th>`).join('')}<th></th></tr>` : '';
+    $('#grGrid').innerHTML = `<table><thead>${weekHead}<tr><th scope="col" class="who">Pessoa</th>${Array.from({ length: tam }, (_, i) => `<th scope="col" class="${i % 7 === 6 ? 'sun' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}">${DIAS[i % 7]}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>`
+      + p.dias.map((linha, k) => {
+        const t = [...linha].filter(c => c === '1').length;
+        return `<tr><th scope="row" class="who">Pessoa ${k + 1}${nameOf(k) ? `<small>${esc(nameOf(k))}</small>` : ''}</th>` + [...linha].map((c, i) =>
+          `<td class="${i % 7 === 0 && i ? 'wk-start' : ''}"><button type="button" class="gd ${c === '1' ? 'on' : 'off'}" data-gp="${k}" data-gd="${i}" aria-pressed="${c === '1'}" aria-label="Pessoa ${k + 1}, ${esc(nomeDia(p, i))}: ${c === '1' ? 'trabalho' : 'folga'}">${c === '1' ? 'T' : 'F'}</button></td>`).join('')
+          + `<td class="tot">${t} T · ${tam - t} F</td></tr>`;
+      }).join('')
+      + `<tr class="cov"><th scope="row" class="who">Trabalhando</th>${a.cobertura.map((n, i) => `<td class="${n === 0 ? 'zero' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}" title="${esc(nomeDia(p, i))}: ${n} de ${p.pessoas}"><b class="cov-n">${n === 0 ? '⚠ 0' : n}</b></td>`).join('')}<td></td></tr></tbody></table>`;
+    // DSR do ciclo (alvo exato ou regime por ciclo): folgas que o padrão dá a cada pessoa nos dias do ciclo.
+    const cycle = currentCycle(), target = cycle && activeCycleTarget(cycle.start, cycle.end), avisos = a.avisos.slice();
+    if (target) {
+      const days = buildPeriodDays(cycle.start, cycle.end), adj = ajustesDoPadrao(p, p.dias.map((_, k) => 'p' + k), days, { inicio: GP.inicio });
+      p.dias.forEach((_, k) => {
+        const folgas = days.filter(d => d.inPeriod && adj.get('p' + k + '|' + d.key) === 'F').length;
+        if (folgas < target) avisos.push(`Pessoa ${k + 1}: ${folgas} folgas no ciclo ${fmtDate(cycle.start)} a ${fmtDate(cycle.end)}; o ciclo pede ${target} DSR.`);
+      });
+    }
+    $('#grMsgs').innerHTML = a.erros.map(m => `<p class="hours-msg erro" role="alert">⛔ ${esc(m)}</p>`).join('')
+      + avisos.map(m => `<p class="hours-msg aviso">⚠ ${esc(m)}</p>`).join('')
+      + (!a.erros.length && !avisos.length ? '<p class="hours-msg ok">Padrão sem alertas: todo dia tem alguém trabalhando e ninguém passa de 6 dias seguidos.</p>' : '');
+    renderGroupPick(a);
+  }
+  function renderGroupPick(a = groupAnalysis()) {
+    const p = GP.padrao, pool = groupPool().slice().sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+    $('#grPoolInfo').textContent = `Escolha ${p.pessoas} funcionários, um para cada pessoa do padrão. A lista traz os ${pool.length} funcionário(s) dos filtros da Gerar escala; para outras pessoas, mude os filtros acima.`;
+    $('#grPick').innerHTML = Array.from({ length: p.pessoas }, (_, k) => `<div><label for="grPick${k}">Pessoa ${k + 1}${a.domingos[k] ? ' <span class="hours-tag" title="Trabalha em 2 domingos seguidos: não pode ser mulher">domingos seguidos</span>' : ''}</label><select id="grPick${k}" data-pick="${k}"><option value="">— escolha —</option>`
+      + pool.map(e => `<option value="${esc(e.id)}"${GP.ids[k] === e.id ? ' selected' : ''}${GP.ids.includes(e.id) && GP.ids[k] !== e.id ? ' disabled' : ''}>${esc(e.nome)}${e.sexo ? ' (' + e.sexo + ')' : ''}${e.equipe ? ' · ' + esc(e.equipe) : ''}</option>`).join('') + '</select></div>').join('');
+    const pickErr = pool.length < p.pessoas ? [`Os filtros da Gerar escala têm ${pool.length} funcionário(s); o padrão precisa de ${p.pessoas}.`] : validarEscolha(p, GP.ids, pool, a);
+    const shown = GP.ids.some(Boolean) || pool.length < p.pessoas ? pickErr : [];
+    $('#grPickMsgs').innerHTML = shown.map(m => `<p class="hours-msg erro">⛔ ${esc(m)}</p>`).join('');
+    $('#grApply').disabled = G.busy || Boolean(a.erros.length || pickErr.length);
+    $('#grApply').textContent = `Aplicar a ${p.pessoas} funcionários`;
+  }
+  async function applyGroup() {
+    const p = GP.padrao, a = groupAnalysis(), pool = groupPool(), cycle = currentCycle();
+    if (!cycle || a.erros.length || validarEscolha(p, GP.ids, pool, a).length || G.busy) return;
+    const days = buildPeriodDays(cycle.start, cycle.end), from = publishFrom();
+    const adj = ajustesDoPadrao(p, GP.ids, days, { from, inicio: GP.inicio });
+    // Com "Feriado = folga geral" marcado, o feriado (nacional, da empresa ou do município da pessoa) continua folga.
+    const byId = new Map(pool.map(e => [e.id, e])), holidayOffOn = $('#gHoliday').checked;
+    for (const [k, code] of adj) {
+      const [id, key] = k.split('|'), [y, m, d] = key.split('-').map(Number);
+      if (holidayOffOn && holidayFor(new Date(y, m - 1, d), byId.get(id)?.municipio)) continue;
+      G.man.set(k, code);
+    }
+    $('#ovGroup').style.display = 'none';
+    await generate();
+    const first = days.find(d => d.inPeriod && d.key >= from);
+    const text = `Padrão${p.nome ? ' "' + p.nome + '"' : ''} aplicado a ${p.pessoas} funcionários${first ? ' de ' + fmtDate(first.date) + ' a ' + fmtDate(cycle.end) : ''}. Confira a grade e a conferência; para desfazer, use "Limpar ajustes manuais".`;
+    message(text); ctx.toast(text, true);
   }
 
   async function exportXlsx() {
@@ -380,6 +466,34 @@ export function initGenerator(ctx) {
   $('#gOpsBox').addEventListener('change', ev => { const i = ev.target.dataset.op; if (i == null) return; G.ops[+i] = ev.target.checked ? 1 : 0; $('#gModel').value = 'custom'; });
   $('#gGenerate').onclick = generate;
   $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
+  $('#gGroup').onclick = openGroup;
+  $('#grPeople').addEventListener('change', () => { GP.padrao = redimensionar(GP.padrao, { pessoas: +$('#grPeople').value }); renderGroup(); });
+  $('#grWeeks').addEventListener('change', () => { GP.padrao = redimensionar(GP.padrao, { semanas: +$('#grWeeks').value }); renderGroup(); });
+  $('#grStart').addEventListener('change', () => { GP.inicio = +$('#grStart').value; });
+  $('#grName').addEventListener('input', () => { GP.padrao = { ...GP.padrao, nome: $('#grName').value }; });
+  $('#grAllWeek').onclick = () => { GP.padrao = novoPadrao(GP.padrao.pessoas, GP.padrao.semanas, GP.padrao.nome); renderGroup(); };
+  $('#grStagger').onclick = () => { GP.padrao = escalonar(GP.padrao); renderGroup(); };
+  $('#grGrid').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-gd]'); if (!b) return;
+    const k = +b.dataset.gp, i = +b.dataset.gd;
+    GP.padrao = alternarDia(GP.padrao, k, i); renderGroup();
+    $(`#grGrid [data-gp="${k}"][data-gd="${i}"]`)?.focus();
+  });
+  $('#grPick').addEventListener('change', ev => { const s = ev.target.closest('[data-pick]'); if (!s) return; GP.ids[+s.dataset.pick] = s.value; renderGroup(); $('#' + s.id)?.focus(); });
+  $('#grSaved').addEventListener('change', () => {
+    const nome = $('#grSaved').value, saved = lerPadroes().find(p => p.nome === nome);
+    GP.padrao = saved || novoPadrao(GP.padrao.pessoas, GP.padrao.semanas); GP.inicio = 0;
+    $('#grName').value = GP.padrao.nome; $('#grDelete').hidden = !saved; renderGroup();
+  });
+  $('#grSave').onclick = () => {
+    try { salvarPadrao({ ...GP.padrao, nome: $('#grName').value }); GP.padrao = { ...GP.padrao, nome: $('#grName').value.trim() }; fillSavedGroups(); ctx.toast('Padrão salvo neste navegador.', true); }
+    catch (error) { ctx.toast(error.message); $('#grName').focus(); }
+  };
+  $('#grDelete').onclick = () => {
+    const nome = $('#grSaved').value; if (!nome || !confirm(`Excluir o padrão "${nome}" deste navegador?`)) return;
+    excluirPadrao(nome); GP.padrao = { ...GP.padrao, nome: '' }; fillSavedGroups(); renderGroup();
+  };
+  $('#grApply').onclick = applyGroup;
   $('#gNotice button').onclick = () => notice();
   $('#gExport').onclick = exportXlsx;
   $('#gPublish').onclick = publish;

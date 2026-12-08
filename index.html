@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=trabalhando-topo-2">
+<link rel="stylesheet" href="./css/style.css?v=grade-inteira">
 </head>
 <body>
 <header>
@@ -49,7 +49,7 @@
       </div>
       <fieldset class="gen-ops"><legend>Dias de operação</legend><div id="gOpsBox"></div></fieldset>
       <div class="gen-options"><label class="gen-check"><input type="checkbox" id="gTogether" checked> Preferir as 2 folgas juntas</label><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
-      <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Publicar esta versão</button><span id="gMsg" role="status"></span></div>
+      <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gGroup" title="Revezamento de 2, 3, 4 ou mais funcionários com os dias que você desenhar">Padrão de grupo</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Publicar esta versão</button><span id="gMsg" role="status"></span></div>
       <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ folga; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado · <span class="gen-legend-six" aria-hidden="true"></span> 6 dias de trabalho seguidos ou na mesma semana (aviso) · vermelho: erro que impede publicar. Ajuste que cria <b>7 dias seguidos de trabalho</b> ou <b>mulher em 2 domingos seguidos</b> é bloqueado. A grade mostra só os dias do ciclo; folgas da semana que cruza a borda (ex.: 16 e 17/01) contam no ciclo vizinho. Dias anteriores a "Publicar a partir de" aparecem esmaecidos e não são publicados: o que já está gravado neles é mantido.</p>
     </section>
     <div id="gVariants" class="tabs gen-variants" role="group" aria-label="Versões da escala" hidden></div>
@@ -110,6 +110,19 @@
 
 <div class="ov" id="ovImport"><div class="box import-box" role="dialog" aria-modal="true" aria-labelledby="iT"><div class="modal-heading"><div><span class="eyebrow">Funcionários</span><h2 id="iT">Importar planilha de ativos</h2></div><button class="icon-button" data-close="ovImport" aria-label="Fechar">×</button></div><p>Formato da planilha <b>ATIVOS CLARO BAHIA</b>: são lidas as colunas <b>Acesso</b> (matrícula), <b>Nome</b>, <b>Função</b>, <b>SETOR</b> e <b>Municipio</b>, de todas as abas. O município define os feriados municipais de cada pessoa. O setor fica exatamente como na coluna SETOR da planilha. Centro de custo, CPF, RG e as demais colunas são ignorados e não saem do seu computador. <b>Acrescente uma coluna "Sexo" (M/F)</b> na planilha antes de importar, ou preencha abaixo: quem ficar sem sexo não é importado. Quem já existe (mesmo Acesso, ou mesmo nome e equipe) é atualizado.</p><label for="iFile">Arquivo .xlsx</label><input id="iFile" type="file" accept=".xlsx,.xls,.csv"><div id="iPrefixWrap" hidden><label for="iPrefix">Prefixo de filial (opcional)</label><input id="iPrefix" maxlength="20" placeholder="Deixe vazio"><small class="import-hint">Vazio (padrão): o setor fica exatamente como na planilha, ex.: "CLARO GPON INSTALAÇÃO EUNAPOLIS - HOME CONNECT". Só preencha se quiser separar filiais com setores de mesmo nome (fica "ITB · SETOR").</small></div><div id="iSummary" class="import-summary" aria-live="polite"></div><div id="iPreview" class="import-preview"></div><div class="modal-footer"><button data-close="ovImport">Cancelar</button><button class="p" id="iConfirm" disabled>Importar</button></div></div></div>
 
+<div class="ov" id="ovGroup"><div class="box group-box" role="dialog" aria-modal="true" aria-labelledby="grT"><div class="modal-heading"><div><span class="eyebrow">Gerar escala</span><h2 id="grT">Padrão de grupo</h2></div><button class="icon-button" data-close="ovGroup" aria-label="Fechar">×</button></div>
+<p>Monte um revezamento para 2, 3, 4 ou mais pessoas: escolha quantas pessoas e quantas semanas o padrão tem, marque os dias de trabalho de cada uma e depois escolha os funcionários. Os dias entram na escala gerada como ajustes manuais (de "Publicar a partir de" até o fim do ciclo) e passam pela conferência normal antes de publicar.</p>
+<div class="group-saved"><div><label for="grSaved">Padrão</label><select id="grSaved"></select></div><div><label for="grName">Nome do padrão</label><input id="grName" maxlength="60" placeholder="Ex.: Plantão fim de semana" autocomplete="off"></div><button type="button" id="grSave">Salvar padrão</button><button type="button" id="grDelete" class="danger-text" hidden>Excluir</button></div>
+<div class="group-size"><div><label for="grPeople">Pessoas no padrão</label><select id="grPeople"></select></div><div><label for="grWeeks">Semanas que se repetem</label><select id="grWeeks"></select></div><div><label for="grStart">No 1º dia do ciclo, usar a</label><select id="grStart"></select></div><div class="group-tools"><button type="button" id="grAllWeek">Todos Seg–Sex</button><button type="button" id="grStagger" title="A Pessoa 1 fica como está; as outras recebem o mesmo desenho com as folgas deslocadas na semana">Escalonar folgas</button></div></div>
+<div id="grGrid" class="group-grid" role="group" aria-label="Dias de trabalho de cada pessoa do padrão"></div>
+<p class="hours-hint">Clique num dia para alternar <b>T</b> (trabalho) e <b>F</b> (folga). A linha "Trabalhando" mostra quantas pessoas do padrão trabalham em cada dia.</p>
+<div id="grMsgs" class="hours-msgs" aria-live="polite"></div>
+<h3>Funcionários do padrão</h3>
+<p class="hours-hint" id="grPoolInfo"></p>
+<div id="grPick" class="group-pick"></div>
+<div id="grPickMsgs" class="hours-msgs" aria-live="polite"></div>
+<div class="modal-footer"><button data-close="ovGroup">Cancelar</button><button class="p" id="grApply" disabled>Aplicar na escala</button></div></div></div>
+
 <div class="ov" id="ovFixed"><div class="box fixed-box" role="dialog" aria-modal="true" aria-labelledby="fxT"><div class="modal-heading"><div><span class="eyebrow">Escalas</span><h2 id="fxT">Dias fixos de trabalho</h2></div><button class="icon-button" data-close="ovFixed" aria-label="Fechar">×</button></div>
 <p id="fxIntro"></p>
 <div class="employee-filters hours-filters hours-filters-3"><div><label for="fxSearch">Nome</label><input id="fxSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="fxRole">Função</label><select id="fxRole"></select></div><div><label for="fxSector">Setor</label><select id="fxSector"></select></div><div><label for="fxManager">Gestor</label><select id="fxManager"></select></div><div class="hours-bulk"><label class="gen-check"><input type="checkbox" id="fxAll"> Selecionar todos os exibidos</label><span id="fxSelCount" class="hours-sel"></span><button type="button" id="fxClearFilters" class="clear-filters" hidden>Limpar filtros</button></div></div>
@@ -135,6 +148,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=trabalhando-topo-2"></script>
+<script type="module" src="./js/app.js?v=grade-inteira"></script>
 </body>
 </html>

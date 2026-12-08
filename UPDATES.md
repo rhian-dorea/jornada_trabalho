@@ -1,5 +1,13 @@
 # Atualizações
 
+## 2026-12-08 — Gerar escala: padrão de grupo (revezamento de 2, 3, 4... pessoas)
+
+- Novo botão **Padrão de grupo** na Gerar escala. Escolha quantas pessoas o padrão tem (2 a 10) e quantas semanas se repetem (1 a 4, de segunda a domingo), e marque **T**/**F** de cada pessoa em cada dia. A linha **Trabalhando** mostra quantas pessoas do padrão trabalham em cada dia (⚠ 0 quando ninguém).
+- **Todos Seg–Sex** recomeça o desenho; **Escalonar folgas** copia a Pessoa 1 para as outras com as folgas deslocadas na semana.
+- Conferência no próprio padrão: 7 dias seguidos (inclusive na virada do padrão) bloqueia; semana sem 2 folgas (fora do regime por ciclo), dia sem ninguém e folgas abaixo do DSR do ciclo aparecem como aviso. A posição que trabalha em 2 domingos seguidos não aceita mulher.
+- Depois, escolha um funcionário para cada pessoa do padrão (exatamente a quantidade do padrão, sem repetir), entre os funcionários dos filtros da Gerar escala. **Aplicar** grava os dias como ajustes manuais, de "Publicar a partir de" até o fim do ciclo; com "Feriado = folga geral", o feriado continua folga. A escala passa pela conferência normal antes de publicar; **Limpar ajustes manuais** desfaz.
+- Os padrões podem ser **salvos com nome** e escolhidos depois. Ficam guardados neste navegador (não vão para o banco). Sem migração nova.
+
 ## 2026-12-07 — Dias fixos: município de cada funcionário
 
 - A lista de funcionários dos **Dias fixos** mostra o município (📍) de cada pessoa, ou "Sem município". Os feriados municipais valem só para quem trabalha no município. Sem migração nova.
