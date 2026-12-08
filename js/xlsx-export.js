@@ -1,7 +1,8 @@
 import { safe } from './csv.js';
 
 const pad = n => String(n).padStart(2, '0');
-export const LABELS = Object.freeze({ T: 'T', HT: 'T (feriado)', F: 'DSR', H: 'FERIADO' });
+// D = DSR e F = Férias (migração 026), como na escala do site.
+export const LABELS = Object.freeze({ T: 'T', HT: 'T (feriado)', F: 'D', H: 'FERIADO', V: 'F' });
 
 // Biblioteca oficial SheetJS, carregada só quando necessária e conferida por SRI.
 const SHEETJS = {

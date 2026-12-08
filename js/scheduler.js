@@ -1,7 +1,10 @@
 // Gerador automático de escala (porta do planejador "Escala 5x2 — Planejamento R2T").
 // Módulo puro: não acessa banco nem DOM. Códigos por dia:
-//   'T' trabalho · 'HT' trabalho em feriado · 'F' folga/DSR · 'H' feriado não trabalhado.
+//   'T' trabalho · 'HT' trabalho em feriado · 'F' folga/DSR · 'H' feriado não trabalhado · 'V' férias (migração 026).
+// Férias vêm sempre de fixed(id, key) = 'V': não viram trabalho nem DSR, não são publicadas, a semana com férias
+// não tem mínimo de 2 DSR e, no ciclo, a contagem de DSR recomeça na volta das férias.
 import { holidayFor } from './holidays.js?v=20261205-1';
+import { dsrDepoisDasFerias } from './ferias.js?v=ferias';
 import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
 
 export const MODELS = Object.freeze([
@@ -11,6 +14,9 @@ export const MODELS = Object.freeze([
 ]);
 export const SITUACAO = Object.freeze({ T: 'trabalho', HT: 'trabalho', F: 'folga', H: 'feriado' });
 export const isWork = code => code === 'T' || code === 'HT';
+// Férias (V): no ciclo com férias o mínimo de DSR conta só os dias depois da volta (ferias.js).
+// vacationTarget(alvo, [um booleano por dia do ciclo: true = férias]).
+export const vacationTarget = dsrDepoisDasFerias;
 
 const pad = n => String(n).padStart(2, '0');
 export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -77,13 +83,14 @@ export function generateSchedule(options) {
     const hol = employees.map(e => wk.map(d => holidayFor(d.date, e.municipio)));
     const fixH = hol.map(row => row.map(h => Boolean(h) && holidayOff));
     const fx = employees.map(e => wk.map(d => fixed(e.id, d.key) || null));
-    const restFixed = (pi, i) => fx[pi][i] === 'F' || fx[pi][i] === 'H' || (fx[pi][i] === null && fixH[pi][i]);
+    const restFixed = (pi, i) => fx[pi][i] === 'F' || fx[pi][i] === 'H' || fx[pi][i] === 'V' || (fx[pi][i] === null && fixH[pi][i]);
     // Carga = pessoas sem trabalhar no dia; começa pelas folgas já fixadas.
     const load = wk.map((_, i) => employees.filter((_, pi) => restFixed(pi, i)).length);
     employees.forEach((e, pi) => {
       const s = state[pi], fem = (e.sexo ?? e.sex) === 'F';
       const nonOp = wk.filter((d, i) => !op[i] && !fixH[pi][i]).length;
-      const R = allOld ? Math.min(2, Math.max(1, nonOp)) : 2;
+      // Semana com férias: sem mínimo de DSR (os dias livres dela continuam com a distribuição normal de trabalho).
+      const R = fx[pi].includes('V') ? 0 : allOld ? Math.min(2, Math.max(1, nonOp)) : 2;
       const free = i => fx[pi][i] === null && !hol[pi][i];
       const counts = i => wk[i].date >= CHANGE_DATE || allOld;
       const cand = wk.map((d, i) => i).filter(i => free(i) && (allOld || allNew || wk[i].date >= CHANGE_DATE));
@@ -122,7 +129,7 @@ export function generateSchedule(options) {
       let run = s.run;
       for (let i = 0; i < 7; i++) {
         const holiday = Boolean(hol[pi][i]), f = fx[pi][i];
-        const code = f === 'T' ? (holiday ? 'HT' : 'T') : f === 'F' ? (holiday ? 'H' : 'F') : f === 'H' ? 'H'
+        const code = f === 'V' ? 'V' : f === 'T' ? (holiday ? 'HT' : 'T') : f === 'F' ? (holiday ? 'H' : 'F') : f === 'H' ? 'H'
           : fixH[pi][i] ? 'H' : chosen.includes(i) ? 'F' : holiday ? 'HT' : 'T';
         codes[pi].push(code);
         run = isWork(code) ? run + 1 : 0;
@@ -167,7 +174,7 @@ export function applyPeriodGoal(result, ranges, fixed = () => null) {
  * nunca cria mais de 6 dias seguidos e não tira folga de domingo.
  * protect: metas por período que não podem cair abaixo do mínimo (ex.: 5 DSR de 16 a 31/12).
  */
-export function fitCycleTarget(result, target, { fixed = () => null, history = () => '', protect = [], policy = getDsrPolicy() } = {}) {
+export function fitCycleTarget(result, baseTarget, { fixed = () => null, history = () => '', protect = [], policy = getDsrPolicy() } = {}) {
   const { days, employees } = result, codes = result.codes.map(row => [...row]), op = parseOps(result.ops || '1111111');
   const weeks = Array.from({ length: days.length / 7 }, (_, w) => Array.from({ length: 7 }, (_, i) => w * 7 + i));
   const boundary = weeks.filter(ix => ix.some(i => days[i].inPeriod) && ix.some(i => !days[i].inPeriod));
@@ -177,6 +184,7 @@ export function fitCycleTarget(result, target, { fixed = () => null, history = (
   const load = days.map((_, i) => codes.filter(row => !isWork(row[i])).length);
   employees.forEach((e, pi) => {
     const row = codes[pi], startRun = seed(e.id, days[0].date, history).run;
+    const target = vacationTarget(baseTarget, days.flatMap((d, i) => d.inPeriod ? [row[i] === 'V'] : []));
     const free = i => !fixed(e.id, days[i].key) && !holidayFor(days[i].date, e.municipio) && days[i].date >= CHANGE_DATE;
     const count = () => days.reduce((n, d, i) => n + (d.inPeriod && row[i] === 'F' ? 1 : 0), 0);
     const runOk = () => { let r = startRun; for (const c of row) { r = isWork(c) ? r + 1 : 0; if (r > 6) return false; } return true; };
@@ -221,7 +229,7 @@ export function fitCycleTarget(result, target, { fixed = () => null, history = (
     }
     if (count() !== target) unmet.push(e.id);
   });
-  return { ...result, codes, cycleTarget: target, moved, addedForTarget: added, unmet };
+  return { ...result, codes, cycleTarget: baseTarget, moved, addedForTarget: added, unmet };
 }
 
 // Escala final do mês: regra semanal + metas que bloqueiam (regime compensatório ou meta obrigatória).
@@ -272,7 +280,7 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
       } else {
         const range = wk.map((d, i) => i).filter(i => wk[i].date >= CHANGE_DATE);
         const dsr = range.filter(i => cs[i] === 'F').length;
-        if (policy.regime === 'semanal' && dsr < 2) {
+        if (policy.regime === 'semanal' && dsr < 2 && !cs.includes('V')) {
           weekError = true;
           add('erro', `${label}: ${dsr} DSR (mínimo 2 — Portaria MTE 2.041/2026, art. 4º, § 1º)`);
           range.forEach(i => { if (isWork(cs[i])) mark(pi, w * 7 + i, 'erro'); });
@@ -297,8 +305,9 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
     if (policy.regime === 'ciclo') {
       for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(new Date(c.end.getFullYear(), c.end.getMonth(), c.end.getDate() + 1), policy.cycleStartDay)) {
         if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
-        const required = cycleDsrTarget(c.start, c.end);
-        const got = days.filter((d, i) => d.date >= c.start && d.date <= c.end && row[i] === 'F').length;
+        const inCycle = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
+        const required = vacationTarget(cycleDsrTarget(c.start, c.end), inCycle.map(i => row[i] === 'V'));
+        const got = inCycle.filter(i => row[i] === 'F').length;
         if (got < required) add('erro', `ciclo de ${dm(c.start)} a ${dm(c.end)} com ${got} DSR (mínimo ${required}: dias do ciclo × 2 ÷ 7)`, 'ciclo-dsr');
       }
     }
@@ -334,11 +343,13 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   // não tem problema nenhum: fica "ok" e a conferência mostra uma nota informativa.
   const offDays = days.filter(d => d.inPeriod && !op[d.dow] && !d.holiday).length;
   let aboveByOffDays = 0;
+  const periodDays = days.filter(d => d.inPeriod).length;
   if (cycleTarget) dsrCount.forEach((n, pi) => {
-    if (n === cycleTarget) return;
-    if (n < cycleTarget && policy.regime === 'ciclo') return;   // já é erro do ciclo
-    if (n > cycleTarget && offDays >= n) { aboveByOffDays++; return; }
-    issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${cycleTarget} (fórmula dias × 2 ÷ 7)` });
+    const flags = days.flatMap((d, i) => d.inPeriod ? [codes[pi][i] === 'V'] : []), vac = flags.includes(true), target = vacationTarget(cycleTarget, flags);
+    if (n === target || (vac && n > target)) return;   // com férias, DSR a mais antes das férias não é aviso
+    if (n < target && policy.regime === 'ciclo') return;   // já é erro do ciclo
+    if (n > target && offDays >= n) { aboveByOffDays++; return; }
+    issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${target} (fórmula dias × 2 ÷ 7${vac ? ', contando só os dias depois da volta das férias' : ''})` });
   });
   const general = [];
   if (aboveByOffDays) {
@@ -360,7 +371,7 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
 export function toJourneyItems({ employees, days, codes }, { from = '' } = {}) {
   const items = [];
   employees.forEach((e, pi) => days.forEach((d, i) => {
-    if (d.inPeriod && d.key >= from) items.push({ funcionario_id: e.id, data: d.key, situacao: SITUACAO[codes[pi][i]] });
+    if (d.inPeriod && d.key >= from && codes[pi][i] !== 'V') items.push({ funcionario_id: e.id, data: d.key, situacao: SITUACAO[codes[pi][i]] });
   }));
   return items;
 }

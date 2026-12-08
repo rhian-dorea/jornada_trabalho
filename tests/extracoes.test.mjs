@@ -70,7 +70,7 @@ test('resumo de DSR: uma linha por pessoa e abas com as datas de DSR e os feriad
   [summary, dates, holidays].forEach(assertShape);
   assert.deepEqual(summary.rows[0], ['0123', 'Ana Souza', 'F', 'Despachante', 'SETOR A', 'ITABUNA', 'GESTOR 1', '16/12/2026 a 15/01/2027', 20, 11, 9, '9 no ciclo', 0, 2, 'Em dia', 1]);
   assert.equal(dates.rows.length, 2);
-  assert.equal(dates.rows[0][4], 'Folga marcada');
+  assert.equal(dates.rows[0][4], 'DSR marcado');
   assert.equal(dates.rows[1][4], '7º dia seguido');
   // Datas vão como data do Excel (meia-noite UTC) para o fuso não trocar o dia.
   assert.equal(dates.rows[0][2].toISOString(), '2026-12-19T00:00:00.000Z');

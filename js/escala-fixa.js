@@ -10,9 +10,10 @@
 // sem marcação. Dias passados não são apagados: o histórico é preservado.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias, validarPadrao, descreverPadrao,
   ciclosFuturos, projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza,
-  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ciclo-modelo';
-import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=padrao-escala';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=dsr-ciclo';
+  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ferias';
+import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ferias';
+import { deFerias } from './ferias.js?v=ferias';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=ferias';
 import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=filtro-multi';
 
@@ -74,7 +75,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
             if (date < c.start || date > c.end) return '<td class="out" aria-hidden="true"></td>';
             const i = idx(date), on = modelo.dias[i] === '1';
             return '<td><label class="cyc-day" title="' + dia + ' ' + ddmm(date) + '"><input type="checkbox" data-ci="' + i + '"' + (on ? ' checked' : '') +
-              ' aria-label="' + dia + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'folga') + '"><span>' + (on ? 'T' : 'F') + '<small>' + ddmm(date) + '</small></span></label></td>';
+              ' aria-label="' + dia + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'DSR') + '"><span>' + (on ? 'T' : 'D') + '<small>' + ddmm(date) + '</small></span></label></td>';
           }).join('') + '<td class="sum">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
       }).join('') + '</tbody></table>';
     const folgas = days.length - modelo.dias.split('').filter(x => x === '1').length, list = cycles();
@@ -118,7 +119,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     $('#fxFixedOnly').hidden = clear; $('#fxPreset').hidden = clear || cyc; $('#fxClearOnly').hidden = !clear;
     $('#fxDays').hidden = cyc; $('#fxCycleBox').hidden = !cyc;
     $('#fxT').textContent = clear ? 'Limpar escala' : 'Dias fixos de trabalho';
-    $('#fxIntro').innerHTML = clear ? 'Escolha os funcionários e o período. Os lançamentos (Trabalho, Folga e Feriado) desses dias são <b>apagados</b> e os dias ficam sem marcação. Dias passados não são apagados.'
+    $('#fxIntro').innerHTML = clear ? 'Escolha os funcionários e o período. Os lançamentos (Trabalho, DSR e Feriado) desses dias são <b>apagados</b> e os dias ficam sem marcação. Dias passados não são apagados.'
       : cyc ? 'Escolha os funcionários e marque os dias do ciclo, do dia 16 ao dia 15 (ou copie do que já está lançado). O mesmo modelo se repete nos próximos ciclos, <b>substituindo o que já estiver lançado</b>.'
       : 'Escolha os funcionários e os dias da semana em que trabalham. Os próximos ciclos são gravados com esses dias, <b>substituindo o que já estiver lançado</b>.';
     if (clear) {
@@ -241,7 +242,8 @@ export function initFixedDays({ state, refresh, toast, explain }) {
       const rows = await journeys(dateKey(from), dateKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() + 7)));
       const rec = new Map();
       for (const r of rows) rec.set(r.funcionario_id + '|' + r.data, REC[r.situacao] || '');
-      const registro = (id, key) => rec.get(id + '|' + key) || '';
+      // Férias (026): o dia de férias entra como 'V' e nunca é preenchido nem sobrescrito.
+      const registro = (id, key) => deFerias(id, key) ? 'V' : rec.get(id + '|' + key) || '';
       const policy = getDsrPolicy(), padroes = new Map(targets.map(e => [e.id, dias]));
       const projecao = projetarPadrao({ employees: targets, padroes, start, end, registro, policy, sobrescrever: true });
       const out = prepararPublicacao(projecao, { registro, policy }), m = contarMudancas(out.itens, registro);

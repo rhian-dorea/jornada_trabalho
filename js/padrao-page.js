@@ -1,9 +1,10 @@
 // Tela Padrão: dias de trabalho de cada funcionário e preenchimento automático dos próximos ciclos (migração 023).
 // Regras e projeção ficam em padrao-escala.js; aqui só a interface.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPadrao, descreverPadrao, ciclosFuturos,
-  projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=ciclo-modelo';
-import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=padrao-escala';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=dsr-ciclo';
+  projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=ferias';
+import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=ferias';
+import { deFerias } from './ferias.js?v=ferias';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=ferias';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 import { createNameMultiFilters } from './filtros-funcionarios.js?v=filtro-multi';
 
@@ -72,7 +73,7 @@ export function initPatternPage({ state, refresh, toast, explain }) {
     $('#ptSelCount').textContent = edit && selected.size ? selected.size + ' selecionado' + (selected.size === 1 ? '' : 's') : '';
     const rows = shown.map(e => {
       const dias = patterns?.get(e.id);
-      const cells = DIAS_SEMANA.map((d, i) => '<td class="pt-d' + (dias ? (dias[i] === '1' ? ' on' : ' off') : '') + '" aria-label="' + d + ': ' + (dias ? (dias[i] === '1' ? 'trabalha' : 'folga') : 'sem padrão') + '">' + (dias ? (dias[i] === '1' ? 'T' : 'F') : '·') + '</td>').join('');
+      const cells = DIAS_SEMANA.map((d, i) => '<td class="pt-d' + (dias ? (dias[i] === '1' ? ' on' : ' off') : '') + '" aria-label="' + d + ': ' + (dias ? (dias[i] === '1' ? 'trabalha' : 'DSR') : 'sem padrão') + '">' + (dias ? (dias[i] === '1' ? 'T' : 'D') : '·') + '</td>').join('');
       return '<tr class="' + (selected.has(e.id) ? 'sel' : '') + '">' +
         (edit ? '<td class="ck"><input type="checkbox" data-ptsel="' + esc(e.id) + '"' + (selected.has(e.id) ? ' checked' : '') + ' aria-label="Selecionar ' + esc(e.name) + '"></td>' : '') +
         '<th scope="row"><button type="button" class="link" data-ptopen="' + esc(e.id) + '">' + esc(e.name) + '</button><small>' + esc([e.role, e.equipe, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ')) + '</small></th>' +
@@ -139,7 +140,8 @@ export function initPatternPage({ state, refresh, toast, explain }) {
       const rows = await journeys(dateKey(from), dateKey(new Date(end.getFullYear(), end.getMonth(), end.getDate() + 7)));
       const rec = new Map();
       for (const r of rows) rec.set(r.funcionario_id + '|' + r.data, REC[r.situacao] || '');
-      const registro = (id, key) => rec.get(id + '|' + key) || '';
+      // Férias (026): o dia de férias entra como 'V' e nunca é preenchido nem sobrescrito.
+      const registro = (id, key) => deFerias(id, key) ? 'V' : rec.get(id + '|' + key) || '';
       const policy = getDsrPolicy(), { patterns } = state();
       const projecao = projetarPadrao({ employees: targets, padroes: patterns, start, end, registro, policy });
       const out = prepararPublicacao(projecao, { registro, policy });

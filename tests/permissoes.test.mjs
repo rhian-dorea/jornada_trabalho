@@ -9,7 +9,7 @@ test('login geral altera escalas no site como o administrador (022)', () => {
   assert.match(app, /const canLaunch=\(\)=>\['gestor','administrador','geral'\]\.includes\(role\)/);
   assert.match(app, /const fixesHistory=\(\)=>role==='administrador'\|\|role==='geral'/);
   assert.match(app, /async function setSt\(id,ds,v\)\{\s*if\(!canLaunch\(\)\)return;/);
-  assert.match(app, /can=canLaunch\(\)&&\(e\.ativo\|\|c&&fixesHistory\(\)\)/);
+  assert.match(app, /can=canLaunch\(\)&&c!=='V'&&\(e\.ativo\|\|c&&fixesHistory\(\)\)/);
   assert.match(generator, /const canEdit = \(\) => \['gestor', 'administrador', 'geral'\]\.includes\(ctx\.state\(\)\.role\)/);
   // Gerente e funcionário continuam sem alterar escalas.
   assert.doesNotMatch(app, /canLaunch=.*'gerente'/);

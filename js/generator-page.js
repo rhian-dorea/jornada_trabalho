@@ -1,10 +1,11 @@
 // Tela "Gerar escala": importar ativos, gerar, comparar, ajustar, exportar e publicar.
-import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=padrao-escala';
+import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=ferias';
+import { deFerias } from './ferias.js?v=ferias';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=dsr-ciclo';
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ferias';
 import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
+import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, SEM } from './filtros-funcionarios.js?v=filtro-multi';
 import { GRUPO_LIMITES, DIAS, novoPadrao, redimensionar, alternarDia, escalonar, analisarPadrao, nomeDia, validarEscolha,
@@ -14,7 +15,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
 const DW = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'], DWN = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const CELL = { T: 'T', HT: 'T◆', F: 'D', H: '◆' };
+// D = DSR, F = Férias (migração 026).
+const CELL = { T: 'T', HT: 'T◆', F: 'D', H: '◆', V: 'F' };
 const REC = { trabalho: 'T', folga: 'F', feriado: 'H' };
 
 export function initGenerator(ctx) {
@@ -99,7 +101,8 @@ export function initGenerator(ctx) {
   // Dias fora do mês e dias anteriores a "publicar a partir de" usam o que já está gravado, se houver.
   const fixed = days => {
     const from = publishFrom(), kept = new Set(days.filter(d => !d.inPeriod || d.key < from).map(d => d.key));
-    return (id, key) => G.man.get(`${id}|${key}`) || (kept.has(key) ? G.rec[id]?.[key] || null : null);
+    // Férias vêm antes de tudo: o dia fica 'V' (não vira trabalho nem DSR e não é publicado).
+    return (id, key) => deFerias(id, key) ? 'V' : G.man.get(`${id}|${key}`) || (kept.has(key) ? G.rec[id]?.[key] || null : null);
   };
   const history = (id, date) => G.rec[id]?.[dateKey(date)] || '';
 
@@ -198,8 +201,8 @@ export function initGenerator(ctx) {
       const list = v.issues[pi], errors = list.filter(x => x.level === 'erro').length;
       const cells = codes[pi].map((c, i) => {
         if (!days[i].inPeriod) return '';
-        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inPeriod && d.key >= from, h = holidayFor(d.date, e.municipio);
-        return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
+        const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inPeriod && d.key >= from && c !== 'V', h = holidayFor(d.date, e.municipio);
+        return `<td class="c ${c}${d.inPeriod ? '' : ' out'}${d.inPeriod && !editable ? ' past' : ''}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${c === 'V' ? ' · férias' : editable ? '' : ' · não será publicado'}`)}">${CELL[c]}</td>`;
       }).join('');
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
       // Linha de uma altura só: nome e detalhes na mesma linha (cortados com …); o texto inteiro aparece no mouse.
@@ -296,7 +299,7 @@ export function initGenerator(ctx) {
       + p.dias.map((linha, k) => {
         const t = [...linha].filter(c => c === '1').length;
         return `<tr><th scope="row" class="who">Pessoa ${k + 1}${nameOf(k) ? `<small>${esc(nameOf(k))}</small>` : ''}</th>` + [...linha].map((c, i) =>
-          `<td class="${i % 7 === 0 && i ? 'wk-start' : ''}"><button type="button" class="gd ${c === '1' ? 'on' : 'off'}" data-gp="${k}" data-gd="${i}" aria-pressed="${c === '1'}" aria-label="Pessoa ${k + 1}, ${esc(nomeDia(p, i))}: ${c === '1' ? 'trabalho' : 'folga'}">${c === '1' ? 'T' : 'F'}</button></td>`).join('')
+          `<td class="${i % 7 === 0 && i ? 'wk-start' : ''}"><button type="button" class="gd ${c === '1' ? 'on' : 'off'}" data-gp="${k}" data-gd="${i}" aria-pressed="${c === '1'}" aria-label="Pessoa ${k + 1}, ${esc(nomeDia(p, i))}: ${c === '1' ? 'trabalho' : 'DSR'}">${c === '1' ? 'T' : 'D'}</button></td>`).join('')
           + `<td class="tot">${t} T · ${tam - t} F</td></tr>`;
       }).join('')
       + `<tr class="cov"><th scope="row" class="who">Trabalhando</th>${a.cobertura.map((n, i) => `<td class="${n === 0 ? 'zero' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}" title="${esc(nomeDia(p, i))}: ${n} de ${p.pessoas}"><b class="cov-n">${n === 0 ? '⚠ 0' : n}</b></td>`).join('')}<td></td></tr></tbody></table>`;

@@ -17,6 +17,8 @@
   --tbt: #1c4b7f;
   --fb: #edf7e9;
   --fbt: #356b40;
+  --vb: #ede9fe;
+  --vbt: #5b21b6;
   --dgb: #fcebef;
   --dg: #a62a43;
   --warn: #a43c27;
@@ -32,7 +34,7 @@
   --weekend: #20334b;
   --holiday-bg: #403420;
   --holiday-text: #ffe0a1;
-  --tb: #233f5e; --tbt: #d2e7ff; --fb: #203d34; --fbt: #b9e5c8;
+  --tb: #233f5e; --tbt: #d2e7ff; --fb: #203d34; --fbt: #b9e5c8; --vb: #3b2d5c; --vbt: #ddd2ff;
   --dgb: #4b2933; --dg: #ffc1cf; --ok: #25835d;
   --warn: #ffd2aa; --warn-bg: #51352a;
   --sh: 0 8px 26px rgba(0,0,0,.16);
@@ -844,7 +846,7 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .sheet-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 8px; color: var(--mut); font-size: 11px; font-weight: 650; }
 .sheet-legend b { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 3px; background: var(--tb); color: var(--tbt); text-align: center; font-weight: 800; }
 .sheet-legend b:nth-of-type(2) { background: var(--fb); color: var(--fbt); }
-.sheet-legend b:nth-of-type(3) { background: var(--holiday-bg); color: var(--holiday-text); }
+.sheet-legend b:nth-of-type(4) { background: var(--holiday-bg); color: var(--holiday-text); }
 .sheet-legend b.x { background: var(--dgb); color: var(--dg); }
 .cycle-sheet-wrap { overflow: auto; max-width: 100%; max-height: min(74vh, 900px); border: 1px solid var(--bd); border-radius: 12px; background: var(--card); }
 .cycle-sheet { min-width: 0; }
@@ -1126,3 +1128,44 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .hours-filters-3 > div:nth-child(4) .ms-panel { right: 0; left: auto; }
 @media (max-width: 1250px) { .hours-filters-3 > div:nth-child(4) .ms-panel { right: auto; left: 0; } .hours-filters-3 > div:nth-child(2n) .ms-panel { right: 0; left: auto; } }
 @media (max-width: 700px) { .hours-filters-3 > div .ms-panel { right: auto; left: 0; } }
+
+/* Férias (migração 026): dia de férias aparece como F, em roxo, em todas as telas. */
+td.v, td.v .cell-status, .status-pill.v, .day-summary .summary-vacation { background: var(--vb); color: var(--vbt); }
+td.v { cursor: not-allowed; }
+.lg .lg-vacation { color: var(--vbt); }
+.sheet-legend b.v, .vac-badge { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 3px; background: var(--vb); color: var(--vbt); text-align: center; font-weight: 800; }
+.day-count.vacation { background: var(--vb); color: var(--vbt); border-color: var(--vbt); }
+.view-group.vacation h3 { color: var(--vbt); }
+.view-list li.vs-vacation, .view-group.vacation .view-list li { border-left-color: var(--vbt); }
+.gen-grid td.V, .gen-grid td.V.past { background: var(--vb); color: var(--vbt); opacity: 1; cursor: not-allowed; }
+.vacation-box { width: min(860px, 100%); }
+.vacation-box > p:first-of-type { margin-top: 0; }
+.vacation-form { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.vac-search { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.vac-search input { flex: 1 1 220px; }
+.vac-count { color: var(--mut); font-size: 12px; }
+.vac-picker { margin-top: 6px; max-height: 300px; overflow-y: auto; border: 1px solid var(--bd); border-radius: 10px; background: var(--card); }
+.vac-picker:focus-visible { outline: 2px solid var(--navy2); outline-offset: 1px; }
+.vac-picker .empty { margin: 0; padding: 12px; }
+.vac-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--bd); cursor: pointer; }
+.vac-opt:last-child { border-bottom: 0; }
+.vac-opt:hover { background: var(--soft); }
+.vac-opt.sel { background: var(--tb); box-shadow: inset 3px 0 0 var(--navy2); }
+.vac-opt-main { display: grid; min-width: 0; }
+.vac-opt-main b { font-size: 13px; }
+.vac-opt-main small { color: var(--mut); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vac-opt-tag { flex: none; padding: 2px 7px; border-radius: 999px; background: var(--soft); color: var(--mut); font-size: 11px; font-weight: 700; }
+.vac-opt-tag.now { background: var(--vb); color: var(--vbt); }
+.vac-chosen { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-height: 28px; font-size: 13px; }
+.vac-chosen .vac-none { color: var(--mut); }
+.vac-dates { display: grid; gap: 10px; }
+.vac-dates input { width: 100%; }
+.vac-days { margin: 0; color: var(--vbt); font-weight: 700; }
+.vac-days:empty { display: none; }
+.vacation-box h3 { margin: 16px 0 6px; font-size: 14px; }
+.vac-list { max-height: 260px; overflow-y: auto; }
+.vac-list th small { display: block; color: var(--mut); font-weight: 500; }
+.vac-list tr.now th { color: var(--vbt); }
+.vac-list tr.past { opacity: .6; }
+.vac-list .vac-act { text-align: right; width: 1%; white-space: nowrap; }
+@media (max-width: 640px) { .vacation-form { grid-template-columns: 1fr; } }

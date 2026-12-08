@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
+import { semDiasDeFerias } from './ferias.js?v=ferias';
 
 export const configured = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY && window.supabase);
 export const db = configured
@@ -31,8 +32,13 @@ export const saveJourney = payload => db.rpc('salvar_jornada', payload).then(che
 export const companySettings = async () => check(await db.rpc('configuracao_do_setor'));
 // Migração 017: regime de DSR, meta de dezembro e feriados da empresa (somente leitura na tela).
 export const scheduleConfig = async () => check(await db.from('config_escala').select('regras,feriados').eq('id', 1).maybeSingle());
-export const saveScheduleBatch = (items, overwrite = false) =>
-  db.rpc('salvar_escala_lote', { p_itens: items, p_sobrescrever: overwrite }).then(check);
+// Dias de férias (migração 026) com Trabalho ou DSR saem do lote antes de enviar: o banco recusaria o lote inteiro.
+export async function saveScheduleBatch(items, overwrite = false) {
+  const { itens, ignorados } = semDiasDeFerias(items);
+  if (!itens.length) return { inseridos: 0, alterados: 0, mantidos: 0, ferias: ignorados.length };
+  const out = check(await db.rpc('salvar_escala_lote', { p_itens: itens, p_sobrescrever: overwrite }));
+  return { ...out, ferias: ignorados.length };
+}
 export const importEmployees = items => db.rpc('importar_funcionarios', { p_itens: items }).then(check);
 // Migração 018: gestores (nome e situação) e vínculo funcionário → gestor.
 export const managers = async () => check(await db.from('gestores').select('id,nome,ativo').order('nome'));
@@ -46,6 +52,10 @@ export const removeWorkHours = id => db.rpc('remover_horario_jornada', { p_id: i
 // Migração 023: padrão de escala (dias da semana de trabalho) por funcionário.
 export const schedulePatterns = () => all('padroes_escala', 'funcionario_id,dias,atualizado_em', q => q.order('funcionario_id'));
 export const saveSchedulePattern = (ids, dias) => db.rpc('salvar_padrao_escala', { p_funcionarios: ids, p_dias: dias }).then(check);
+// Migração 026: férias (início e volta ao trabalho). Gravar apaga os lançamentos dos dias de férias.
+export const vacations = () => all('ferias', 'id,funcionario_id,inicio,retorno,atualizado_em', q => q.order('inicio').order('id'));
+export const saveVacation = (employeeId, start, back) => db.rpc('salvar_ferias', { p_funcionario: employeeId, p_inicio: start, p_retorno: back }).then(check);
+export const removeVacation = id => db.rpc('remover_ferias', { p_id: id }).then(check);
 // Setor do login (perfil_equipes; RLS mostra só as linhas do próprio usuário).
 export const mySectors = async () => check(await db.from('perfil_equipes').select('equipe')).map(row => row.equipe);
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);
