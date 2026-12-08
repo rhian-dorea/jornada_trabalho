@@ -1,11 +1,12 @@
 # Atualizações
 
-## 2026-12-08 — Escalas: troca de T e D com um clique
+## 2026-12-08 — Escalas: janela de lançamento do dia redesenhada
 
-- Na página **Escalas** (visões Mês e Semana), quem lança escala (gestor, administrador e geral) troca a situação clicando na célula, sem abrir janela: **T → D → vazio → T**. Pelo teclado, Enter ou espaço na célula faz o mesmo.
-- Valem as mesmas regras de antes: férias, descanso obrigatório, 7 dias seguidos, domingos seguidos, 5×2 e DSR do ciclo. Se a próxima situação não for permitida, aparece o aviso com o motivo e o clique passa para a seguinte permitida. Se nenhuma for permitida, a célula não muda e o aviso explica por quê.
-- Remover pelo clique não pede confirmação. Funcionário desativado: só administrador e geral corrigem um lançamento que já existe.
-- Clicar no cabeçalho do dia continua abrindo a janela do dia (todos os funcionários). Gerente e funcionário continuam só consultando: o clique na célula abre o detalhe do dia. Sem migração nova.
+- A troca direta por clique na célula foi desfeita: o clique volta a abrir a janela do dia.
+- **Clique na célula (um funcionário):** cartão com nome, cargo e setor, a situação atual e três opções grandes: **T Trabalho**, **D DSR** e **Limpar**. A opção atual fica destacada. Ao salvar, a janela fecha e o foco volta para a célula. Atalhos: **T**, **D** e **Delete**. O botão **Ver todos do dia** abre a lista completa do dia.
+- **Clique no cabeçalho do dia (todos):** cada funcionário tem o grupo T · D · Limpar na mesma linha.
+- Descanso obrigatório, aviso, feriado e férias aparecem em faixas coloridas abaixo do funcionário, com o motivo completo. Funcionário desativado e perfil só de consulta mostram por que as opções estão bloqueadas.
+- Título com a data por extenso. Regras e validações sem mudança. Sem migração nova.
 
 ## 2026-12-08 — Repositório público: segurança e exemplos fictícios
 

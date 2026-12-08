@@ -481,61 +481,46 @@ async function refresh(){
       vacations:vacationRows||[],vacationsInstalled:vacationRows!==null};
     applyBrand();
     $('#bGenerate').hidden=!canGenerate();$('#bPattern').hidden=!canGenerate();$('#bFixed').hidden=$('#bClear').hidden=!canFixDays(role)||!S.schedule?.installed;
-    $('#bVacation').hidden=!S.vacationsInstalled;$('#cycleHint').hidden=!canLaunch();
+    $('#bVacation').hidden=!S.vacationsInstalled;
     render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();if(page==='pattern')patternPage.refreshData();fixedDays.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
   }catch(error){if(seq===loadSeq){setSync('Falha de conexão',true);toast(explain(error));if(!S.emps.length)$('#view').innerHTML='<div class="empty-state" role="alert"><strong>Não foi possível carregar a escala</strong><p>'+esc(explain(error))+'</p><button id="retryLoad">Tentar novamente</button></div>'}}
 }
-async function mutate(action,onError,done=()=>toast('Alteração salva no banco.',true)){
+async function mutate(action,onError){
   if(busy)return;
   busy=true;setSync('Salvando…');
-  try{await action();await refresh();done()}
+  try{await action();await refresh();toast('Alteração salva no banco.',true);return true}
   catch(error){onError?.(error);toast(explain(error));await refresh()}
   finally{busy=false}
 }
-// Motivo que impede lançar a situação v ('T' trabalho, 'F' DSR, 'H' feriado, '' remover) no dia, ou ''.
-function launchBlock(e,date,v){
-  const ferias=vacationOn(e.id,date);
-  if(ferias)return e.name+' está de férias neste dia ('+descreverFerias(ferias)+'). Não é possível lançar Trabalho nem DSR.';
-  if(v==='F'&&(restrictionsOn(e,date).length||st(e.id,date)==='T'&&blockingWarningsOn(e,date).length))
-    return 'O aviso de descanso ou exceção já aparece na escala; não é necessário lançar DSR neste dia.';
-  if(v==='H'){
-    if(!holidayOf(e,date))return 'Feriado não cadastrado para esta data.';
-    return validateMonthlyDsrWork(e,date,W,st)||validateWeeklyDsrWork(e,date,W,st)||validateCycleDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H')||'';
-  }
-  if(v==='T'&&st(e.id,date)!=='T')return check(e,date)||'';
-  return '';
-}
-const saveSt=(e,ds,v,done)=>mutate(()=>saveJourney({p_funcionario:e.id,p_data:ds,p_situacao:v==='F'&&holidayOf(e,fromKey(ds))?'feriado':({T:'trabalho',F:'folga',H:'feriado'})[v]||null,
-  p_versao:S.versions[`${e.id}|${ds}`]??null}),undefined,done);
 async function setSt(id,ds,v){
   if(!canLaunch())return;
   const e=S.emps.find(x=>x.id===id);if(!e)return;
-  const date=fromKey(ds),blocked=launchBlock(e,date,v);
-  if(blocked){toast(blocked);return}
-  if(!v && st(id,date) && !confirm(`Remover o lançamento de ${e.name} em ${ds}?`))return;
-  await saveSt(e,ds,v);
-}
-// Página Escalas: o clique na célula troca a situação na ordem T → D → sem lançamento → T, sem abrir janela.
-// Se a próxima situação não for permitida, aparece o aviso com o motivo e o clique passa para a seguinte permitida.
-const CELL_CYCLE=['T','F',''],CELL_NAME={T:'Trabalho',F:'DSR','':'sem lançamento'};
-async function cycleCell(id,ds){
-  const e=S.byId?.get(id);if(!e||busy)return;
-  const date=fromKey(ds),raw=st(id,date),current=raw==='H'?'F':raw||'';
-  if(current==='V'){toast(e.name+' está de férias neste dia ('+descreverFerias(vacationOn(id,date))+').');return}
-  if(!e.ativo&&!(current&&fixesHistory())){toast(e.name+' está desativado'+(fixesHistory()?'; só é possível corrigir um lançamento já existente.':'. Peça ao administrador para corrigir o lançamento.'));return}
-  const start=CELL_CYCLE.indexOf(current),skipped=[];
-  for(let i=1;i<CELL_CYCLE.length;i++){
-    const v=CELL_CYCLE[(start+i)%CELL_CYCLE.length],reason=launchBlock(e,date,v);
-    if(reason){skipped.push('Não dá para lançar '+CELL_NAME[v]+': '+reason);continue}
-    const refocus=document.activeElement?.matches?.('#view [data-e]');
-    await saveSt(e,ds,v,()=>skipped.length?toast(skipped.join(' · ')+' → ficou '+CELL_NAME[v]+'.'):toast(e.name+' · '+fd(date)+': '+CELL_NAME[v]+'.',true));
-    if(refocus)$('#view [data-e="'+id+'"][data-d="'+ds+'"]')?.focus();
-    return;
+  const date=fromKey(ds);
+  if(vacationOn(id,date)){toast(e.name+' está de férias neste dia ('+descreverFerias(vacationOn(id,date))+'). Não é possível lançar Trabalho nem DSR.');return}
+  if(v==='F'&&(restrictionsOn(e,date).length||st(id,date)==='T'&&blockingWarningsOn(e,date).length)){
+    toast('O aviso de descanso ou exceção já aparece na escala; não é necessário lançar DSR neste dia.');return;
   }
-  toast(skipped.join(' · ')||'Nenhuma alteração possível neste dia.');
+  if(v==='H'){
+    if(!holidayOf(e,date)){toast('Feriado não cadastrado para esta data.');return}
+    const message=validateMonthlyDsrWork(e,date,W,st)||validateWeeklyDsrWork(e,date,W,st)||validateCycleDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H');if(message){toast(message);return}
+  }
+  if(v==='T'&&st(id,date)!=='T'){
+    const message=check(e,date);if(message){toast(message);return}
+  }
+  if(!v && st(id,fromKey(ds)) && !confirm(`Remover o lançamento de ${e.name} em ${ds}?`))return;
+  const saved=await mutate(()=>saveJourney({p_funcionario:id,p_data:ds,p_situacao:v==='F'&&holidayOf(e,date)?'feriado':({T:'trabalho',F:'folga',H:'feriado'})[v]||null,
+    p_versao:S.versions[`${id}|${ds}`]??null}));
+  // Janela de um funcionário (clique na célula): fecha depois de salvar e volta o foco para a célula.
+  if(saved&&$('#ovDay').style.display==='flex'&&$('#dB').dataset.employee===id&&$('#dB').dataset.d===ds){
+    $('#ovDay').style.display='none';($('#view [data-e="'+id+'"][data-d="'+ds+'"]')||modalReturnFocus)?.focus();
+  }
 }
+// Janela do dia: cada funcionário tem o grupo T · D · Limpar e os avisos da regra em destaque logo abaixo.
+const DAY_OPTIONS=[['T','T','Trabalho','Dia de trabalho','seg-t'],['F','D','DSR','Descanso semanal','seg-d'],['','—','Limpar','Sem lançamento','seg-x']];
+const dayNote=(kind,icon,title,text)=>'<div class="dr-note '+kind+'"><i aria-hidden="true">'+icon+'</i><span><b>'+esc(title)+'</b>'+(text?' '+esc(text):'')+'</span></div>';
+const longDate=d=>{const s=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});return s.charAt(0).toUpperCase()+s.slice(1)};
 function renderDayRows(ds){
   if(!ds)return;
   const d=fromKey(ds),query=$('#dSearch').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR'),filter=$('#dFilter').value,selectedId=$('#dB').dataset.employee;
@@ -554,10 +539,18 @@ function renderDayRows(ds){
     const noOff=reasons.length>0||blockingWarnings.length>0;
     const meta=[e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · ');
     const holidayReasons=holidayOf(e,d)?restReasonsOn(e,d):[];
-    const holidayNote=holidayReasons.length?'<small class="rule-note">Feriado · 0 DSR · '+esc(holidayReasons.map(r=>r.short).join(' · '))+'</small>':'';
-    const restriction=reasons.length?'<small class="rule-note">⛔ Descanso obrigatório: '+esc(reasons.map(r=>r.message).join(' · '))+'</small>':'';
-    const warning=warnings.length?'<small class="rule-warning">⚠ Aviso: '+esc(warnings.map(r=>r.message).join(' · '))+'</small>':'';
-    return '<div class="dr"><div class="person"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(meta)+'</small>'+restriction+warning+holidayNote+'</span></div><span class="status-pill '+o.c+'">'+o.t+'</span><div class="b"><button class="'+(c==='T'?'on':'')+'" data-s="T" data-e="'+e.id+'"'+(bl?' title="'+esc(bl)+'"':'')+(bl||!can?' disabled':'')+'>Trabalho</button><button class="'+(c==='F'||c==='H'?'onf':'')+'" data-s="F" data-e="'+e.id+'"'+(noOff?' title="Aviso já exibido na escala; DSR indisponível neste dia"':'')+(!can||noOff?' disabled':'')+'>'+'DSR'+'</button>'+'<button class="clear" data-s="" data-e="'+e.id+'"'+(!c||!can||c==='V'?' disabled':'')+'>Remover</button></div></div>';
+    const state={T:{on:c==='T',off:Boolean(bl)||!can,why:bl},F:{on:c==='F'||c==='H',off:!can||noOff,why:noOff?'Aviso já exibido na escala; DSR indisponível neste dia':''},'':{on:false,off:!c||!can||c==='V',why:''}};
+    const options=DAY_OPTIONS.map(([s,letter,label,hint,css])=>{const x=state[s];
+      return '<button type="button" class="seg-opt '+css+(x.on?' on':'')+'" data-s="'+s+'" data-e="'+e.id+'" aria-pressed="'+x.on+'"'+(x.why?' title="'+esc(x.why)+'"':'')+(x.off?' disabled':'')+'><i aria-hidden="true">'+letter+'</i><span><b>'+label+'</b><small>'+hint+'</small></span></button>'}).join('');
+    const notes=[
+      c==='V'?dayNote('vac','F','Férias.',o.detail):'',
+      reasons.length?dayNote('danger','⛔','Descanso obrigatório:',reasons.map(r=>r.message).join(' · ')):'',
+      warnings.length?dayNote('warn','⚠','Aviso:',warnings.map(r=>r.message).join(' · ')):'',
+      holidayReasons.length?dayNote('holiday','◆','Feriado · não soma DSR:',holidayReasons.map(r=>r.short).join(' · ')):'',
+      !canLaunch()?dayNote('muted','i','Somente consulta.','Seu perfil não altera escalas.'):
+        !can&&c!=='V'?dayNote('muted','i','Funcionário desativado.',fixesHistory()?'Só é possível corrigir um lançamento já existente.':'Somente o administrador ou o geral corrige lançamentos.'):''
+    ].join('');
+    return '<div class="dr"><div class="person"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(meta)+'</small></span></div><span class="status-pill '+o.c+'">'+o.t+'</span><div class="seg" role="group" aria-label="'+esc('Situação de '+e.name)+'">'+options+'</div>'+(notes?'<div class="dr-notes">'+notes+'</div>':'')+'</div>';
   }).join(''):'<div class="empty">Nenhum funcionário encontrado para este filtro.</div>';
 }
 function openDay(ds,selectedId){
@@ -567,13 +560,15 @@ function openDay(ds,selectedId){
   if(newDay){$('#dSearch').value='';$('#dFilter').value='all'}
   const d=fromKey(ds),emps=dayPeople(visibleOn(d),selectedId),selectedEmployee=emps[0];
   $('#ovDay').classList.toggle('single-employee',Boolean(selectedId));
-  $('#dT').textContent=(selectedId&&selectedEmployee?selectedEmployee.name+' · ':'')+WD[d.getDay()]+', '+fd(d);
+  $('#dEyebrow').textContent=selectedId?'Lançamento do dia':'Lançamentos do dia';
+  $('#dT').textContent=longDate(d);
+  $('#dAll').hidden=!selectedId;$('#dKeys').hidden=!selectedId||!canLaunch();
   const working=emps.filter(e=>st(e.id,d)==='T').length,off=emps.filter(e=>st(e.id,d)==='F').length,blocked=emps.filter(e=>restrictionsOn(e,d).length).length;
   const closed=emps.filter(e=>st(e.id,d)==='H').length,vacationCount=emps.filter(e=>st(e.id,d)==='V').length;
   const warnings=emps.filter(e=>st(e.id,d)==='T'&&warningsOn(e,d).length).length;
   $('#dSummary').innerHTML=(closed?'<span class="summary-holiday">'+closed+' em feriado não trabalhado</span>':'')+'<span class="summary-work">'+working+' trabalhando</span><span class="summary-off">'+off+' de DSR</span>'+(vacationCount?'<span class="summary-vacation">'+vacationCount+' de férias</span>':'')+'<span>'+ (emps.length-working-off-blocked-closed-vacationCount)+' sem lançamento</span>'+(blocked?'<span class="summary-blocked">'+blocked+' descanso'+(blocked===1?'':'s')+' necessário'+(blocked===1?'':'s')+'</span>':'')+(warnings?'<span class="summary-warning">'+warnings+' aviso'+(warnings===1?'':'s')+' de exceção</span>':'');
   $('#dB').dataset.d=ds;$('#dB').dataset.employee=selectedId||'';renderDayRows(ds);$('#ovDay').style.display='flex';
-  if(opening){const selected=selectedId?$('#dB [data-e="'+selectedId+'"][data-s="T"]:not(:disabled)')||$('#dB [data-e="'+selectedId+'"][data-s="F"]:not(:disabled)'):null;(selected||$('#dSearch')).focus()}
+  if(opening){const selected=selectedId?$('#dB .seg-opt.on:not(:disabled)')||$('#dB .seg-opt:not(:disabled)')||$('#dAll'):null;(selected||$('#dSearch')).focus()}
 }
 // Lançar Trabalho/Folga: gestor, administrador e geral (022); o banco confere o acesso a cada funcionário.
 const canLaunch=()=>['gestor','administrador','geral'].includes(role);
@@ -709,18 +704,24 @@ $('#view').addEventListener('click',ev=>{
   const act=ev.target.closest('[data-act]');
   if(act){if(act.dataset.act==='view')openView(act.dataset.day);else openDay(act.dataset.day);return}
   const c=ev.target.closest('[data-e]'),dy=ev.target.closest('[data-day]');
-  if(c){if(canLaunch())cycleCell(c.dataset.e,c.dataset.d);else openDay(c.dataset.d,c.dataset.e)}
+  if(c)openDay(c.dataset.d,c.dataset.e);
   else if(dy)openDay(dy.dataset.day);
 });
 $('#view').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[data-day],[data-e]')){ev.preventDefault();ev.target.click()}});
 $('#dB').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(b&&!b.disabled)setSt(b.dataset.e,$('#dB').dataset.d,b.dataset.s)});
 $('#dSearch').addEventListener('input',()=>renderDayRows($('#dB').dataset.d));
+$('#dAll').onclick=()=>{const back=modalReturnFocus;openDay($('#dB').dataset.d);modalReturnFocus=back;$('#dSearch').focus()};
 $('#dFilter').addEventListener('change',()=>renderDayRows($('#dB').dataset.d));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.close).style.display='none';modalReturnFocus?.focus()});
 document.addEventListener('keydown',ev=>{
   const open=['ovDay','ovView','ovFixed','ovGroup','ovVacation'].find(id=>$('#'+id).style.display==='flex');
   if(!open)return;
   if(ev.key==='Escape'){$('#'+open).style.display='none';modalReturnFocus?.focus();return}
+  // Atalhos na janela de um funcionário: T = Trabalho, D = DSR, Delete = Limpar.
+  if(open==='ovDay'&&$('#ovDay').classList.contains('single-employee')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.target.matches('input,select,textarea')){
+    const s=({t:'T',d:'F',delete:''})[ev.key.toLowerCase()];
+    if(s!==undefined){ev.preventDefault();$('#dB .seg-opt[data-s="'+s+'"]:not(:disabled)')?.click();return}
+  }
   if(ev.key!=='Tab')return;
   const items=[...$('#'+open).querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')].filter(x=>x.offsetParent!==null);
   if(!items.length)return;
