@@ -21,7 +21,8 @@ export function cycleDays(cycle) {
 
 // Cores das células (fundo, texto): mesmas situações da Tabela do ciclo. Qualquer outro texto na
 // coluna do dia é o motivo de um descanso obrigatório (ex.: "7º dia seguido") e sai em vermelho.
-export const CODE_TONES = Object.freeze({ T: ['DCFCE7', '166534'], F: ['DBEAFE', '1E3A8A'], FE: ['FEF3C7', '92400E'] });
+// T (trabalho) azul e F (folga) verde, como na escala do site.
+export const CODE_TONES = Object.freeze({ T: ['DBEAFE', '1E3A8A'], F: ['DCFCE7', '166534'], FE: ['FEF3C7', '92400E'] });
 const REST_TONE = ['FEE2E2', 'B91C1C'];
 const STATUS_TONES = Object.freeze({ 'Em dia': ['DCFCE7', '166534'], Pendente: ['FEF3C7', '92400E'] });
 const ACTIVE_TONES = Object.freeze({ Ativo: ['DCFCE7', '166534'], Desativado: ['F1F5F9', '64748B'] });
