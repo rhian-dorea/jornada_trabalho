@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=municipio">
+<link rel="stylesheet" href="./css/style.css?v=fixos-limpar-filtros">
 </head>
 <body>
 <header>
@@ -112,7 +112,7 @@
 
 <div class="ov" id="ovFixed"><div class="box fixed-box" role="dialog" aria-modal="true" aria-labelledby="fxT"><div class="modal-heading"><div><span class="eyebrow">Escalas</span><h2 id="fxT">Dias fixos de trabalho</h2></div><button class="icon-button" data-close="ovFixed" aria-label="Fechar">×</button></div>
 <p id="fxIntro"></p>
-<div class="employee-filters hours-filters hours-filters-3"><div><label for="fxSearch">Nome</label><input id="fxSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="fxRole">Função</label><select id="fxRole"></select></div><div><label for="fxSector">Setor</label><select id="fxSector"></select></div><div><label for="fxManager">Gestor</label><select id="fxManager"></select></div><div class="hours-bulk"><label class="gen-check"><input type="checkbox" id="fxAll"> Selecionar todos os exibidos</label><span id="fxSelCount" class="hours-sel"></span></div></div>
+<div class="employee-filters hours-filters hours-filters-3"><div><label for="fxSearch">Nome</label><input id="fxSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="fxRole">Função</label><select id="fxRole"></select></div><div><label for="fxSector">Setor</label><select id="fxSector"></select></div><div><label for="fxManager">Gestor</label><select id="fxManager"></select></div><div class="hours-bulk"><label class="gen-check"><input type="checkbox" id="fxAll"> Selecionar todos os exibidos</label><span id="fxSelCount" class="hours-sel"></span><button type="button" id="fxClearFilters" class="clear-filters" hidden>Limpar filtros</button></div></div>
 <div id="fxList" class="hours-list fixed-list" role="region" aria-label="Funcionários" tabindex="0"></div>
 <div id="fxFixedOnly">
 <div class="fixed-kind"><div class="fixed-kind-opts" role="radiogroup" aria-label="Tipo de dias fixos"><label class="gen-check"><input type="radio" name="fxKind" value="week" checked> Mesma semana sempre</label><label class="gen-check"><input type="radio" name="fxKind" value="cycle"> Ciclo inteiro (dia 16 ao dia 15)</label></div><div class="fixed-count"><label for="fxCount">Ciclos para frente</label><select id="fxCount"></select></div></div>
@@ -135,6 +135,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=calendario-domingo"></script>
+<script type="module" src="./js/app.js?v=fixos-limpar-filtros"></script>
 </body>
 </html>
