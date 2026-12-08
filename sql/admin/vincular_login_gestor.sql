@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Liga o e-mail (login) de cada gestor ao cadastro dele.
 -- Execute após a 018 e a importação da planilha (importar_gestores.sql).
 --

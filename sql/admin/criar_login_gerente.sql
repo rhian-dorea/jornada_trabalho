@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Cadastra um login como gerente, ou passa um login existente para gerente. Execute após a 020.
 --
 -- O gerente vê funcionários, escalas e análise de DSR de todos os setores e de todos os gestores,

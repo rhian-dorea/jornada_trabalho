@@ -631,7 +631,7 @@ td.h { background: var(--fb); }
 @media (max-width: 1000px) { .gen-controls, .gen-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .gen-controls, .gen-filters { grid-template-columns: 1fr; } .gen-grid .nm { min-width: 150px; } }
 
-/* Identidade R2 Telecom: degradê azul-escuro, logos Claro e R2 e destaque vermelho. */
+/* Identidade R2 Telecom: degradê azul-escuro, logos da empresa e destaque vermelho. */
 :root { --r2-red: #e30613; --r2-deep: #050f2b; --r2-navy: #0a2257; --r2-blue: #14408c; }
 html { background-color: var(--r2-deep); }
 body {
@@ -1169,3 +1169,7 @@ td.v { cursor: not-allowed; }
 .vac-list tr.past { opacity: .6; }
 .vac-list .vac-act { text-align: right; width: 1%; white-space: nowrap; }
 @media (max-width: 640px) { .vacation-form { grid-template-columns: 1fr; } }
+
+/* Tela de login: aberta ao carregar (o app.js esconde depois de entrar). Sem estilo inline no HTML por causa da CSP. */
+#ovLogin { display: flex; }
+.login-actions { display: flex; gap: 8px; margin-top: 14px; }

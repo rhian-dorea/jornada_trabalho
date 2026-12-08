@@ -84,7 +84,7 @@ test('semana da transição conta só os dias a partir de 16/12', () => {
 
 test('feriados da empresa (estaduais e municipais) entram no calendário e não contam como DSR', () => {
   assert.equal(holidayFor(date(2027, 7, 2)), null);
-  setCompanyHolidays([{ data: '2027-07-02', nome: 'Independência da Bahia' }, { data: 'inválida', nome: 'x' }]);
+  setCompanyHolidays([{ data: '2027-07-02', nome: 'Feriado estadual' }, { data: 'inválida', nome: 'x' }]);
   try {
     assert.equal(holidayFor(date(2027, 7, 2)).abrangencia, 'Empresa');
     const map = new Map([[k(date(2027, 7, 2)), 'F']]);
@@ -122,23 +122,23 @@ test('módulos com estado são importados sempre pelo mesmo endereço', () => {
 });
 
 test('feriado municipal vale só para quem trabalha no município', () => {
-  setCompanyHolidays([{ data: '2027-04-06', nome: 'Feriado de Feira', municipio: 'Feira de Santana' }, { data: '2027-07-02', nome: 'Independência da Bahia' }]);
+  setCompanyHolidays([{ data: '2027-04-06', nome: 'Feriado da Cidade B', municipio: 'Cidade B' }, { data: '2027-07-02', nome: 'Feriado estadual' }]);
   try {
-    const feira = { id: 'f', name: 'Feira', sex: 'M', municipio: 'FEIRA DE SANTANA' }, itabuna = { id: 'i', name: 'Itabuna', sex: 'M', municipio: 'ITABUNA' };
+    const cidadeB = { id: 'f', name: 'Cidade B', sex: 'M', municipio: 'CIDADE B' }, cidadeE = { id: 'i', name: 'Cidade E', sex: 'M', municipio: 'CIDADE E' };
     const day = date(2027, 4, 6);
     assert.equal(holidayFor(day), null);
-    assert.equal(holidayOf(feira, day).abrangencia, 'Municipal');
-    assert.equal(holidayOf(itabuna, day), null);
-    assert.ok(holidayOf(itabuna, date(2027, 7, 2)) && holidayOf(feira, date(2027, 7, 2)));
+    assert.equal(holidayOf(cidadeB, day).abrangencia, 'Municipal');
+    assert.equal(holidayOf(cidadeE, day), null);
+    assert.ok(holidayOf(cidadeE, date(2027, 7, 2)) && holidayOf(cidadeB, date(2027, 7, 2)));
     // Folga no feriado municipal não conta como DSR para quem é de lá; para os outros conta.
     const map = new Map([[k(day), 'F']]);
-    assert.equal(weeklyDsr(feira, day, reader(map), () => []).granted, 0);
-    assert.equal(weeklyDsr(itabuna, day, reader(map), () => []).granted, 1);
-    // Semana com feriado municipal: quem é de Feira tem um dia livre a menos para DSR.
-    // Semana de 05 a 11/04/2027: trabalho seg, qua, qui e sex; o sábado deixaria Feira com 1 dia livre (o feriado não conta).
+    assert.equal(weeklyDsr(cidadeB, day, reader(map), () => []).granted, 0);
+    assert.equal(weeklyDsr(cidadeE, day, reader(map), () => []).granted, 1);
+    // Semana com feriado municipal: quem é de Cidade B tem um dia livre a menos para DSR.
+    // Semana de 05 a 11/04/2027: trabalho seg, qua, qui e sex; o sábado deixaria Cidade B com 1 dia livre (o feriado não conta).
     const work = new Map([5, 7, 8, 9].map(d => [k(date(2027, 4, d)), 'T']));
-    assert.match(validateWeeklyDsrWork(feira, date(2027, 4, 10), working(work), reader(work)), /2 DSR/);
-    assert.equal(validateWeeklyDsrWork(itabuna, date(2027, 4, 10), working(work), reader(work)), '');
+    assert.match(validateWeeklyDsrWork(cidadeB, date(2027, 4, 10), working(work), reader(work)), /2 DSR/);
+    assert.equal(validateWeeklyDsrWork(cidadeE, date(2027, 4, 10), working(work), reader(work)), '');
   } finally { setCompanyHolidays([]); }
 });
 

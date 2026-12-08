@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Quais migrações já estão aplicadas neste banco? (013 a 025) Só lê dados. Cole no SQL Editor e clique em Run.
 -- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
 select

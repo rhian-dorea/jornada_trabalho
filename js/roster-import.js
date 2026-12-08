@@ -1,5 +1,5 @@
-// Leitura da planilha de ativos (.xlsx/.xls), no formato "ATIVOS CLARO BAHIA":
-//   Acesso | Nome | Função | Centro-de-custo | SETOR | Municipio   (aba "ATIVOS R2T ITABUNA")
+// Leitura da planilha de ativos (.xlsx/.xls), no formato "ATIVOS":
+//   Acesso | Nome | Função | Centro-de-custo | SETOR | Municipio   (aba "ATIVOS FILIAL A")
 // Só nome, sexo, função, setor, matrícula (Acesso) e município são usados. Colunas como CPF e RG
 // são ignoradas e nunca saem do navegador.
 const norm = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -17,7 +17,7 @@ const ALIASES = {
 };
 export const REQUIRED_COLUMNS = ['nome', 'sexo'];
 
-// O setor gravado é o SETOR da planilha, como está (ex.: "CLARO GPON INSTALAÇÃO EUNAPOLIS - HOME CONNECT").
+// O setor gravado é o SETOR da planilha, como está (ex.: "CLIENTE A INSTALAÇÃO CIDADE A - RESIDENCIAL").
 // Um prefixo de filial só entra se for digitado na tela de importação (campo opcional).
 
 export function normalizeSex(value) {

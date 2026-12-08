@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Execute após a 015. Passa um login existente para o perfil geral:
 -- consulta todos os setores e cadastra funcionários em qualquer um (com a 016); não lança escala.
 -- O vínculo com o setor antigo é removido e aparece em setor_removido.

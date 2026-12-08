@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Execute após a 015. Crie antes a conta em Authentication → Users → Add user.
 -- Login geral: consulta todos os setores e cadastra funcionários em qualquer um (com a 016).
 -- Não lança escala. Não tem setor.

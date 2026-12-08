@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Execute após a 014. Crie antes a conta em Authentication → Users → Add user.
 -- Preencha e-mail, nome, perfil e setor. Perfis: 'administrador' | 'gestor' | 'funcionario'.
 -- Sem a migração 006, use 'visualizacao' no lugar de 'funcionario'.

@@ -6,7 +6,7 @@ import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, cycleDays, cycleL
 const date = (y, m, d) => new Date(y, m - 1, d);
 const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const cycle = { start: date(2026, 12, 16), end: date(2027, 1, 15) };
-const ana = { id: 'a', name: 'Ana Souza', sex: 'F', matricula: '0123', role: 'Despachante', equipe: 'SETOR A', municipio: 'ITABUNA', gestor: 'GESTOR 1', ativo: true };
+const ana = { id: 'a', name: 'Ana Souza', sex: 'F', matricula: '0123', role: 'Despachante', equipe: 'SETOR A', municipio: 'CIDADE E', gestor: 'GESTOR 1', ativo: true };
 const beto = { id: 'b', name: 'Beto Lima', sex: 'M', matricula: '', role: 'Analista', equipe: 'SETOR A', municipio: '', gestor: '', ativo: false };
 const headersOf = sheet => sheet.columns.map(c => c.header);
 const assertShape = sheet => {
@@ -34,8 +34,8 @@ test('escala do ciclo: matrícula, funcionário, sexo, setor, gestor, ciclo, dia
   const h = headersOf(sheet);
   const first = 6;                          // primeira coluna de dia
   assert.deepEqual(h.slice(0, first), ['Matrícula', 'Funcionário', 'Sexo', 'Setor', 'Gestor', 'Ciclo']);
-  assert.equal(h[first], 'Q 16/12');        // 16/12/2026 é quarta-feira
-  assert.equal(h[first + 30], 'S 15/01');   // 15/01/2027 é sexta-feira
+  assert.equal(h[first], 'Q 16/12');        // 16/12/2026 é quarta-cidadeB
+  assert.equal(h[first + 30], 'S 15/01');   // 15/01/2027 é sexta-cidadeB
   assert.deepEqual(h.slice(-3), ['DSR ciclo', 'Mínimo DSR', 'Faltam']);
   const [a, b] = sheet.rows;
   assert.deepEqual(a.slice(0, first), ['0123', 'Ana Souza', 'F', 'SETOR A', 'GESTOR 1', '16/12/2026 a 15/01/2027']);
@@ -68,7 +68,7 @@ test('resumo de DSR: uma linha por pessoa e abas com as datas de DSR e os feriad
   }];
   const [summary, dates, holidays] = dsrSummarySheets({ cycle, entries, motiveAt: (_e, d) => d.getDate() === 20 ? '7º dia seguido' : '' });
   [summary, dates, holidays].forEach(assertShape);
-  assert.deepEqual(summary.rows[0], ['0123', 'Ana Souza', 'F', 'Despachante', 'SETOR A', 'ITABUNA', 'GESTOR 1', '16/12/2026 a 15/01/2027', 20, 11, 9, '9 no ciclo', 0, 2, 'Em dia', 1]);
+  assert.deepEqual(summary.rows[0], ['0123', 'Ana Souza', 'F', 'Despachante', 'SETOR A', 'CIDADE E', 'GESTOR 1', '16/12/2026 a 15/01/2027', 20, 11, 9, '9 no ciclo', 0, 2, 'Em dia', 1]);
   assert.equal(dates.rows.length, 2);
   assert.equal(dates.rows[0][4], 'DSR marcado');
   assert.equal(dates.rows[1][4], '7º dia seguido');

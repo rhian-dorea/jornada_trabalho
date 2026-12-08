@@ -101,7 +101,7 @@ begin
 
   -- Feriados da empresa.
   if public.eh_feriado_escala(date '2027-07-02') then raise exception 'Falha: 2/7 sem cadastro'; end if;
-  update public.config_escala set feriados = '[{"data":"2027-07-02","nome":"Independência da Bahia"}]';
+  update public.config_escala set feriados = '[{"data":"2027-07-02","nome":"Feriado estadual"}]';
   if not public.eh_feriado_escala(date '2027-07-02') then raise exception 'Falha: feriado da empresa ignorado'; end if;
   begin
     update public.config_escala set feriados = '[{"data":"02/07/2027","nome":"x"}]';
@@ -119,9 +119,9 @@ begin
 
   -- Feriado municipal: vale só para quem trabalha no município (comparação sem acento/maiúsculas).
   insert into public.funcionarios(id,equipe,ativo,sexo,cargo,municipio) values
-    ('f0000000-0000-4000-8000-000000000006','A',true,'M','X','Feira de Santana'),
-    ('f0000000-0000-4000-8000-000000000007','A',true,'M','X','ITABUNA');
-  update public.config_escala set feriados = feriados || '[{"data":"2027-04-06","nome":"Feriado de Feira","municipio":"FEIRA DE SANTANA"}]';
+    ('f0000000-0000-4000-8000-000000000006','A',true,'M','X','Cidade B'),
+    ('f0000000-0000-4000-8000-000000000007','A',true,'M','X','CIDADE E');
+  update public.config_escala set feriados = feriados || '[{"data":"2027-04-06","nome":"Feriado da Cidade B","municipio":"CIDADE B"}]';
   if not public.eh_feriado_funcionario('f0000000-0000-4000-8000-000000000006', date '2027-04-06')
      or public.eh_feriado_funcionario('f0000000-0000-4000-8000-000000000007', date '2027-04-06')
      or public.eh_feriado_escala(date '2027-04-06') then
@@ -130,7 +130,7 @@ begin
   if not public.eh_feriado_funcionario('f0000000-0000-4000-8000-000000000007', date '2027-07-02') then
     raise exception 'Falha: feriado estadual deveria valer para todos';
   end if;
-  -- Semana 05–11/04/2027 com trabalho seg, qua, qui e sex: o sábado bloqueia só quem é de Feira.
+  -- Semana 05–11/04/2027 com trabalho seg, qua, qui e sex: o sábado bloqueia só quem é de Cidade B.
   perform public.salvar_jornada(f, d, 'trabalho', null)
     from unnest(array['f0000000-0000-4000-8000-000000000006'::uuid,'f0000000-0000-4000-8000-000000000007'::uuid]) f,
          unnest(array[date '2027-04-05',date '2027-04-07',date '2027-04-08',date '2027-04-09']) d;
@@ -145,15 +145,15 @@ begin
   exception when check_violation then null; end;
 
   -- Importação de funcionários: insere, atualiza pela matrícula e recusa sexo ausente.
-  v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Instaladora","equipe":"ITB · REDE","matricula":"900","municipio":"ILHEUS"},{"nome":"Bruno Teste","sexo":"M","cargo":"Técnico","equipe":"ITB · REDE"}]');
+  v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Instaladora","equipe":"FA · REDE","matricula":"900","municipio":"CIDADE C"},{"nome":"Bruno Teste","sexo":"M","cargo":"Técnico","equipe":"FA · REDE"}]');
   if (v_res->>'inseridos')::integer <> 2 then raise exception 'Falha: importação inseriu %', v_res; end if;
-  if (select municipio from public.funcionarios where matricula='900') <> 'ILHEUS' then raise exception 'Falha: importação não gravou o município'; end if;
-  v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Supervisora","equipe":"PGU · REDE","matricula":"900"}]');
-  if (v_res->>'atualizados')::integer <> 1 or (select equipe from public.funcionarios where matricula='900')<>'PGU · REDE' then
+  if (select municipio from public.funcionarios where matricula='900') <> 'CIDADE C' then raise exception 'Falha: importação não gravou o município'; end if;
+  v_res := public.importar_funcionarios('[{"nome":"Ana Teste","sexo":"F","cargo":"Supervisora","equipe":"FB · REDE","matricula":"900"}]');
+  if (v_res->>'atualizados')::integer <> 1 or (select equipe from public.funcionarios where matricula='900')<>'FB · REDE' then
     raise exception 'Falha: importação não atualizou pela matrícula';
   end if;
   begin
-    perform public.importar_funcionarios('[{"nome":"Sem Sexo","sexo":"","cargo":"X","equipe":"ITB · REDE"}]');
+    perform public.importar_funcionarios('[{"nome":"Sem Sexo","sexo":"","cargo":"X","equipe":"FA · REDE"}]');
     raise exception 'Falha: importou sem sexo';
   exception when invalid_parameter_value then null; end;
 end $$;

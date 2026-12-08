@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Gestores, login ligado e quantidade de funcionários ativos. Só lê dados.
 -- A linha "(sem gestor)" conta os funcionários ativos sem gestor: nenhum login de gestor os vê.
 -- Para ver quem são, use funcionarios_sem_gestor.sql.

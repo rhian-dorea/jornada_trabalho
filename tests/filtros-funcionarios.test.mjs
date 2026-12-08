@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { filtrarFuncionarios, opcoesCampo, SEM } from '../js/filtros-funcionarios.js';
 
 const emps = [
-  { id: 'a', name: 'Ana Souza', matricula: '4001', role: 'Instalador', equipe: 'CLARO GPON ITABUNA', gestor: 'DIEGO' },
-  { id: 'b', name: 'Bruno Lima', matricula: '4002', role: 'Supervisor', equipe: 'CLARO GPON ITABUNA', gestor: '' },
-  { id: 'c', name: 'Caio Prado', matricula: '4003', role: 'Instalador', equipe: 'FIBRASIL MANUT', gestor: 'DIEGO' },
-  { id: 'd', name: 'Débora', matricula: null, role: '', equipe: '', gestor: 'VANESSA' }
+  { id: 'a', name: 'Ana Souza', matricula: '4001', role: 'Instalador', equipe: 'CLIENTE A CIDADE E', gestor: 'GESTOR 2' },
+  { id: 'b', name: 'Bruno Lima', matricula: '4002', role: 'Supervisor', equipe: 'CLIENTE A CIDADE E', gestor: '' },
+  { id: 'c', name: 'Caio Prado', matricula: '4003', role: 'Instalador', equipe: 'CLIENTE B MANUT', gestor: 'GESTOR 2' },
+  { id: 'd', name: 'Débora', matricula: null, role: '', equipe: '', gestor: 'GESTOR 3' }
 ];
 const ids = list => list.map(e => e.id).join('');
 const opts = (filtros, key) => { const o = opcoesCampo(emps, filtros, key); return o.valores.map(x => x.valor + ':' + x.n).join(',') + (o.vazios ? ',sem:' + o.vazios : '') + ' /' + o.total; };
@@ -19,27 +19,27 @@ test('filtros: nome ou matrícula, função, setor e gestor, combináveis', () =
   assert.equal(ids(filtrarFuncionarios(emps, { name: 'gpon' })), '');             // setor não entra na busca por nome
   assert.equal(ids(filtrarFuncionarios(emps, { role: 'Instalador' })), 'ac');
   assert.equal(ids(filtrarFuncionarios(emps, { role: SEM })), 'd');
-  assert.equal(ids(filtrarFuncionarios(emps, { sector: 'CLARO GPON ITABUNA' })), 'ab');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: 'CLIENTE A CIDADE E' })), 'ab');
   assert.equal(ids(filtrarFuncionarios(emps, { sector: SEM })), 'd');
   assert.equal(ids(filtrarFuncionarios(emps, { manager: SEM })), 'b');
-  assert.equal(ids(filtrarFuncionarios(emps, { role: 'Instalador', sector: 'CLARO GPON ITABUNA', manager: 'DIEGO' })), 'a');
+  assert.equal(ids(filtrarFuncionarios(emps, { role: 'Instalador', sector: 'CLIENTE A CIDADE E', manager: 'GESTOR 2' })), 'a');
 });
 
 test('filtros se ajustam: cada lista mostra só o que existe com os outros filtros, com a quantidade', () => {
   assert.equal(opts({}, 'role'), 'Instalador:2,Supervisor:1,sem:1 /4');
   // Setor escolhido: função e gestor só daquele setor.
-  const setor = { sector: 'CLARO GPON ITABUNA' };
+  const setor = { sector: 'CLIENTE A CIDADE E' };
   assert.equal(opts(setor, 'role'), 'Instalador:1,Supervisor:1 /2');
-  assert.equal(opts(setor, 'manager'), 'DIEGO:1,sem:1 /2');
+  assert.equal(opts(setor, 'manager'), 'GESTOR 2:1,sem:1 /2');
   // A lista do próprio setor não se restringe pela escolha dele (dá para trocar de setor).
-  assert.equal(opts(setor, 'sector'), 'CLARO GPON ITABUNA:2,FIBRASIL MANUT:1,sem:1 /4');
+  assert.equal(opts(setor, 'sector'), 'CLIENTE A CIDADE E:2,CLIENTE B MANUT:1,sem:1 /4');
   // Função escolhida: setores e gestores de quem tem essa função.
-  assert.equal(opts({ role: 'Instalador' }, 'sector'), 'CLARO GPON ITABUNA:1,FIBRASIL MANUT:1 /2');
-  assert.equal(opts({ role: 'Instalador' }, 'manager'), 'DIEGO:2 /2');
+  assert.equal(opts({ role: 'Instalador' }, 'sector'), 'CLIENTE A CIDADE E:1,CLIENTE B MANUT:1 /2');
+  assert.equal(opts({ role: 'Instalador' }, 'manager'), 'GESTOR 2:2 /2');
   // Nome também restringe as opções.
-  assert.equal(opts({ name: 'caio' }, 'sector'), 'FIBRASIL MANUT:1 /1');
+  assert.equal(opts({ name: 'caio' }, 'sector'), 'CLIENTE B MANUT:1 /1');
   // A escolha atual continua na lista mesmo sem ninguém com os outros filtros.
-  assert.equal(opts({ role: 'Supervisor', manager: 'VANESSA' }, 'manager'), 'VANESSA:0,sem:1 /1');
+  assert.equal(opts({ role: 'Supervisor', manager: 'GESTOR 3' }, 'manager'), 'GESTOR 3:0,sem:1 /1');
 });
 
 test('Jornada e Padrão usam os mesmos filtros: nome, função, setor e gestor (marcar 1 ou mais)', () => {
@@ -53,15 +53,15 @@ test('Jornada e Padrão usam os mesmos filtros: nome, função, setor e gestor (
 
 test('marcar 1 ou mais: cada filtro aceita várias opções (vazio = todos) e o funcionário vira filtro', () => {
   assert.equal(ids(filtrarFuncionarios(emps, { sector: [] })), 'abcd');
-  assert.equal(ids(filtrarFuncionarios(emps, { sector: ['CLARO GPON ITABUNA', 'FIBRASIL MANUT'] })), 'abc');
-  assert.equal(ids(filtrarFuncionarios(emps, { sector: ['FIBRASIL MANUT', SEM] })), 'cd');
-  assert.equal(ids(filtrarFuncionarios(emps, { employee: ['a', 'd'], manager: ['DIEGO'] })), 'a');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: ['CLIENTE A CIDADE E', 'CLIENTE B MANUT'] })), 'abc');
+  assert.equal(ids(filtrarFuncionarios(emps, { sector: ['CLIENTE B MANUT', SEM] })), 'cd');
+  assert.equal(ids(filtrarFuncionarios(emps, { employee: ['a', 'd'], manager: ['GESTOR 2'] })), 'a');
   // Funcionários listados pelo nome, só os que passam nos outros filtros.
-  const pessoas = opcoesCampo(emps, { sector: ['CLARO GPON ITABUNA'] }, 'employee');
+  const pessoas = opcoesCampo(emps, { sector: ['CLIENTE A CIDADE E'] }, 'employee');
   assert.deepEqual(pessoas.valores.map(o => o.label), ['Ana Souza', 'Bruno Lima']);
   // Funcionários escolhidos restringem as outras listas; a escolha continua na lista mesmo fora dos outros filtros.
-  assert.equal(opts({ employee: ['a', 'c'] }, 'sector'), 'CLARO GPON ITABUNA:1,FIBRASIL MANUT:1 /2');
-  assert.deepEqual(opcoesCampo(emps, { employee: ['c'], sector: ['CLARO GPON ITABUNA'] }, 'employee').valores.map(o => o.label + ':' + o.n), ['Ana Souza:1', 'Bruno Lima:1', 'Caio Prado:0']);
+  assert.equal(opts({ employee: ['a', 'c'] }, 'sector'), 'CLIENTE A CIDADE E:1,CLIENTE B MANUT:1 /2');
+  assert.deepEqual(opcoesCampo(emps, { employee: ['c'], sector: ['CLIENTE A CIDADE E'] }, 'employee').valores.map(o => o.label + ':' + o.n), ['Ana Souza:1', 'Bruno Lima:1', 'Caio Prado:0']);
   assert.equal(opts({ role: ['Instalador', SEM] }, 'role'), 'Instalador:2,Supervisor:1,sem:1 /4');
 });
 
@@ -75,11 +75,11 @@ test('Gerar escala: filtros de funcionário, função, setor e gestor (marcar 1 
 });
 
 test('Gerar escala: filtro por cidade (município do cadastro), com "Sem município"', () => {
-  const pessoas = [{ id: 'a', municipio: 'ITABUNA' }, { id: 'b', municipio: 'ILHÉUS' }, { id: 'c', municipio: 'ITABUNA' }, { id: 'd', municipio: '' }];
-  assert.equal(ids(filtrarFuncionarios(pessoas, { city: ['ITABUNA'] })), 'ac');
-  assert.equal(ids(filtrarFuncionarios(pessoas, { city: ['ILHÉUS', SEM] })), 'bd');
+  const pessoas = [{ id: 'a', municipio: 'CIDADE E' }, { id: 'b', municipio: 'CIDADE C' }, { id: 'c', municipio: 'CIDADE E' }, { id: 'd', municipio: '' }];
+  assert.equal(ids(filtrarFuncionarios(pessoas, { city: ['CIDADE E'] })), 'ac');
+  assert.equal(ids(filtrarFuncionarios(pessoas, { city: ['CIDADE C', SEM] })), 'bd');
   const o = opcoesCampo(pessoas, {}, 'city');
-  assert.deepEqual(o.valores.map(x => x.valor + ':' + x.n), ['ILHÉUS:1', 'ITABUNA:2']);
+  assert.deepEqual(o.valores.map(x => x.valor + ':' + x.n), ['CIDADE C:1', 'CIDADE E:2']);
   assert.equal(o.vazios, 1);
   // Telas que não usam cidade não são afetadas.
   assert.equal(ids(filtrarFuncionarios(pessoas, {})), 'abcd');

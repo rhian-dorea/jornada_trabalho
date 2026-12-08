@@ -15,6 +15,13 @@ import { initHoursPage } from './jornada-page.js?v=ferias';
 import { initPatternPage } from './padrao-page.js?v=ferias';
 import { initFixedDays, canFixDays } from './escala-fixa.js?v=ferias';
 
+// Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
+// frame-ancestors, e a CSP em <meta> não vale para isso). Dentro de um frame, esconde tudo e não inicia.
+if(window.top!==window.self){
+  document.documentElement.hidden=true;
+  try{window.top.location.replace(window.location.href)}catch{}
+  throw new Error('Controle Jornada não pode ser aberto dentro de outra página.');
+}
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
 const key = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
