@@ -42,12 +42,13 @@ test('filtros se ajustam: cada lista mostra só o que existe com os outros filtr
   assert.equal(opts({ role: 'Supervisor', manager: 'VANESSA' }, 'manager'), 'VANESSA:0,sem:1 /1');
 });
 
-test('Jornada e Padrão usam os mesmos filtros: nome, função, setor e gestor', () => {
+test('Jornada e Padrão usam os mesmos filtros: nome, função, setor e gestor (marcar 1 ou mais)', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const id of ['hSearch', 'hRole', 'hSector', 'hManager', 'ptSearch', 'ptRole', 'ptSector', 'ptManager']) assert.match(html, new RegExp(`id="${id}"`));
   assert.doesNotMatch(html, /id="(h|pt)Cost"/);
   for (const file of ['jornada-page.js', 'padrao-page.js'])
-    assert.match(readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8'), /createEmployeeFilters\(\{ name: '#\w+', role: '#\w+', sector: '#\w+', manager: '#\w+' \}/);
+    assert.match(readFileSync(new URL(`../js/${file}`, import.meta.url), 'utf8'), /createNameMultiFilters\(\{ name: '#\w+', role: '#\w+', sector: '#\w+', manager: '#\w+' \}/);
+  for (const id of ['hRole', 'hSector', 'hManager', 'ptRole', 'ptSector', 'ptManager']) assert.match(html, new RegExp(`<div id="${id}"></div>`), id + ' vira lista de marcar');
 });
 
 test('marcar 1 ou mais: cada filtro aceita várias opções (vazio = todos) e o funcionário vira filtro', () => {
@@ -67,8 +68,19 @@ test('marcar 1 ou mais: cada filtro aceita várias opções (vazio = todos) e o 
 test('Gerar escala: filtros de funcionário, função, setor e gestor (marcar 1 ou mais) no lugar da equipe', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const gen = readFileSync(new URL('../js/generator-page.js', import.meta.url), 'utf8');
-  for (const id of ['gEmp', 'gRole', 'gSector', 'gManager', 'gCount', 'gChips']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['gEmp', 'gRole', 'gSector', 'gCity', 'gManager', 'gCount', 'gChips', 'gClearFilters']) assert.match(html, new RegExp(`id="${id}"`));
   assert.doesNotMatch(html + gen, /gTeam/);
-  assert.match(gen, /createMultiFilters\(\{ employee: '#gEmp', role: '#gRole', sector: '#gSector', manager: '#gManager' \}/);
+  assert.match(gen, /createMultiFilters\(\{ employee: '#gEmp', role: '#gRole', sector: '#gSector', city: '#gCity', manager: '#gManager' \}/);
   assert.match(gen, /filters\.apply\(activeEmployees\(\)\)/);
+});
+
+test('Gerar escala: filtro por cidade (município do cadastro), com "Sem município"', () => {
+  const pessoas = [{ id: 'a', municipio: 'ITABUNA' }, { id: 'b', municipio: 'ILHÉUS' }, { id: 'c', municipio: 'ITABUNA' }, { id: 'd', municipio: '' }];
+  assert.equal(ids(filtrarFuncionarios(pessoas, { city: ['ITABUNA'] })), 'ac');
+  assert.equal(ids(filtrarFuncionarios(pessoas, { city: ['ILHÉUS', SEM] })), 'bd');
+  const o = opcoesCampo(pessoas, {}, 'city');
+  assert.deepEqual(o.valores.map(x => x.valor + ':' + x.n), ['ILHÉUS:1', 'ITABUNA:2']);
+  assert.equal(o.vazios, 1);
+  // Telas que não usam cidade não são afetadas.
+  assert.equal(ids(filtrarFuncionarios(pessoas, {})), 'abcd');
 });

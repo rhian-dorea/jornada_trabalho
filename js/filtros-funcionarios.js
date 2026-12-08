@@ -1,4 +1,5 @@
 // Filtros de funcionários das telas Jornada, Padrão, Dias fixos e Gerar escala: nome (ou matrícula), função, setor e gestor.
+// A Gerar escala usa também a cidade (município do cadastro).
 // O setor é o da planilha de ativos (centro de custo). Valor '' = todos; SEM = sem função / setor / gestor.
 // Os filtros se ajustam entre si: cada lista mostra só as opções que existem com os outros filtros
 // escolhidos, com a quantidade de pessoas. Um filtro pode ter um valor (lista simples) ou vários (array:
@@ -14,6 +15,7 @@ export const CAMPOS = Object.freeze([
   { key: 'employee', get: e => e.id, label: (v, e) => e ? nomeDe(e) : v, none: '' },
   { key: 'role', get: e => e.role ?? e.cargo, none: 'Sem função' },
   { key: 'sector', get: e => e.equipe, none: 'Sem setor' },
+  { key: 'city', get: e => e.municipio, none: 'Sem município' },
   { key: 'manager', get: e => e.gestor, none: 'Sem gestor' }
 ]);
 const one = (value, w) => w === SEM ? !value : value === w;
@@ -67,7 +69,7 @@ export function createEmployeeFilters(ids, onChange) {
  * <div> vazio para cada filtro; chips: seletor onde aparecem as escolhas ativas (com × para tirar).
  * Cada filtro abre uma lista com busca, quantidade por opção, "Marcar exibidos" e "Limpar".
  */
-const TITULOS = { employee: 'Funcionário', role: 'Função', sector: 'Setor', manager: 'Gestor' };
+const TITULOS = { employee: 'Funcionário', role: 'Função', sector: 'Setor', city: 'Cidade', manager: 'Gestor' };
 export function createMultiFilters(ids, onChange, { chips } = {}) {
   const $ = s => document.querySelector(s), campos = CAMPOS.filter(c => ids[c.key]);
   const sel = Object.fromEntries(campos.map(c => [c.key, new Set()])), busca = {}, nomes = new Map();
@@ -159,5 +161,25 @@ export function createMultiFilters(ids, onChange, { chips } = {}) {
     if (aberto) drawList(aberto);
     drawChips();
   }
-  return { fill, read, apply: list => filtrarFuncionarios(list, read()), labelOf: nomeOpcao };
+  // clear(): tira todas as marcações (botão Limpar filtros).
+  const clear = () => { for (const c of campos) sel[c.key].clear(); changed(); };
+  return { fill, read, clear, apply: list => filtrarFuncionarios(list, read()), labelOf: nomeOpcao, active: () => campos.some(c => sel[c.key].size > 0) };
+}
+
+/**
+ * Telas Jornada e Padrão: busca pelo nome (ou matrícula) num campo de texto e filtros de marcar 1 ou mais
+ * (função, setor, gestor...). ids: { name, role, sector, manager } — name é um <input>, os demais são <div> vazios.
+ * A busca também restringe as opções das listas. fill(pool) e apply(list) como em createEmployeeFilters.
+ */
+export function createNameMultiFilters(ids, onChange) {
+  const { name, ...lists } = ids, $ = s => document.querySelector(s);
+  const typed = () => name ? $(name).value : '';
+  const multi = createMultiFilters(lists, () => onChange());
+  if (name) $(name).addEventListener('input', () => onChange());
+  const read = () => ({ ...multi.read(), name: typed() });
+  return {
+    read, clear: multi.clear, active: () => multi.active() || Boolean(typed().trim()),
+    fill: pool => multi.fill(filtrarFuncionarios(pool, { name: typed() })),
+    apply: list => filtrarFuncionarios(list, read())
+  };
 }

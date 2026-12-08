@@ -7,12 +7,12 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=dsr-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=sexo-cor';
+import { initGenerator } from './generator-page.js?v=filtro-multi';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=cores-tf';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
-import { initHoursPage } from './jornada-page.js?v=gerar-filtros-2';
-import { initPatternPage } from './padrao-page.js?v=dsr-ciclo';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=fixos-limpar-filtros';
+import { initHoursPage } from './jornada-page.js?v=filtro-multi';
+import { initPatternPage } from './padrao-page.js?v=filtro-multi';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=filtro-multi';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

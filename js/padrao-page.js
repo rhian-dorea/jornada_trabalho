@@ -5,7 +5,7 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPad
 import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=padrao-escala';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=dsr-ciclo';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
-import { createEmployeeFilters } from './filtros-funcionarios.js?v=gerar-filtros-2';
+import { createNameMultiFilters } from './filtros-funcionarios.js?v=filtro-multi';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -24,8 +24,8 @@ export function initPatternPage({ state, refresh, toast, explain }) {
   const readDays = () => normalizarDias([...document.querySelectorAll('[data-ptday]')].map(x => x.checked));
   const fillDays = dias => { const v = normalizarDias(dias) || '0000000'; document.querySelectorAll('[data-ptday]').forEach((x, i) => { x.checked = v[i] === '1'; }); update(); };
   const activeEmps = () => state().emps.filter(e => e.ativo);
-  // Filtros: nome (ou matrícula), função, setor e gestor, que se ajustam entre si (filtros-funcionarios.js).
-  const filters = createEmployeeFilters({ name: '#ptSearch', role: '#ptRole', sector: '#ptSector', manager: '#ptManager' }, () => renderList());
+  // Filtros: nome (ou matrícula) e função, setor e gestor de marcar 1 ou mais, que se ajustam entre si (filtros-funcionarios.js).
+  const filters = createNameMultiFilters({ name: '#ptSearch', role: '#ptRole', sector: '#ptSector', manager: '#ptManager' }, () => renderList());
   const shownEmps = () => filters.apply(activeEmps());
   const cycles = () => ciclosFuturos(new Date());
   // Quem recebe a aplicação: os selecionados com padrão; sem seleção, todos com padrão.

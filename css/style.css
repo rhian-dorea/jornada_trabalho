@@ -1081,3 +1081,48 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
   .schedule-filters .emp-filter-text { flex: 1 1 100%; width: auto; }
   .schedule-filters .mf-list { width: min(320px, 86vw); min-width: 0; }
 }
+
+/* Escalas › Tabela: só a barra de rolagem de cima para baixo. A tabela ocupa a largura do painel (as colunas
+   dos dias dividem o espaço que sobra), então não há rolagem para o lado; a caixa rola só na vertical e o
+   cabeçalho dos dias fica preso no topo dela. Em tela estreita as colunas fixas e as letras diminuem. */
+.cycle-sheet-wrap { max-height: calc(100vh - 150px); min-height: 320px; overflow-x: hidden; overflow-y: auto; }
+.cycle-sheet { width: 100%; min-width: 0; table-layout: fixed; }
+.cycle-sheet th.day-col, .cycle-sheet td.c { width: auto; min-width: 0; max-width: none; overflow: hidden; }
+@media (max-width: 1299px) {
+  .cycle-sheet th.nm { width: 160px; min-width: 160px; max-width: 160px; }
+  .cycle-sheet th.day-col b { font-size: 10px; }
+}
+@media (max-width: 1099px) {
+  .cycle-sheet th.nm { width: 120px; min-width: 120px; max-width: 120px; font-size: 10.5px; }
+  .cycle-sheet .sx-col { width: 28px; min-width: 28px; }
+  .cycle-sheet .jr-col { width: 42px; min-width: 42px; padding: 0 2px; font-size: 10px; }
+  .cycle-sheet .dsr-col { width: 46px; min-width: 46px; font-size: 10px; }
+  .cycle-sheet th.day-col { font-size: 8.5px; }
+  .cycle-sheet th.day-col b { font-size: 9.5px; }
+  .cycle-sheet td.c { font-size: 9px; }
+}
+/* Celular: os 31 dias não cabem na largura; aí a tabela volta a rolar para o lado. */
+@media (max-width: 699px) {
+  .cycle-sheet-wrap { overflow-x: auto; }
+  .cycle-sheet { width: auto; table-layout: auto; }
+  .cycle-sheet th.day-col, .cycle-sheet td.c { width: 26px; min-width: 26px; }
+}
+
+/* Gerar escala: 5 filtros (funcionário, função, setor, cidade, gestor) na mesma linha em tela larga, com
+   títulos discretos e o botão Limpar filtros ao lado da contagem. */
+.gen-filters { grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+.gen-filters .ms-title { margin-bottom: 5px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.gen-filters .ms-trigger { min-height: 38px; }
+.gen-filter-tools { display: flex; flex: none; align-items: center; gap: 8px; }
+.gen-filter-tools .clear-filters { height: 30px; padding: 0 12px; border-color: transparent; background: transparent; font-weight: 700; }
+.gen-filter-tools .clear-filters:hover { border-color: var(--dg); background: var(--dgb); }
+@media (max-width: 1250px) { .gen-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gen-filters > div:nth-child(3n) .ms-panel { right: 0; left: auto; } .gen-filters > div:nth-child(2n):not(:nth-child(3n)):not(:last-child) .ms-panel { right: auto; left: 0; } }
+@media (max-width: 1000px) { .gen-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gen-filters > div .ms-panel { right: auto; left: 0; } .gen-filters > div:nth-child(2n) .ms-panel { right: 0; left: auto; } }
+@media (max-width: 520px) { .gen-filters { grid-template-columns: 1fr; } .gen-filters > div .ms-panel { right: auto; left: 0; } .gen-filter-head { flex-wrap: wrap; } }
+
+/* Jornada e Padrão: função, setor e gestor de marcar 1 ou mais (mesmo componente da Gerar escala). */
+.hours-filters .ms-title { margin: 0 0 4px; }
+.hours-filters .ms-trigger { min-height: 40px; }
+.hours-filters-3 > div:nth-child(4) .ms-panel { right: 0; left: auto; }
+@media (max-width: 1250px) { .hours-filters-3 > div:nth-child(4) .ms-panel { right: auto; left: 0; } .hours-filters-3 > div:nth-child(2n) .ms-panel { right: 0; left: auto; } }
+@media (max-width: 700px) { .hours-filters-3 > div .ms-panel { right: auto; left: 0; } }

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=sexo-cor">
+<link rel="stylesheet" href="./css/style.css?v=filtro-multi">
 </head>
 <body>
 <header>
@@ -37,8 +37,8 @@
     <div id="genRegime" class="gen-regime" aria-label="Regras ativas"></div>
     <section class="panel gen-panel">
       <div class="gen-filter-box">
-        <div class="gen-filter-head"><div><span class="eyebrow">Quem entra na escala</span><small>Marque 1 ou mais opções em cada filtro. Sem marcação = todos.</small></div><span id="gCount" class="gen-count" role="status"></span></div>
-        <div class="gen-filters"><div><span class="ms-title">Funcionário</span><div id="gEmp"></div></div><div><span class="ms-title">Função</span><div id="gRole"></div></div><div><span class="ms-title">Setor</span><div id="gSector"></div></div><div><span class="ms-title">Gestor</span><div id="gManager"></div></div></div>
+        <div class="gen-filter-head"><div><span class="eyebrow">Quem entra na escala</span><small>Marque 1 ou mais opções em cada filtro. Sem marcação = todos.</small></div><div class="gen-filter-tools"><button type="button" id="gClearFilters" class="clear-filters" hidden>Limpar filtros</button><span id="gCount" class="gen-count" role="status"></span></div></div>
+        <div class="gen-filters"><div><span class="ms-title">Funcionário</span><div id="gEmp"></div></div><div><span class="ms-title">Função</span><div id="gRole"></div></div><div><span class="ms-title">Setor</span><div id="gSector"></div></div><div><span class="ms-title">Cidade</span><div id="gCity"></div></div><div><span class="ms-title">Gestor</span><div id="gManager"></div></div></div>
         <div id="gChips" class="ms-chips" aria-label="Filtros ativos" hidden></div>
       </div>
       <div class="gen-controls">
@@ -70,7 +70,7 @@
     <div class="page-heading"><div><span class="eyebrow">Equipe</span><h2>Jornada de trabalho</h2><p>Informe a jornada diária, o almoço, a entrada e o início do almoço. O término do almoço e a saída são calculados.</p></div><div class="page-heading-actions"><span id="hoursCount" class="page-count"></span></div></div>
     <div id="hoursNotice"></div>
     <div class="management-layout hours-layout">
-      <section class="panel management-panel"><div class="panel-heading"><div><span class="eyebrow">Funcionários</span><h3>Jornada vigente hoje</h3></div></div><div class="employee-filters hours-filters hours-filters-3"><div><label for="hSearch">Nome</label><input id="hSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="hRole">Função</label><select id="hRole"></select></div><div><label for="hSector">Setor</label><select id="hSector"></select></div><div><label for="hManager">Gestor</label><select id="hManager"></select></div><div class="hours-bulk"><label id="hAllWrap" class="gen-check"><input type="checkbox" id="hAll"> Selecionar todos os exibidos</label><span id="hSelCount" class="hours-sel"></span></div></div><div id="hList" class="hours-list" role="region" aria-label="Jornada por funcionário" tabindex="0"></div></section>
+      <section class="panel management-panel"><div class="panel-heading"><div><span class="eyebrow">Funcionários</span><h3>Jornada vigente hoje</h3></div></div><div class="employee-filters hours-filters hours-filters-3"><div><label for="hSearch">Nome</label><input id="hSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><span class="ms-title">Função</span><div id="hRole"></div></div><div><span class="ms-title">Setor</span><div id="hSector"></div></div><div><span class="ms-title">Gestor</span><div id="hManager"></div></div><div class="hours-bulk"><label id="hAllWrap" class="gen-check"><input type="checkbox" id="hAll"> Selecionar todos os exibidos</label><span id="hSelCount" class="hours-sel"></span></div></div><div id="hList" class="hours-list" role="region" aria-label="Jornada por funcionário" tabindex="0"></div></section>
       <section class="panel management-panel form-panel" id="hoursFormPanel"><div class="panel-heading"><div><span class="eyebrow">Configuração</span><h3>Jornada de horário</h3><p id="hTarget" class="hours-target"></p></div></div>
         <div class="form-grid hours-grid">
           <div><label for="hCarga">Jornada diária</label><input id="hCarga" inputmode="numeric" maxlength="5" placeholder="HH:mm" autocomplete="off"></div>
@@ -92,7 +92,7 @@
     <div class="page-heading"><div><span class="eyebrow">Escala</span><h2>Padrão de escala</h2><p>Marque em quais dias da semana cada funcionário trabalha. O botão preenche os próximos ciclos com esse padrão, só nos dias ainda sem lançamento.</p></div><div class="page-heading-actions"><span id="patternCount" class="page-count"></span></div></div>
     <div id="patternNotice"></div>
     <div class="management-layout hours-layout">
-      <section class="panel management-panel"><div class="panel-heading"><div><span class="eyebrow">Funcionários</span><h3>Dias de trabalho</h3></div></div><div class="employee-filters hours-filters hours-filters-3"><div><label for="ptSearch">Nome</label><input id="ptSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="ptRole">Função</label><select id="ptRole"></select></div><div><label for="ptSector">Setor</label><select id="ptSector"></select></div><div><label for="ptManager">Gestor</label><select id="ptManager"></select></div><div class="hours-bulk"><label id="ptAllWrap" class="gen-check"><input type="checkbox" id="ptAll"> Selecionar todos os exibidos</label><span id="ptSelCount" class="hours-sel"></span></div></div><div id="ptList" class="hours-list" role="region" aria-label="Padrão de escala por funcionário" tabindex="0"></div></section>
+      <section class="panel management-panel"><div class="panel-heading"><div><span class="eyebrow">Funcionários</span><h3>Dias de trabalho</h3></div></div><div class="employee-filters hours-filters hours-filters-3"><div><label for="ptSearch">Nome</label><input id="ptSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><span class="ms-title">Função</span><div id="ptRole"></div></div><div><span class="ms-title">Setor</span><div id="ptSector"></div></div><div><span class="ms-title">Gestor</span><div id="ptManager"></div></div><div class="hours-bulk"><label id="ptAllWrap" class="gen-check"><input type="checkbox" id="ptAll"> Selecionar todos os exibidos</label><span id="ptSelCount" class="hours-sel"></span></div></div><div id="ptList" class="hours-list" role="region" aria-label="Padrão de escala por funcionário" tabindex="0"></div></section>
       <section class="panel management-panel form-panel" id="patternFormPanel"><div class="panel-heading"><div><span class="eyebrow">Configuração</span><h3>Padrão da semana</h3><p id="ptTarget" class="hours-target"></p></div></div>
         <fieldset id="ptDays" class="pattern-days"></fieldset>
         <div id="ptMsgs" class="hours-msgs" aria-live="polite"></div>
@@ -148,6 +148,6 @@
 <div class="ov" id="ovLogin" style="display:flex"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div style="display:flex;gap:8px;margin-top:14px"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div style="margin-top:14px"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
-<script type="module" src="./js/app.js?v=sexo-cor"></script>
+<script type="module" src="./js/app.js?v=filtro-multi"></script>
 </body>
 </html>
