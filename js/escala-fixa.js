@@ -48,7 +48,9 @@ export function initFixedDays({ state, refresh, toast, explain }) {
 
   // Ciclo inteiro: modelo desenhado nos dias do 1º ciclo gravado (do dia 16 ao dia 15). A grade mostra só esses dias.
   let modelo = null;
-  const monday = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
+  // A grade é um calendário: cada linha vai de domingo a sábado e cada data cai na coluna do seu dia.
+  const sunday = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+  const COLS = [6, 0, 1, 2, 3, 4, 5];   // posições em DIAS_SEMANA (Seg..Dom) na ordem Dom..Sáb
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const tpl = () => cycles()[0];
   const tplDays = () => { const c = tpl(), out = []; for (let d = c.start; d <= c.end; d = addDays(d, 1)) out.push(d); return out; };
@@ -58,19 +60,19 @@ export function initFixedDays({ state, refresh, toast, explain }) {
   function renderCycleGrid() {
     ensureModel();
     const c = tpl(), days = tplDays(), weeks = [];
-    for (let w = monday(c.start); w <= c.end; w = addDays(w, 7)) weeks.push(w);
-    $('#fxCycleGrid').innerHTML = '<table><thead><tr><th scope="col">Semana</th>' + DIAS_SEMANA.map(d => '<th scope="col">' + d + '</th>').join('') + '<th scope="col">Trabalho</th></tr></thead><tbody>' +
+    for (let w = sunday(c.start); w <= c.end; w = addDays(w, 7)) weeks.push(w);
+    $('#fxCycleGrid').innerHTML = '<table><thead><tr><th scope="col">Semana</th>' + COLS.map(i => '<th scope="col">' + DIAS_SEMANA[i] + '</th>').join('') + '<th scope="col">Trabalho</th></tr></thead><tbody>' +
       weeks.map((w, k) => {
         const inside = [0, 1, 2, 3, 4, 5, 6].map(j => addDays(w, j)).filter(d => d >= c.start && d <= c.end);
         const idx = d => Math.round((d - c.start) / 86400000), n = inside.filter(d => modelo.dias[idx(d)] === '1').length;
         return '<tr><th scope="row">Semana ' + (k + 1) + '<small>' + ddmm(inside[0]) + ' a ' + ddmm(inside.at(-1)) + '</small></th>' +
           [0, 1, 2, 3, 4, 5, 6].map(j => {
-            const date = addDays(w, j);
+            const date = addDays(w, j), dia = DIAS_SEMANA[COLS[j]];
             if (date < c.start || date > c.end) return '<td class="out" aria-hidden="true"></td>';
             const i = idx(date), on = modelo.dias[i] === '1';
-            return '<td><label class="cyc-day" title="' + DIAS_SEMANA[j] + ' ' + ddmm(date) + '"><input type="checkbox" data-ci="' + i + '"' + (on ? ' checked' : '') +
-              ' aria-label="' + DIAS_SEMANA[j] + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'folga') + '"><span>' + (on ? 'T' : 'F') + '<small>' + ddmm(date) + '</small></span></label></td>';
-          }).join('') + '<td class="sum' + (n > PADRAO_REGRAS.maxDiasTrabalho && getDsrPolicy().regime === 'semanal' ? ' bad' : '') + '">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
+            return '<td><label class="cyc-day" title="' + dia + ' ' + ddmm(date) + '"><input type="checkbox" data-ci="' + i + '"' + (on ? ' checked' : '') +
+              ' aria-label="' + dia + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'folga') + '"><span>' + (on ? 'T' : 'F') + '<small>' + ddmm(date) + '</small></span></label></td>';
+          }).join('') + '<td class="sum">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
       }).join('') + '</tbody></table>';
     const folgas = days.length - modelo.dias.split('').filter(x => x === '1').length, list = cycles();
     const minimo = getDsrPolicy().regime === 'ciclo' ? ' (mínimo do ciclo: ' + cycleDsrTarget(c.start, c.end) + ')' : '';
