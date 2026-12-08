@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-08 — Escalas: troca de T e D com um clique
+
+- Na página **Escalas** (visões Mês e Semana), quem lança escala (gestor, administrador e geral) troca a situação clicando na célula, sem abrir janela: **T → D → vazio → T**. Pelo teclado, Enter ou espaço na célula faz o mesmo.
+- Valem as mesmas regras de antes: férias, descanso obrigatório, 7 dias seguidos, domingos seguidos, 5×2 e DSR do ciclo. Se a próxima situação não for permitida, aparece o aviso com o motivo e o clique passa para a seguinte permitida. Se nenhuma for permitida, a célula não muda e o aviso explica por quê.
+- Remover pelo clique não pede confirmação. Funcionário desativado: só administrador e geral corrigem um lançamento que já existe.
+- Clicar no cabeçalho do dia continua abrindo a janela do dia (todos os funcionários). Gerente e funcionário continuam só consultando: o clique na célula abre o detalhe do dia. Sem migração nova.
+
 ## 2026-12-08 — Repositório público: segurança e exemplos fictícios
 
 - **Content-Security-Policy** no `index.html`: o navegador só executa scripts do próprio site e das bibliotecas (jsDelivr e SheetJS), só conecta com o Supabase do projeto e bloqueia estilos e scripts inline, plugins e envio de formulário para fora. Os 3 estilos inline do login foram para o CSS.

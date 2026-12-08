@@ -481,37 +481,60 @@ async function refresh(){
       vacations:vacationRows||[],vacationsInstalled:vacationRows!==null};
     applyBrand();
     $('#bGenerate').hidden=!canGenerate();$('#bPattern').hidden=!canGenerate();$('#bFixed').hidden=$('#bClear').hidden=!canFixDays(role)||!S.schedule?.installed;
-    $('#bVacation').hidden=!S.vacationsInstalled;
+    $('#bVacation').hidden=!S.vacationsInstalled;$('#cycleHint').hidden=!canLaunch();
     render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();if(page==='pattern')patternPage.refreshData();fixedDays.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
   }catch(error){if(seq===loadSeq){setSync('Falha de conexão',true);toast(explain(error));if(!S.emps.length)$('#view').innerHTML='<div class="empty-state" role="alert"><strong>Não foi possível carregar a escala</strong><p>'+esc(explain(error))+'</p><button id="retryLoad">Tentar novamente</button></div>'}}
 }
-async function mutate(action,onError){
+async function mutate(action,onError,done=()=>toast('Alteração salva no banco.',true)){
   if(busy)return;
   busy=true;setSync('Salvando…');
-  try{await action();await refresh();toast('Alteração salva no banco.',true)}
+  try{await action();await refresh();done()}
   catch(error){onError?.(error);toast(explain(error));await refresh()}
   finally{busy=false}
 }
+// Motivo que impede lançar a situação v ('T' trabalho, 'F' DSR, 'H' feriado, '' remover) no dia, ou ''.
+function launchBlock(e,date,v){
+  const ferias=vacationOn(e.id,date);
+  if(ferias)return e.name+' está de férias neste dia ('+descreverFerias(ferias)+'). Não é possível lançar Trabalho nem DSR.';
+  if(v==='F'&&(restrictionsOn(e,date).length||st(e.id,date)==='T'&&blockingWarningsOn(e,date).length))
+    return 'O aviso de descanso ou exceção já aparece na escala; não é necessário lançar DSR neste dia.';
+  if(v==='H'){
+    if(!holidayOf(e,date))return 'Feriado não cadastrado para esta data.';
+    return validateMonthlyDsrWork(e,date,W,st)||validateWeeklyDsrWork(e,date,W,st)||validateCycleDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H')||'';
+  }
+  if(v==='T'&&st(e.id,date)!=='T')return check(e,date)||'';
+  return '';
+}
+const saveSt=(e,ds,v,done)=>mutate(()=>saveJourney({p_funcionario:e.id,p_data:ds,p_situacao:v==='F'&&holidayOf(e,fromKey(ds))?'feriado':({T:'trabalho',F:'folga',H:'feriado'})[v]||null,
+  p_versao:S.versions[`${e.id}|${ds}`]??null}),undefined,done);
 async function setSt(id,ds,v){
   if(!canLaunch())return;
   const e=S.emps.find(x=>x.id===id);if(!e)return;
-  const date=fromKey(ds);
-  if(vacationOn(id,date)){toast(e.name+' está de férias neste dia ('+descreverFerias(vacationOn(id,date))+'). Não é possível lançar Trabalho nem DSR.');return}
-  if(v==='F'&&(restrictionsOn(e,date).length||st(id,date)==='T'&&blockingWarningsOn(e,date).length)){
-    toast('O aviso de descanso ou exceção já aparece na escala; não é necessário lançar DSR neste dia.');return;
+  const date=fromKey(ds),blocked=launchBlock(e,date,v);
+  if(blocked){toast(blocked);return}
+  if(!v && st(id,date) && !confirm(`Remover o lançamento de ${e.name} em ${ds}?`))return;
+  await saveSt(e,ds,v);
+}
+// Página Escalas: o clique na célula troca a situação na ordem T → D → sem lançamento → T, sem abrir janela.
+// Se a próxima situação não for permitida, aparece o aviso com o motivo e o clique passa para a seguinte permitida.
+const CELL_CYCLE=['T','F',''],CELL_NAME={T:'Trabalho',F:'DSR','':'sem lançamento'};
+async function cycleCell(id,ds){
+  const e=S.byId?.get(id);if(!e||busy)return;
+  const date=fromKey(ds),raw=st(id,date),current=raw==='H'?'F':raw||'';
+  if(current==='V'){toast(e.name+' está de férias neste dia ('+descreverFerias(vacationOn(id,date))+').');return}
+  if(!e.ativo&&!(current&&fixesHistory())){toast(e.name+' está desativado'+(fixesHistory()?'; só é possível corrigir um lançamento já existente.':'. Peça ao administrador para corrigir o lançamento.'));return}
+  const start=CELL_CYCLE.indexOf(current),skipped=[];
+  for(let i=1;i<CELL_CYCLE.length;i++){
+    const v=CELL_CYCLE[(start+i)%CELL_CYCLE.length],reason=launchBlock(e,date,v);
+    if(reason){skipped.push('Não dá para lançar '+CELL_NAME[v]+': '+reason);continue}
+    const refocus=document.activeElement?.matches?.('#view [data-e]');
+    await saveSt(e,ds,v,()=>skipped.length?toast(skipped.join(' · ')+' → ficou '+CELL_NAME[v]+'.'):toast(e.name+' · '+fd(date)+': '+CELL_NAME[v]+'.',true));
+    if(refocus)$('#view [data-e="'+id+'"][data-d="'+ds+'"]')?.focus();
+    return;
   }
-  if(v==='H'){
-    if(!holidayOf(e,date)){toast('Feriado não cadastrado para esta data.');return}
-    const message=validateMonthlyDsrWork(e,date,W,st)||validateWeeklyDsrWork(e,date,W,st)||validateCycleDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H');if(message){toast(message);return}
-  }
-  if(v==='T'&&st(id,date)!=='T'){
-    const message=check(e,date);if(message){toast(message);return}
-  }
-  if(!v && st(id,fromKey(ds)) && !confirm(`Remover o lançamento de ${e.name} em ${ds}?`))return;
-  await mutate(()=>saveJourney({p_funcionario:id,p_data:ds,p_situacao:v==='F'&&holidayOf(e,date)?'feriado':({T:'trabalho',F:'folga',H:'feriado'})[v]||null,
-    p_versao:S.versions[`${id}|${ds}`]??null}));
+  toast(skipped.join(' · ')||'Nenhuma alteração possível neste dia.');
 }
 function renderDayRows(ds){
   if(!ds)return;
@@ -686,7 +709,7 @@ $('#view').addEventListener('click',ev=>{
   const act=ev.target.closest('[data-act]');
   if(act){if(act.dataset.act==='view')openView(act.dataset.day);else openDay(act.dataset.day);return}
   const c=ev.target.closest('[data-e]'),dy=ev.target.closest('[data-day]');
-  if(c)openDay(c.dataset.d,c.dataset.e);
+  if(c){if(canLaunch())cycleCell(c.dataset.e,c.dataset.d);else openDay(c.dataset.d,c.dataset.e)}
   else if(dy)openDay(dy.dataset.day);
 });
 $('#view').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[data-day],[data-e]')){ev.preventDefault();ev.target.click()}});
