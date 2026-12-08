@@ -1173,3 +1173,7 @@ td.v { cursor: not-allowed; }
 /* Tela de login: aberta ao carregar (o app.js esconde depois de entrar). Sem estilo inline no HTML por causa da CSP. */
 #ovLogin { display: flex; }
 .login-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+/* Página Escalas: dica da troca por clique (T → D → vazio). */
+.lg .lg-hint { color: var(--mut); font-style: italic; font-weight: 500; }
+#view td.c[data-e] { cursor: pointer; user-select: none; }
