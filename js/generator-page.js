@@ -6,7 +6,7 @@ import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } 
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=20261205-1';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
-import { createMultiFilters, SEM } from './filtros-funcionarios.js?v=gerar-filtros-2';
+import { createMultiFilters, SEM } from './filtros-funcionarios.js?v=filtro-multi';
 import { GRUPO_LIMITES, DIAS, novoPadrao, redimensionar, alternarDia, escalonar, analisarPadrao, nomeDia, validarEscolha,
   ajustesDoPadrao, lerPadroes, salvarPadrao, excluirPadrao } from './padrao-grupo.js?v=padrao-grupo';
 
@@ -68,7 +68,7 @@ export function initGenerator(ctx) {
   // Quem entra na escala: funcionários ativos que passam nos filtros de funcionário, função, setor e gestor.
   // Cada filtro aceita 1 ou mais opções marcadas; os filtros se ajustam entre si (cascata).
   const activeEmployees = () => ctx.state().emps.filter(e => e.ativo);
-  const filters = createMultiFilters({ employee: '#gEmp', role: '#gRole', sector: '#gSector', manager: '#gManager' }, () => {
+  const filters = createMultiFilters({ employee: '#gEmp', role: '#gRole', sector: '#gSector', city: '#gCity', manager: '#gManager' }, () => {
     fillFilters(); G.man.clear(); G.compared = false; renderEmpty(); message('');
   }, { chips: '#gChips' });
   function teamEmployees() {
@@ -93,6 +93,7 @@ export function initGenerator(ctx) {
     const n = teamEmployees().length;
     $('#gCount').textContent = n === 1 ? '1 funcionário' : `${n} funcionários`;
     $('#gCount').classList.toggle('zero', !n);
+    $('#gClearFilters').hidden = !filters.active();
   }
 
   // Dias fora do mês e dias anteriores a "publicar a partir de" usam o que já está gravado, se houver.
@@ -348,7 +349,7 @@ export function initGenerator(ctx) {
     try {
       const XLSX = await loadSheetJS();
       // Nome do arquivo: as escolhas dos filtros (mais de 2 em um filtro vira "N_funcionarios", "N_setores"...).
-      const plural = { employee: 'funcionarios', role: 'funcoes', sector: 'setores', manager: 'gestores' };
+      const plural = { employee: 'funcionarios', role: 'funcoes', sector: 'setores', city: 'cidades', manager: 'gestores' };
       const chosen = Object.entries(filters.read()).flatMap(([key, values]) => values.length > 2 ? [`${values.length}_${plural[key]}`]
         : values.filter(v => v !== SEM).map(v => filters.labelOf(key, v)));
       const team = chosen.length ? chosen.join('_') : 'todos';
@@ -467,6 +468,7 @@ export function initGenerator(ctx) {
   $('#gGenerate').onclick = generate;
   $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
   $('#gGroup').onclick = openGroup;
+  $('#gClearFilters').onclick = () => filters.clear();
   $('#grPeople').addEventListener('change', () => { GP.padrao = redimensionar(GP.padrao, { pessoas: +$('#grPeople').value }); renderGroup(); });
   $('#grWeeks').addEventListener('change', () => { GP.padrao = redimensionar(GP.padrao, { semanas: +$('#grWeeks').value }); renderGroup(); });
   $('#grStart').addEventListener('change', () => { GP.inicio = +$('#grStart').value; });

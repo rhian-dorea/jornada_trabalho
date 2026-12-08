@@ -2,7 +2,7 @@
 // Cálculo e validação ficam em jornada-horario.js; aqui só a interface.
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, parseHHMM, formatHHMM, horarioPadrao, validarHorario, horarioEm } from './jornada-horario.js?v=jornada-extracao';
 import { saveWorkHours, removeWorkHours } from './data.js?v=padrao-escala';
-import { createEmployeeFilters } from './filtros-funcionarios.js?v=gerar-filtros-2';
+import { createNameMultiFilters } from './filtros-funcionarios.js?v=filtro-multi';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
@@ -32,8 +32,8 @@ export function initHoursPage({ state, refresh, toast, explain }) {
     update();
   };
   const activeEmps = () => state().emps.filter(e => e.ativo);
-  // Filtros: nome (ou matrícula), função, setor e gestor, que se ajustam entre si (filtros-funcionarios.js).
-  const filters = createEmployeeFilters({ name: '#hSearch', role: '#hRole', sector: '#hSector', manager: '#hManager' }, () => renderList());
+  // Filtros: nome (ou matrícula) e função, setor e gestor de marcar 1 ou mais, que se ajustam entre si (filtros-funcionarios.js).
+  const filters = createNameMultiFilters({ name: '#hSearch', role: '#hRole', sector: '#hSector', manager: '#hManager' }, () => renderList());
   const shownEmps = () => filters.apply(activeEmps());
 
   function update() {

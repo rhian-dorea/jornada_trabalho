@@ -14,7 +14,7 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=padrao-escala';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=dsr-ciclo';
 import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
-import { createEmployeeFilters } from './filtros-funcionarios.js?v=gerar-filtros-2';
+import { createEmployeeFilters } from './filtros-funcionarios.js?v=filtro-multi';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');
