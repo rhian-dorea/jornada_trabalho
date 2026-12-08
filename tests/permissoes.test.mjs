@@ -40,17 +40,15 @@ test('dias fixos (página Escalas): sobrescreve com confirmação e só para que
   assert.match(fixed, /async function applyClear\(\)[\s\S]*if \(!confirm\('Apagar '[\s\S]*saveScheduleBatch\(chunks\[i\], true\)/);
 });
 
-test('página Escalas: clique na célula troca T → D → vazio sem abrir janela e avisa quando não dá', () => {
+test('janela do dia: grupo T · D · Limpar, avisos em destaque e janela de um funcionário fecha ao salvar', () => {
   const app = read('js/app.js'), html = read('index.html');
-  assert.match(app, /const CELL_CYCLE=\['T','F',''\]/);
-  // Quem lança escala troca direto na célula; os demais continuam só consultando o dia.
-  assert.match(app, /if\(c\)\{if\(canLaunch\(\)\)cycleCell\(c\.dataset\.e,c\.dataset\.d\);else openDay\(c\.dataset\.d,c\.dataset\.e\)\}/);
-  // As mesmas regras da janela valem no clique: férias, descanso obrigatório, DSR e trabalho bloqueado.
-  assert.match(app, /function launchBlock\(e,date,v\)\{/);
-  assert.match(app, /async function cycleCell\(id,ds\)\{[\s\S]*launchBlock\(e,date,v\)[\s\S]*skipped\.push\('Não dá para lançar '/);
-  assert.match(app, /const date=fromKey\(ds\),blocked=launchBlock\(e,date,v\);\s*if\(blocked\)\{toast\(blocked\);return\}/);
-  // Sem confirm() no clique; desativado só corrige lançamento existente (administrador e geral).
-  assert.doesNotMatch(app.match(/async function cycleCell[\s\S]*?\n\}/)[0], /confirm\(/);
-  assert.match(app, /if\(!e\.ativo&&!\(current&&fixesHistory\(\)\)\)/);
-  assert.match(html, /id="cycleHint" hidden>Clique na célula para trocar: T → D → vazio</);
+  assert.match(app, /const DAY_OPTIONS=\[\['T','T','Trabalho'[^\]]*\],\['F','D','DSR'[^\]]*\],\['','—','Limpar'/);
+  assert.match(app, /class="seg" role="group"/);
+  assert.match(app, /dayNote\('danger','⛔','Descanso obrigatório:'/);
+  assert.match(app, /if\(saved&&\$\('#ovDay'\)\.style\.display==='flex'&&\$\('#dB'\)\.dataset\.employee===id/);
+  // Clique na célula continua abrindo a janela (sem troca direta).
+  assert.match(app, /if\(c\)openDay\(c\.dataset\.d,c\.dataset\.e\);/);
+  assert.doesNotMatch(app, /cycleCell/);
+  assert.match(html, /id="dAll" hidden>Ver todos do dia</);
+  assert.match(html, /id="dKeys" hidden>/);
 });
