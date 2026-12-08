@@ -7,14 +7,14 @@ insert into auth.users(id) values
   ('30000000-0000-4000-8000-000000000001'), ('30000000-0000-4000-8000-000000000002'),
   ('30000000-0000-4000-8000-000000000003'), ('30000000-0000-4000-8000-000000000004');
 insert into public.perfis(id,nome,perfil) values
-  ('30000000-0000-4000-8000-000000000001','Admin ITB','administrador'),
-  ('30000000-0000-4000-8000-000000000002','Gestor ITB','gestor'),
-  ('30000000-0000-4000-8000-000000000003','Admin PGU','administrador'),
+  ('30000000-0000-4000-8000-000000000001','Admin FA','administrador'),
+  ('30000000-0000-4000-8000-000000000002','Gestor FA','gestor'),
+  ('30000000-0000-4000-8000-000000000003','Admin FB','administrador'),
   ('30000000-0000-4000-8000-000000000004','Geral','geral');
 insert into public.perfil_equipes values
-  ('30000000-0000-4000-8000-000000000001','ITB · REDE',default),
-  ('30000000-0000-4000-8000-000000000002','ITB · REDE',default),
-  ('30000000-0000-4000-8000-000000000003','PGU · GPON',default);
+  ('30000000-0000-4000-8000-000000000001','FA · REDE',default),
+  ('30000000-0000-4000-8000-000000000002','FA · REDE',default),
+  ('30000000-0000-4000-8000-000000000003','FB · GPON',default);
 set local role authenticated;
 
 -- Login geral importa a planilha de todos os setores, mas não publica escala.
@@ -23,9 +23,9 @@ do $$
 declare v jsonb; v_id uuid;
 begin
   v := public.importar_funcionarios('[
-    {"nome":"Ana Rede","sexo":"F","cargo":"Instaladora","equipe":"ITB · REDE","matricula":"7001"},
-    {"nome":"Bruno Rede","sexo":"M","cargo":"Técnico","equipe":"ITB · REDE","matricula":"7002"},
-    {"nome":"Caio Gpon","sexo":"M","cargo":"Operador","equipe":"PGU · GPON","matricula":"7003"}]');
+    {"nome":"Ana Rede","sexo":"F","cargo":"Instaladora","equipe":"FA · REDE","matricula":"7001"},
+    {"nome":"Bruno Rede","sexo":"M","cargo":"Técnico","equipe":"FA · REDE","matricula":"7002"},
+    {"nome":"Caio Gpon","sexo":"M","cargo":"Operador","equipe":"FB · GPON","matricula":"7003"}]');
   if (v->>'inseridos')::int <> 3 then raise exception 'Falha: geral importou %', v; end if;
   begin
     perform public.importar_funcionarios('[{"nome":"Sem Setor","sexo":"M","cargo":"X"}]');
@@ -44,14 +44,14 @@ set local request.jwt.claim.sub='30000000-0000-4000-8000-000000000001';
 do $$
 declare v jsonb;
 begin
-  v := public.importar_funcionarios('[{"nome":"Dora Rede","sexo":"F","cargo":"Instaladora","equipe":"ITB · REDE","matricula":"7004"}]');
+  v := public.importar_funcionarios('[{"nome":"Dora Rede","sexo":"F","cargo":"Instaladora","equipe":"FA · REDE","matricula":"7004"}]');
   if (v->>'inseridos')::int <> 1 then raise exception 'Falha: admin não importou no próprio setor'; end if;
   begin
-    perform public.importar_funcionarios('[{"nome":"Eva Gpon","sexo":"F","cargo":"X","equipe":"PGU · GPON"}]');
+    perform public.importar_funcionarios('[{"nome":"Eva Gpon","sexo":"F","cargo":"X","equipe":"FB · GPON"}]');
     raise exception 'Falha: admin importou em outro setor';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.importar_funcionarios('[{"nome":"Caio Gpon","sexo":"M","cargo":"X","equipe":"ITB · REDE","matricula":"7003"}]');
+    perform public.importar_funcionarios('[{"nome":"Caio Gpon","sexo":"M","cargo":"X","equipe":"FA · REDE","matricula":"7003"}]');
     raise exception 'Falha: admin moveu pessoa de outro setor pela matrícula';
   exception when insufficient_privilege then null; end;
   if (select count(*) from public.funcionarios) <> 3 then raise exception 'Falha: admin enxerga outro setor'; end if;
@@ -60,7 +60,7 @@ end $$;
 -- 018: o gestor publica para os funcionários ligados a ele (Ana e Bruno), não por setor.
 reset role;
 insert into public.gestores(id,nome,usuario_id) values
-  ('30000000-0000-4000-8000-0000000000a2','Gestor ITB','30000000-0000-4000-8000-000000000002');
+  ('30000000-0000-4000-8000-0000000000a2','Gestor FA','30000000-0000-4000-8000-000000000002');
 update public.funcionarios set gestor_id='30000000-0000-4000-8000-0000000000a2' where matricula in ('7001','7002');
 set local role authenticated;
 

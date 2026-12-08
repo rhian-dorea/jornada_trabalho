@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Cadastra um login como administrador de um setor, ou passa um login existente para administrador.
 -- Execute após a 014.
 --

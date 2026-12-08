@@ -1,4 +1,4 @@
-// Gerador automático de escala (porta do planejador "Escala 5x2 — Planejamento R2T").
+// Gerador automático de escala (porta do planejador "Escala 5x2 — Planejamento").
 // Módulo puro: não acessa banco nem DOM. Códigos por dia:
 //   'T' trabalho · 'HT' trabalho em feriado · 'F' folga/DSR · 'H' feriado não trabalhado · 'V' férias (migração 026).
 // Férias vêm sempre de fixed(id, key) = 'V': não viram trabalho nem DSR, não são publicadas, a semana com férias

@@ -1,5 +1,14 @@
 # Atualizações
 
+## 2026-12-08 — Repositório público: segurança e exemplos fictícios
+
+- **Content-Security-Policy** no `index.html`: o navegador só executa scripts do próprio site e das bibliotecas (jsDelivr e SheetJS), só conecta com o Supabase do projeto e bloqueia estilos e scripts inline, plugins e envio de formulário para fora. Os 3 estilos inline do login foram para o CSS.
+- **supabase-js** carregado do arquivo fixo `dist/umd/supabase.js` com hash de integridade (SRI), como já era o ExcelJS e o SheetJS.
+- O site não abre dentro de outra página (proteção contra clickjacking).
+- Scripts de `sql/admin`: no git ficam só os modelos. Os preenchidos com dados reais vão para `sql/admin/privado/`, ignorada pelo git (cada modelo avisa no topo). Também ficam fora do git `docs/DUVIDAS_NOVA_ESCALA.md`, `static/` e planilhas `.xlsx/.xls/.csv`.
+- Testes e documentação usam exemplos fictícios (CLIENTE A, CIDADE A, GESTOR 2...) no lugar de cliente, setores, cidades e nomes de gestores.
+- Novo [SECURITY.md](SECURITY.md): o que pode e o que nunca pode ser publicado. Testes novos impedem que a CSP, o SRI ou a proteção de dados sejam removidos sem querer. Sem migração nova.
+
 ## 2026-12-08 — Férias (migração 026) e letras novas: D = DSR, F = Férias
 
 - **Letras:** no site e nas planilhas do Excel o DSR (folga) passou a ser **D** (verde). **F** agora é **Férias**, em roxo. T continua azul.
@@ -187,12 +196,12 @@
 
 ## 2026-12-05 — setor importado sem prefixo
 
-- O setor de cada funcionário importado fica exatamente como na coluna SETOR da planilha (ex.: "CLARO GPON INSTALAÇÃO EUNAPOLIS - HOME CONNECT"). O nome da aba ou uma coluna Filial não viram mais prefixo; o campo "Prefixo de filial" da importação é opcional e vem vazio.
+- O setor de cada funcionário importado fica exatamente como na coluna SETOR da planilha (ex.: "CLIENTE A INSTALAÇÃO CIDADE A - RESIDENCIAL"). O nome da aba ou uma coluna Filial não viram mais prefixo; o campo "Prefixo de filial" da importação é opcional e vem vazio.
 - Corrige a importação da planilha com aba "Excel - Ativos - Cadastro Tiago", que gravava o setor como "EXCEL - - CADASTRO TIAGO · …" e recusava 5 linhas por passar de 80 caracteres. Reimportar o mesmo arquivo corrige os setores pela matrícula.
 
 ## 2026-12-05 — município e feriados municipais
 
-- `funcionarios.municipio` (migração 017): importado da coluna Municipio da planilha ATIVOS CLARO BAHIA e exibido no cadastro, na análise, no gerador e na exportação.
+- `funcionarios.municipio` (migração 017): importado da coluna Municipio da planilha ATIVOS e exibido no cadastro, na análise, no gerador e na exportação.
 - Feriado em `config_escala.feriados` com `"municipio"` vale só para quem trabalha no município; sem município, vale para todos. O banco (`eh_feriado_funcionario`) e a tela aplicam a mesma regra, sem diferenciar maiúsculas e acentos.
 
 ## 2026-12-05 — escala por ciclo de 16 a 15

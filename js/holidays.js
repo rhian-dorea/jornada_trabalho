@@ -17,7 +17,7 @@ export function nationalHolidays(year) {
 export const normalizeMunicipio = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toUpperCase().replace(/\s+/g, ' ').trim();
 
-// Feriados da empresa (public.config_escala.feriados). Sem "municipio": valem para todos (ex.: 2/7 na Bahia).
+// Feriados da empresa (public.config_escala.feriados). Sem "municipio": valem para todos (ex.: feriado estadual).
 // Com "municipio": valem só para quem trabalha naquele município.
 let company = new Map(), municipal = new Map();
 export function setCompanyHolidays(list = []) {

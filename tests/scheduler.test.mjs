@@ -204,9 +204,9 @@ test('regime compensatório com ciclo: meta do mês que não cabe inteira no cic
 
 test('gerador: feriado municipal vira feriado só para quem é do município', async () => {
   const { setCompanyHolidays } = await import('../js/holidays.js?v=20261205-1');
-  setCompanyHolidays([{ data: '2027-04-06', nome: 'Feriado de Feira', municipio: 'FEIRA DE SANTANA' }]);
+  setCompanyHolidays([{ data: '2027-04-06', nome: 'Feriado da Cidade B', municipio: 'CIDADE B' }]);
   try {
-    const employees = [{ id: 'f', nome: 'Feira', sexo: 'M', municipio: 'Feira de Santana' }, { id: 'i', nome: 'Itabuna', sexo: 'M', municipio: 'ITABUNA' }];
+    const employees = [{ id: 'f', nome: 'Cidade B', sexo: 'M', municipio: 'Cidade B' }, { id: 'i', nome: 'Cidade E', sexo: 'M', municipio: 'CIDADE E' }];
     const result = buildSchedule({ employees, year: 2027, month: 3, ops: '1111100' });
     const i = result.days.findIndex(d => d.key === '2027-04-06');
     assert.equal(result.codes[0][i], 'H');

@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Faz dois ou mais gestores verem e alterarem os mesmos funcionários (a soma das equipes deles).
 -- Execute após a 025.
 --

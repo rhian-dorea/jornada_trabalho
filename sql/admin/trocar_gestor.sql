@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Execute após a 018. Troca o gestor de um funcionário pela matrícula.
 -- Use o nome exato de listar_gestores.sql. Pelo aplicativo, administrador e geral fazem o mesmo
 -- em Funcionários → Editar → Gestor.

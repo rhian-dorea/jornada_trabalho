@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Setores existentes e quantos funcionários e logins cada um tem.
 -- Não há tabela de setores: o setor é o texto em funcionarios.equipe e perfil_equipes.equipe.
 -- Grafias parecidas ('Equipe A' e 'equipe a') são setores diferentes. Use o nome exato da lista.

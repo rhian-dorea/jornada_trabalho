@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Para um login que já tem perfil, mas nenhum setor.
 -- Use o nome exato de listar_setores.sql. Se o login já tiver outro setor, a 014 gera erro
 -- em perfil_um_setor; nesse caso use transferir_login.sql.

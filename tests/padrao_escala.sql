@@ -8,11 +8,11 @@ insert into auth.users(id) values
 insert into public.perfis(id,nome,perfil) values
   ('93000000-0000-4000-8000-000000000001','Geral','geral'),
   ('93000000-0000-4000-8000-000000000002','Admin A','administrador'),
-  ('93000000-0000-4000-8000-000000000003','Gestor Diego','gestor'),
+  ('93000000-0000-4000-8000-000000000003','Gestor Dois','gestor'),
   ('93000000-0000-4000-8000-000000000004','Gerente','gerente');
 insert into public.perfil_equipes values ('93000000-0000-4000-8000-000000000002','A',default);
 insert into public.gestores(id,nome,usuario_id) values
-  ('9300000a-0000-4000-8000-000000000001','DIEGO','93000000-0000-4000-8000-000000000003');
+  ('9300000a-0000-4000-8000-000000000001','GESTOR 2','93000000-0000-4000-8000-000000000003');
 insert into public.funcionarios(id,nome,sexo,equipe,matricula,gestor_id,ativo) values
   ('9300000f-0000-4000-8000-000000000001','Ana','F','A','3001',null,true),
   ('9300000f-0000-4000-8000-000000000002','Bia','F','B','3002','9300000a-0000-4000-8000-000000000001',true),

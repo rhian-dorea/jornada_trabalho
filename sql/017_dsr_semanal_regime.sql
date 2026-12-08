@@ -14,7 +14,7 @@ alter table public.funcionarios drop constraint if exists funcionario_municipio_
 alter table public.funcionarios add constraint funcionario_municipio_valido
   check (municipio is null or length(btrim(municipio)) between 1 and 80);
 
--- Compara municípios sem diferenciar maiúsculas, acentos e espaços ("Feira de Santana" = "FEIRA DE SANTANA").
+-- Compara municípios sem diferenciar maiúsculas, acentos e espaços ("Cidade Exemplo" = "CIDADE EXEMPLO").
 create or replace function public.normalizar_municipio(p text) returns text
 language sql immutable set search_path = '' as $$
   select nullif(pg_catalog.regexp_replace(pg_catalog.translate(upper(btrim(coalesce(p,''))),

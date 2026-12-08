@@ -15,6 +15,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 | Preparar banco, contas e equipes (inclui o passo a passo da 017) | [Configuração do Supabase](docs/CONFIGURACAO_SUPABASE.md) |
 | Cadastrar feriados estaduais e municipais (pendente após a 017) | [Feriados da empresa](#feriados-da-empresa-pendente-após-aplicar-a-017) e [`sql/admin/cadastrar_feriados.sql`](sql/admin/cadastrar_feriados.sql) |
 | Publicar e manter a instalação | [Implantação, backup e manutenção](docs/IMPLANTACAO.md) |
+| Segurança do repositório público (o que pode e o que nunca pode ser publicado) | [Segurança](SECURITY.md) |
 | Consultar validações técnicas | [Regras de negócio](docs/REGRAS_DE_NEGOCIO.md) e [matriz de homologação](tests/VALIDACAO_SUPABASE.md) |
 | Ver o histórico | [Atualizações](UPDATES.md) |
 
@@ -25,7 +26,7 @@ Planejamento de trabalho, folgas e descanso semanal remunerado (DSR), com calend
 - **Resumo individual:** dias trabalhados, dias sem trabalho, folgas, motivos de descanso, feriados não trabalhados e situação do DSR mensal.
 - **Feriados:** somente nacionais, com nome e fundo próprio. Sábados e domingos recebem destaque suave.
 - **Funcionários:** cadastro, edição, cargos adicionais, desativação e reativação, preservando histórico.
-- **Gerar escala:** importa a planilha de ativos (.xlsx/.xls, formato ATIVOS CLARO BAHIA), gera o ciclo para os funcionários escolhidos nos filtros Funcionário, Função, Setor e Gestor (cada um aceita 1 ou mais opções marcadas, e eles se ajustam entre si) conforme o modelo de operação (Seg–Sex, Seg–Sáb rotativa, Seg–Dom contínua ou personalizado), confere as regras, permite ajuste por clique, compara "Só a lei" × "Meta da empresa" em dezembro/2026, exporta .xlsx e publica no banco. Gestor e administrador publicam no próprio escopo; o login geral gera, exporta, importa e publica em qualquer setor (migração 022).
+- **Gerar escala:** importa a planilha de ativos (.xlsx/.xls, formato ATIVOS), gera o ciclo para os funcionários escolhidos nos filtros Funcionário, Função, Setor e Gestor (cada um aceita 1 ou mais opções marcadas, e eles se ajustam entre si) conforme o modelo de operação (Seg–Sex, Seg–Sáb rotativa, Seg–Dom contínua ou personalizado), confere as regras, permite ajuste por clique, compara "Só a lei" × "Meta da empresa" em dezembro/2026, exporta .xlsx e publica no banco. Gestor e administrador publicam no próprio escopo; o login geral gera, exporta, importa e publica em qualquer setor (migração 022).
 - **Filtro de DSR:** na página de escalas, mostra todos, só quem falta ajustar o DSR do ciclo ou só quem está em dia. Na Tabela, quem falta ajustar aparece sempre primeiro.
 - **Extrações (.xlsx):** na página de escalas, Escala do ciclo e Resumo de DSR do ciclo exibido, com os filtros de gestor e funcionário; em Funcionários, a lista filtrada. Todas trazem as colunas de jornada (jornada, almoço, entrada, início e término do almoço, saída e vigência). Formatadas como tabela do Excel. Administrador, gestor, gerente e geral.
 - **Jornada de horário:** tela **Jornada** para todos os perfis. Informe a jornada diária, a duração do almoço, a entrada e o início do almoço; o término do almoço e a saída são calculados na hora (saída = entrada + jornada + almoço; o almoço não conta como hora trabalhada). Padrão: 08:24 de jornada e 02:00 de almoço. Acima de 08:24 (limite da escala 5×2 a partir de 16/12/2026) o salvamento é permitido, com aviso. A lista tem filtros de **nome** (ou matrícula), **função**, **setor** (o centro de custo da planilha) e **gestor**, que se ajustam entre si. Aplica a um ou vários funcionários a partir de uma data (hoje ou depois): os dias anteriores mantêm a jornada da época. Na aba **Tabela**, a coluna **JORNADA** mostra a jornada de cada pessoa no ciclo, e as extrações .xlsx trazem as colunas de jornada. Gravam: login geral, administrador (próprio setor) e gestor (seus funcionários); gerente e funcionário consultam e simulam. Requer a migração 021.
@@ -103,8 +104,8 @@ Exemplo da Lara: Trabalho em **16–19/11 e 21–23/11**. Trabalhar também no d
 
    ```sql
    update public.config_escala set feriados = '[
-     {"data":"2027-07-02","nome":"Independência da Bahia"},
-     {"data":"AAAA-MM-DD","nome":"Feriado municipal","municipio":"FEIRA DE SANTANA"}
+     {"data":"2027-07-02","nome":"Feriado estadual"},
+     {"data":"AAAA-MM-DD","nome":"Feriado municipal","municipio":"CIDADE B"}
    ]'::jsonb where id = 1;
    ```
 
@@ -114,7 +115,7 @@ Exemplo da Lara: Trabalho em **16–19/11 e 21–23/11**. Trabalhar também no d
 
    ```sql
    update public.config_escala
-   set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome do feriado","municipio":"ITABUNA"}]'::jsonb
+   set feriados = feriados || '[{"data":"AAAA-MM-DD","nome":"Nome do feriado","municipio":"CIDADE E"}]'::jsonb
    where id = 1;
    ```
 

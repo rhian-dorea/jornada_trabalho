@@ -113,3 +113,19 @@ dist/
 
 # Planilhas e scripts gerados com dados reais de funcionários
 excel_gestor/
+
+# ==========================================
+# Dados reais (nunca publicar: o repositório é público)
+# ==========================================
+# Cópias dos scripts de sql/admin preenchidas com e-mails, nomes e matrículas reais.
+# Em sql/admin ficam só os modelos; copie o modelo para sql/admin/privado/ antes de preencher.
+sql/admin/privado/
+privado/
+*.local.sql
+# Anotações internas e imagens de clientes/parceiros
+docs/DUVIDAS_NOVA_ESCALA.md
+static/
+# Planilhas exportadas pelo sistema
+*.xlsx
+*.xls
+*.csv

@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Cadastra funcionários em um setor. Prefira o app (Funcionários → Novo funcionário),
 -- que preenche o setor do administrador e passa pelas validações da RPC.
 -- Use este script para vários cadastros de uma vez ou para um setor ainda sem administrador.

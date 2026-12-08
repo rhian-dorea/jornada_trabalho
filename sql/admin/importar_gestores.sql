@@ -1,3 +1,5 @@
+-- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
+-- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
 -- Execute após a 018. Importa a planilha Matrícula → Gestor.
 -- Troque as linhas de exemplo em "insert into planilha" pelos dados da planilha (uma linha por funcionário).
 -- Cria os gestores que ainda não existem e liga cada funcionário pela matrícula.
