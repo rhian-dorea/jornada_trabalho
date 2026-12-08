@@ -1,9 +1,15 @@
 import { weekDates, uses5x2, weekRequirement, cycleRequirement, enforcedPeriods, periodRanges, periodRule } from './schedule-policy.js?v=analise-ciclo';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 import { holidayOf } from './holidays.js?v=20261205-1';
+import { dsrDepoisDasFerias } from './ferias.js?v=ferias';
 
 const fmt = d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(-2)}`;
 const PORTARIA_SEMANA = 'Portaria MTE 2.041/2026, art. 4º, § 1º';
+// Férias (status 'V', migração 026): o dia de férias não é trabalho nem DSR. A semana com férias não tem mínimo
+// de 2 DSR e, no ciclo com férias, a contagem recomeça na volta: ⌈(dias da volta até o fim do ciclo) × 2 ÷ 7⌉.
+const VAC = 'V';
+const vacDays = (employee, dates, statusAt) => dates.filter(d => statusAt(employee.id, d) === VAC).length;
+const cycleRequired = (cycle, employee, statusAt) => dsrDepoisDasFerias(cycle.required, cycle.dates.map(d => statusAt(employee.id, d) === VAC));
 
 // Segundas-feiras das semanas que tocam o período.
 function weekStarts(start, end) {
@@ -28,7 +34,7 @@ export function periodDsr(employee, start, end, statusAt, restrictionsAt, { cycl
   let granted = 0, available = 0;
   for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const status = statusAt(employee.id, d);
-    if (holidayOf(employee, d) || status === 'T' || status === 'H') continue;
+    if (holidayOf(employee, d) || status === 'T' || status === 'H' || status === VAC) continue;
     available++;
     if (isDsrDate(employee, d, statusAt, restrictionsAt)) granted++;
   }
@@ -82,7 +88,7 @@ export function validateMonthlyDsrWork(employee, date, isWorking, statusAt = () 
 // Sem ACT/CCT: 2 DSR em cada semana de segunda a domingo, a partir de 16/12/2026.
 export function validateWeeklyDsrWork(employee, date, isWorking, statusAt = () => '') {
   const week = weekRequirement(date);
-  if (!week.required || date < week.start) return '';
+  if (!week.required || date < week.start || vacDays(employee, week.dates, statusAt)) return '';
   const same = d => +d === +new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const unavailable = week.dates.filter(d => same(d) || holidayOf(employee, d) || isWorking(employee.id, d) || statusAt(employee.id, d) === 'H').length;
   const left = week.dates.length - unavailable;
@@ -95,33 +101,36 @@ export function validateCycleDsrWork(employee, date, isWorking, statusAt = () =>
   const cycle = cycleRequirement(date);
   if (!cycle.required) return '';
   const same = d => +d === +new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const unavailable = cycle.dates.filter(d => same(d) || holidayOf(employee, d) || isWorking(employee.id, d) || statusAt(employee.id, d) === 'H').length;
+  const required = cycleRequired(cycle, employee, statusAt);
+  const unavailable = cycle.dates.filter(d => same(d) || holidayOf(employee, d) || isWorking(employee.id, d) || ['H', VAC].includes(statusAt(employee.id, d))).length;
   const left = cycle.dates.length - unavailable;
-  return left < cycle.required
-    ? `Bloqueado: o ciclo de ${fmt(cycle.start)} a ${fmt(cycle.end)} precisa de ${cycle.required} DSR (dias do ciclo × 2 ÷ 7, em qualquer dia). Este lançamento deixaria ${left} dia${left === 1 ? '' : 's'} para DSR.` : '';
+  return left < required
+    ? `Bloqueado: o ciclo de ${fmt(cycle.start)} a ${fmt(cycle.end)} precisa de ${required} DSR (dias do ciclo × 2 ÷ 7, em qualquer dia). Este lançamento deixaria ${left} dia${left === 1 ? '' : 's'} para DSR.` : '';
 }
 
 // Regime por ciclo: quando só restam os dias livres exigidos no ciclo, eles viram descanso obrigatório.
 export function cycleRestRestrictions(employee, date, statusAt) {
   const cycle = cycleRequirement(date);
   if (!cycle.required || holidayOf(employee, date) || statusAt(employee.id, date)) return [];
-  const free = cycle.dates.filter(d => !holidayOf(employee, d) && !['T', 'H'].includes(statusAt(employee.id, d)));
-  return free.length <= cycle.required ? [{
-    kind: 'ciclo', short: cycle.required + ' DSR no ciclo',
-    message: `Bloqueado: o ciclo de ${fmt(cycle.start)} a ${fmt(cycle.end)} precisa de ${cycle.required} DSR; restam ${free.length} dia${free.length === 1 ? '' : 's'} livre${free.length === 1 ? '' : 's'}.`
+  const required = cycleRequired(cycle, employee, statusAt);
+  const free = cycle.dates.filter(d => !holidayOf(employee, d) && !['T', 'H', VAC].includes(statusAt(employee.id, d)));
+  return free.length <= required ? [{
+    kind: 'ciclo', short: required + ' DSR no ciclo',
+    message: `Bloqueado: o ciclo de ${fmt(cycle.start)} a ${fmt(cycle.end)} precisa de ${required} DSR; restam ${free.length} dia${free.length === 1 ? '' : 's'} livre${free.length === 1 ? '' : 's'}.`
   }] : [];
 }
 
 export function weeklyDsr(employee, date, statusAt, restrictionsAt) {
   const week = weekRequirement(date), dates = week.required ? week.dates : weekDates(date);
   const granted = dates.filter(d => isDsrDate(employee, d, statusAt, restrictionsAt)).length;
+  if (week.required && vacDays(employee, week.dates, statusAt)) return { required: 0, granted, missing: 0, start: week.start, end: week.end, vacation: true };
   return { required: week.required, granted, missing: Math.max(0, week.required - granted), start: week.start, end: week.end };
 }
 
 // Quando só restam os dias livres exigidos na semana, eles viram descanso obrigatório.
 export function weeklyRestRestrictions(employee, date, statusAt) {
   const week = weekRequirement(date);
-  if (!week.required || date < week.start || holidayOf(employee, date) || statusAt(employee.id, date)) return [];
+  if (!week.required || date < week.start || holidayOf(employee, date) || statusAt(employee.id, date) || vacDays(employee, week.dates, statusAt)) return [];
   const free = week.dates.filter(d => !holidayOf(employee, d) && !['T', 'H'].includes(statusAt(employee.id, d)));
   return free.length <= week.required ? [{
     kind: 'semana', short: '2 DSR na semana (5×2)',

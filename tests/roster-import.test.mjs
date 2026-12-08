@@ -58,7 +58,7 @@ test('exportação: uma coluna por dia do mês, legenda e fórmulas neutralizada
   assert.equal(rows[1][0], "'=HYPERLINK(\"x\")");
   assert.equal(rows[1][1], "'@cmd");
   assert.equal(rows[1][5 + 24], 'FERIADO');
-  assert.ok(rows[1].includes('DSR'));
+  assert.ok(rows[1].includes('D'));
   assert.equal(rows.at(-1)[0], 'Trabalhando no dia');
 });
 

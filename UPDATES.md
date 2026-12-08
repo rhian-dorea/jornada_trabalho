@@ -1,5 +1,15 @@
 # Atualizações
 
+## 2026-12-08 — Férias (migração 026) e letras novas: D = DSR, F = Férias
+
+- **Letras:** no site e nas planilhas do Excel o DSR (folga) passou a ser **D** (verde). **F** agora é **Férias**, em roxo. T continua azul.
+- Novo botão **Férias** na página Escalas: escolha o funcionário na lista (busca por nome, matrícula, função, setor ou cidade; quem já está de férias ou tem férias marcadas aparece indicado), a data de início e a data da **volta ao trabalho**. Padrão de **30 dias** (a volta é sugerida sozinha) e mínimo de **20**. Os dias de férias vão do início até a véspera da volta.
+- Ao salvar, os lançamentos de Trabalho e DSR desses dias são apagados. Enquanto as férias existirem, o banco recusa Trabalho ou DSR nesses dias, venha de onde vier (clique na escala, Gerar escala, Padrão, Dias fixos ou importação). As férias podem ser excluídas na mesma janela.
+- DSR com férias: os dias de férias não contam. No ciclo em que há férias, a contagem recomeça na volta: ⌈(dias da volta até o fim do ciclo) × 2 ÷ 7⌉ (ex.: volta em 05/02, ciclo até 15/02 → 11 dias → 4 DSR). Se a pessoa não volta dentro do ciclo, não há mínimo nele.
+- Gerar escala, Padrão e Dias fixos mostram os dias de férias como **F** e não lançam nada neles.
+- Planilhas extraídas: os nomes das colunas são gravados de novo no cabeçalho da tabela, sem vazio nem repetido, para o Excel não deixar coluna sem nome.
+- **Aplicar no Supabase:** `sql/026_ferias.sql`. Desfazer: `sql/026_rollback.sql` (apaga as férias cadastradas). Sem a migração, o botão Férias não aparece.
+
 ## 2026-12-08 — Gerar escala: padrão de grupo (revezamento de 2, 3, 4... pessoas)
 
 - Novo botão **Padrão de grupo** na Gerar escala. Escolha quantas pessoas o padrão tem (2 a 10) e quantas semanas se repetem (1 a 4, de segunda a domingo), e marque **T**/**F** de cada pessoa em cada dia. A linha **Trabalhando** mostra quantas pessoas do padrão trabalham em cada dia (⚠ 0 quando ninguém).

@@ -21,8 +21,8 @@ export function cycleDays(cycle) {
 
 // Cores das células (fundo, texto): mesmas situações da Tabela do ciclo. Qualquer outro texto na
 // coluna do dia é o motivo de um descanso obrigatório (ex.: "7º dia seguido") e sai em vermelho.
-// T (trabalho) azul e F (folga) verde, como na escala do site.
-export const CODE_TONES = Object.freeze({ T: ['DBEAFE', '1E3A8A'], F: ['DCFCE7', '166534'], FE: ['FEF3C7', '92400E'] });
+// T (trabalho) azul, D (DSR) verde, F (férias) roxo e FE (feriado) amarelo, como na escala do site.
+export const CODE_TONES = Object.freeze({ T: ['DBEAFE', '1E3A8A'], D: ['DCFCE7', '166534'], F: ['EDE9FE', '5B21B6'], FE: ['FEF3C7', '92400E'] });
 const REST_TONE = ['FEE2E2', 'B91C1C'];
 const STATUS_TONES = Object.freeze({ 'Em dia': ['DCFCE7', '166534'], Pendente: ['FEF3C7', '92400E'] });
 const ACTIVE_TONES = Object.freeze({ Ativo: ['DCFCE7', '166534'], Desativado: ['F1F5F9', '64748B'] });
@@ -36,7 +36,7 @@ const hoursCells = (hoursOf, e) => { if (!hoursOf) return []; const h = hoursOf(
 
 /**
  * Escala do ciclo (aba Tabela): matrícula, funcionário, sexo, setor, gestor, ciclo, um dia por coluna e DSR do ciclo.
- * Cada dia traz T, F ou FE; no descanso obrigatório (⛔ na tela), codeAt devolve o motivo por extenso.
+ * Cada dia traz T, D (DSR), F (férias) ou FE; no descanso obrigatório (⛔ na tela), codeAt devolve o motivo por extenso.
  */
 export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf, hoursOf }) {
   const days = cycleDays(cycle), label = cycleLabel(cycle);
@@ -76,7 +76,7 @@ export function dsrSummarySheets({ cycle, entries, motiveAt, hoursOf }) {
     name: 'Datas de DSR', freeze: 2,
     columns: [{ header: 'Matrícula', width: 13 }, { header: 'Funcionário', width: 36 }, { header: 'Data', width: 12, date: true, center: true },
       { header: 'Dia', width: 7, center: true }, { header: 'Motivo', width: 50 }],
-    rows: entries.flatMap(({ employee: e, dsrDates }) => dsrDates.map(d => [...person(e), excelDate(d), WEEKDAY[d.getDay()], motiveAt(e, d) || 'Folga marcada']))
+    rows: entries.flatMap(({ employee: e, dsrDates }) => dsrDates.map(d => [...person(e), excelDate(d), WEEKDAY[d.getDay()], motiveAt(e, d) || 'DSR marcado']))
   };
   const holidays = {
     name: 'Feriados', freeze: 2,
@@ -125,6 +125,21 @@ export const wrappedLines = (text, width) => String(text).split(' · ')
   .reduce((sum, part) => sum + Math.max(1, Math.ceil(part.length / Math.max(1, width - 2))), 0);
 
 /** Monta a pasta: título, linhas de informação e, abaixo, a tabela do Excel (filtro, listras, cabeçalho fixo). */
+/**
+ * Nomes das colunas da tabela do Excel: sem quebra de linha, nunca vazios e sem repetir (o Excel compara
+ * sem diferenciar maiúsculas). Coluna sem nome vira "Coluna N"; repetida ganha " (2)", " (3)"...
+ */
+export function columnNames(columns) {
+  const seen = new Set();
+  return columns.map((c, i) => {
+    const base = String(c?.header ?? '').replace(/\s+/g, ' ').trim().slice(0, 250) || 'Coluna ' + (i + 1);
+    let name = base;
+    for (let n = 2; seen.has(name.toLocaleLowerCase('pt-BR')); n++) name = base + ' (' + n + ')';
+    seen.add(name.toLocaleLowerCase('pt-BR'));
+    return name;
+  });
+}
+
 export async function downloadExtraction({ filename, title, info = [], sheets }) {
   const ExcelJS = await loadExcelJS();
   const book = new ExcelJS.Workbook();
@@ -137,12 +152,17 @@ export async function downloadExtraction({ filename, title, info = [], sheets })
     ws.getCell(1, 1).font = { bold: true, size: 14, color: { argb: 'FF' + NAVY } };
     info.forEach((line, i) => { const cell = ws.getCell(2 + i, 1); cell.value = line; cell.font = { italic: true, size: 9, color: { argb: 'FF64748B' } }; });
     const empty = !sheet.rows.length;
-    const rows = empty ? [sheet.columns.map((_, i) => (i === 1 ? 'Nenhum registro para os filtros escolhidos.' : ''))] : sheet.rows;
+    const names = columnNames(sheet.columns);
+    const rows = (empty ? [sheet.columns.map((_, i) => (i === 1 ? 'Nenhum registro para os filtros escolhidos.' : ''))] : sheet.rows)
+      .map(row => names.map((_, i) => row[i] ?? ''));
     ws.addTable({
       name: 'Tabela' + (index + 1), ref: 'A' + headerRow, headerRow: true, totalsRow: false,
       style: { theme: 'TableStyleMedium2', showRowStripes: true },
-      columns: sheet.columns.map(c => ({ name: c.header, filterButton: true })), rows
+      columns: names.map(name => ({ name, filterButton: true })), rows
     });
+    // O Excel exige que o texto da célula de cabeçalho seja igual ao nome da coluna da tabela; se não for,
+    // ele "repara" o arquivo e a coluna fica sem nome. Grava os nomes de novo, explicitamente.
+    names.forEach((name, i) => { ws.getCell(headerRow, i + 1).value = name; });
     const lines = rows.map(() => 1);
     sheet.columns.forEach((c, i) => {
       const column = ws.getColumn(i + 1);

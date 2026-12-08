@@ -1,7 +1,7 @@
 // Padrão de escala por funcionário (migração 023): dias da semana em que a pessoa trabalha.
 // Módulo puro (sem banco nem DOM): valida o padrão e o projeta nos ciclos seguintes,
 // preenchendo só os dias sem lançamento e respeitando as regras da escala.
-import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO } from './scheduler.js?v=dsr-ciclo';
+import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=ferias';
 import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
@@ -147,7 +147,8 @@ const fromRecord = (code, holiday) => code === 'T' ? (holiday ? 'HT' : 'T') : co
 /**
  * Projeta o padrão de cada funcionário no período [start, end].
  * employees: [{id, sexo|sex, municipio}] · padroes: Map id → '1111100' ou modelo do ciclo { dias, inicio }
- * registro(id, 'AAAA-MM-DD') → 'T' | 'F' | 'H' | '' (lançamentos já gravados, inclusive anteriores ao período).
+ * registro(id, 'AAAA-MM-DD') → 'T' | 'F' | 'H' | 'V' | '' (lançamentos já gravados, inclusive anteriores ao período;
+ * 'V' = férias, migração 026: nunca é preenchido nem sobrescrito, e não é publicado).
  * Dias com lançamento são mantidos; só os vazios dentro do período são preenchidos (fill).
  * sobrescrever: true (dias fixos da página Escalas) ignora os lançamentos DENTRO do período e
  * preenche todos os dias dele; os lançamentos de fora continuam valendo para as regras de borda.
@@ -168,7 +169,8 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
     while (sundays < 8 && registro(e.id, dateKey(new Date(days[0].date.getFullYear(), days[0].date.getMonth(), days[0].date.getDate() - 1 - 7 * sundays))) === 'T') sundays++;
     days.forEach((d, i) => {
       const holiday = Boolean(holidayFor(d.date, e.municipio)) && holidayOff;
-      const kept = sobrescrever && d.inPeriod ? null : fromRecord(registro(e.id, d.key), Boolean(holidayFor(d.date, e.municipio)));
+      const gravado = registro(e.id, d.key);
+      const kept = gravado === 'V' ? 'V' : sobrescrever && d.inPeriod ? null : fromRecord(gravado, Boolean(holidayFor(d.date, e.municipio)));
       let code;
       if (kept) { code = kept; mine.push(false); }
       else {
@@ -186,7 +188,7 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
     if (policy.regime === 'semanal') {
       for (let w = 0; w < days.length / 7; w++) {
         const idx = [0, 1, 2, 3, 4, 5, 6].map(k => w * 7 + k).filter(i => days[i].date >= CHANGE_DATE);
-        if (!idx.length) continue;
+        if (!idx.length || idx.some(i => row[i] === 'V')) continue;   // semana com férias: sem mínimo de DSR
         let dsr = idx.filter(i => row[i] === 'F').length;
         while (dsr < PADRAO_REGRAS.dsrPorSemana) {
           const cand = idx.filter(i => mine[i] && row[i] === 'T');
@@ -204,7 +206,8 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
         if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
         const idx = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
         let dsr = idx.filter(i => row[i] === 'F').length;
-        while (dsr < cycleDsrTarget(c.start, c.end)) {
+        const alvo = vacationTarget(cycleDsrTarget(c.start, c.end), idx.map(i => row[i] === 'V'));
+        while (dsr < alvo) {
           const cand = idx.filter(i => mine[i] && row[i] === 'T');
           if (!cand.length) break;
           const dist = i => Math.min(...idx.filter(j => !isWork(row[j])).map(j => Math.abs(j - i)), 7);
