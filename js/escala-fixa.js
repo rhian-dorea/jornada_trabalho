@@ -39,6 +39,9 @@ export function initFixedDays({ state, refresh, toast, explain }) {
   const activeEmps = () => state().emps.filter(e => e.ativo);
   const filters = createEmployeeFilters({ name: '#fxSearch', role: '#fxRole', sector: '#fxSector', manager: '#fxManager' }, () => renderList());
   const shownEmps = () => filters.apply(activeEmps());
+  // Limpar filtros: volta nome, função, setor e gestor para "todos". Os funcionários já selecionados continuam selecionados.
+  const FILTER_IDS = ['#fxSearch', '#fxRole', '#fxSector', '#fxManager'];
+  $('#fxClearFilters').onclick = () => { for (const id of FILTER_IDS) $(id).value = ''; renderList(); $('#fxSearch').focus(); };
   // Quantos ciclos depois do atual (1 a 12; começa em 3). Limpar usa sempre os 3 padrão.
   $('#fxCount').innerHTML = Array.from({ length: CICLOS_MAX }, (_, i) => '<option value="' + (i + 1) + '">' + (i + 1) + '</option>').join('');
   $('#fxCount').value = String(PADRAO_REGRAS.ciclosAFrente);
@@ -153,6 +156,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     const pool = activeEmps();
     for (const id of [...selected]) if (!pool.some(e => e.id === id)) selected.delete(id);
     filters.fill(pool);
+    $('#fxClearFilters').hidden = !FILTER_IDS.some(id => $(id).value.trim());
     const shown = shownEmps(), { patterns } = state();
     $('#fxAll').checked = shown.length > 0 && shown.every(e => selected.has(e.id));
     $('#fxSelCount').textContent = selected.size ? selected.size + ' selecionado' + (selected.size === 1 ? '' : 's') : '';

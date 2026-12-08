@@ -894,6 +894,7 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .hours-bulk .gen-check { margin: 0; white-space: nowrap; }
 .hours-bulk input { width: auto; }
 .hours-sel { color: var(--tbt); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.hours-bulk .clear-filters { width: auto; margin-left: auto; }
 .hours-list { max-height: 650px; overflow: auto; border: 1px solid var(--bd); border-radius: 10px; }
 .hours-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
 .hours-table th, .hours-table td { min-width: 0; padding: 7px 9px; border-right: 0; border-bottom: 1px solid var(--bd); text-align: left; white-space: nowrap; font-size: 12.5px; }
