@@ -580,6 +580,25 @@ td.h { background: var(--fb); }
 .gen-grid thead tr.cov th.nm { z-index: 3; color: var(--tx); font-size: 13px; font-weight: 800; }
 .gen-grid thead tr.cov th.nm small { font-weight: 600; }
 .gen-grid .cov-n { display: inline-block; min-width: 26px; padding: 3px 4px; border-radius: 7px; background: var(--tb); color: var(--tbt); font-size: 15px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+/* Grade compacta: uma linha por funcionário, para caber o máximo de gente na tela. */
+.gen-grid tbody th, .gen-grid tbody td { padding: 2px 2px; line-height: 1.25; }
+.gen-grid tbody .nm { overflow: hidden; width: 240px; min-width: 240px; max-width: 240px; padding: 2px 8px; white-space: nowrap; text-overflow: ellipsis; }
+.gen-grid tbody .nm small { display: inline; margin-left: 6px; font-size: 10px; }
+/* Tela larga: sem rolagem dentro da tabela. Todos os funcionários aparecem e a página rola; o cabeçalho dos dias
+   e a linha "Trabalhando no dia" ficam presos logo abaixo do menu (52px + 1px de borda). */
+@media (min-width: 1300px) {
+  .gen-grid-panel { overflow: visible; }
+  .gen-grid { max-height: none; overflow: visible; }
+  .gen-grid table { width: 100%; }
+  .gen-grid th, .gen-grid td { min-width: 0; }
+  .gen-grid thead th { top: 53px; }
+  .gen-grid thead tr.cov th, .gen-grid thead tr.cov td { top: 93px; padding-right: 1px; padding-left: 1px; }
+  .gen-grid .cov-n { min-width: 20px; padding: 3px 1px; font-size: 14px; }
+  .gen-grid thead tr:first-child th:first-child { border-top-left-radius: 18px; }
+  .gen-grid thead tr:first-child th:last-child { border-top-right-radius: 18px; }
+}
+/* Tela estreita: a tabela rola dentro da caixa, que ocupa quase a altura toda da tela. */
+@media (max-width: 1299px) { .gen-grid { max-height: calc(100vh - 80px); } }
 .gen-grid tr.cov td.low .cov-n { background: var(--dgb); color: var(--dg); }
 .gen-grid tr.cov td.zero .cov-n { background: var(--dg); color: #fff; font-size: 13px; }
 .gen-alerts { margin-top: 14px; }
@@ -1008,3 +1027,31 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 @media (max-width: 760px) { .fixed-cycle-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .fixed-cycle-grid table { min-width: 0; border-spacing: 2px; } .fixed-cycle-grid thead th:first-child, .fixed-cycle-grid th[scope="row"] { width: 66px; } .fixed-cycle-grid thead th:last-child, .fixed-cycle-grid td.sum { display: none; } .cyc-day span small { font-size: 8.5px; } }
 #fxApply.danger:disabled { opacity: .55; }
+
+/* Padrão de grupo (Gerar escala): revezamento de 2, 3, 4... pessoas. */
+.group-box { width: min(1100px, 100%); }
+.group-box > p:first-of-type { margin-top: 0; }
+.group-saved, .group-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto auto; align-items: end; gap: 8px 10px; margin-bottom: 10px; }
+.group-size { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 12px; background: var(--soft); }
+.group-saved label, .group-size label { margin-top: 0; }
+.group-tools { display: flex; gap: 8px; }
+.danger-text { color: var(--dg); }
+.group-grid { overflow-x: auto; margin-top: 6px; }
+.group-grid table { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.group-grid th { color: var(--mut); font-size: 11px; font-weight: 800; text-align: center; white-space: nowrap; }
+.group-grid th.sun { color: var(--navy2); }
+.group-grid th.wk { color: var(--tx); border-bottom: 2px solid var(--bd); }
+.group-grid .wk-start { border-left: 2px solid var(--bd); padding-left: 3px; }
+.group-grid th.who { min-width: 120px; padding-right: 8px; color: var(--tx); font-size: 12.5px; text-align: left; }
+.group-grid th.who small { display: block; max-width: 170px; overflow: hidden; color: var(--mut); font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; }
+.group-grid .gd { width: 32px; height: 32px; padding: 0; border-radius: 8px; font-weight: 800; }
+.group-grid .gd.on { border-color: transparent; background: var(--tb); color: var(--tbt); }
+.group-grid .gd.off { border-color: transparent; background: var(--fb); color: var(--fbt); }
+.group-grid td.tot { padding-left: 6px; color: var(--mut); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.group-grid tr.cov th, .group-grid tr.cov td { padding-top: 6px; border-top: 2px solid var(--navy2); text-align: center; }
+.group-grid tr.cov th.who { text-align: left; }
+.group-grid .cov-n { display: inline-block; min-width: 28px; padding: 3px 4px; border-radius: 7px; background: var(--tb); color: var(--tbt); font-size: 14px; font-weight: 800; }
+.group-grid tr.cov td.zero .cov-n { background: var(--dg); color: #fff; font-size: 12px; }
+.group-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
+.group-pick label { margin-top: 0; }
+@media (max-width: 760px) { .group-saved, .group-size { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
