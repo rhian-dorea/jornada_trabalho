@@ -15,7 +15,7 @@ test('Escalas: barra com período e ações em cima e filtros embaixo, incluindo
 test('Escalas: função e cidade (município do cadastro) entram no filtro, na lista de funcionários e no Limpar filtros', () => {
   assert.match(app, /roleFilter\.has\(e\.role\|\|''\)/);
   assert.match(app, /cityFilter\.has\(e\.municipio\|\|''\)/);
-  assert.match(app, /const filteredEmps=\(\)=>\{\n  let list=byScope\(\);/);
+  assert.match(app, /const filteredEmps=\(\)=>\{\r?\n  let list=byScope\(\);/);
   assert.match(app, /const pool=byScope\(\)/);
   assert.match(app, /\$\('#clearFilters'\)\.onclick=\(\)=>\{nameFilter\.clear\(\);roleFilter\.clear\(\);cityFilter\.clear\(\);/);
   assert.match(app, /parts\.push\('Cidades: '/);
