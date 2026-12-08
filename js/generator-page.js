@@ -203,7 +203,7 @@ export function initGenerator(ctx) {
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
       // Linha de uma altura só: nome e detalhes na mesma linha (cortados com …); o texto inteiro aparece no mouse.
       const info = [e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ');
-      return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
     $('#gGrid').innerHTML = `<table><thead>${head}${cov}</thead><tbody>${body}</tbody></table>`;
     const lines = zeroDays.map(i => `<li class="erro"><b>${ddmm(days[i].date)} (${DWN[days[i].dow]})</b>: ninguém trabalhando neste dia.</li>`)

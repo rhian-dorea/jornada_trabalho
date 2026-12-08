@@ -567,7 +567,6 @@ td.h { background: var(--fb); }
 /* Semana com 6 dias de trabalho: canto laranja e traço embaixo (aviso, não bloqueia). */
 .gen-grid td.v-seis { background-image: linear-gradient(225deg, #d9893f 0 7px, transparent 7px); box-shadow: inset 0 -3px 0 #d9893f; }
 .gen-legend-six { display: inline-block; width: 14px; height: 12px; margin: 0 2px -2px; border-radius: 2px; background: var(--tb) linear-gradient(225deg, #d9893f 0 6px, transparent 6px); box-shadow: inset 0 -2px 0 #d9893f; }
-.gen-grid td.sx.f { color: #9b3b78; font-weight: 700; }
 .gen-grid td.num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .gen-grid td.al { min-width: 52px; font-weight: 700; }
 .gen-grid td.al.ok { color: var(--ok); }
@@ -1055,3 +1054,30 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .group-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
 .group-pick label { margin-top: 0; }
 @media (max-width: 760px) { .group-saved, .group-size { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Página Escalas: barra em duas linhas. Em cima o período e as ações (Dias fixos, Limpar escala, Extrair);
+   embaixo os filtros, todos com a mesma altura e o mesmo desenho. Filtro em uso fica destacado em azul. */
+.period-bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
+.period-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.schedule-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.schedule-actions > button, .schedule-actions .manager-filter summary { min-height: 36px; }
+.schedule-filters { justify-content: flex-start; gap: 8px; padding-top: 10px; border-top: 1px solid var(--bd); }
+.sf-label { margin-right: 2px; color: var(--mut); font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.schedule-filters .emp-filter-text, .schedule-filters .dsr-filter, .schedule-filters .manager-filter summary, .schedule-filters .clear-filters { box-sizing: border-box; height: 36px; min-height: 36px; margin: 0; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+.schedule-filters .emp-filter-text { width: 210px; padding-left: 32px; background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 10px center; }
+.schedule-filters .manager-filter summary { display: inline-flex; align-items: center; }
+.schedule-filters .manager-filter b { max-width: 160px; }
+.schedule-filters .mf-list { right: auto; left: 0; }
+.schedule-filters .mf-list label.zero { opacity: .55; }
+.schedule-filters .mf-list label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.manager-filter.on summary, .emp-filter-text:not(:placeholder-shown) { border-color: var(--navy2); background-color: var(--tb); color: var(--navy); }
+.manager-filter.on .mf-title { color: var(--navy2); }
+.schedule-filters .clear-filters { border-color: transparent; background: transparent; font-weight: 700; }
+.schedule-filters .clear-filters:hover { border-color: var(--dg); background: var(--dgb); }
+@media (max-width: 760px) {
+  .period-top { flex-direction: column; align-items: stretch; }
+  .schedule-actions { justify-content: flex-start; }
+  .sf-label { flex: 1 1 100%; }
+  .schedule-filters .emp-filter-text { flex: 1 1 100%; width: auto; }
+  .schedule-filters .mf-list { width: min(320px, 86vw); min-width: 0; }
+}

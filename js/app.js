@@ -7,7 +7,7 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=dsr-ciclo';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=grade-inteira';
+import { initGenerator } from './generator-page.js?v=sexo-cor';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=cores-tf';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=gerar-filtros-2';
@@ -100,12 +100,15 @@ function journeyCell(e,days){
 const canFilterManagers=()=>(role==='gerente'||role==='geral')&&Boolean(S.managers);
 let managerFilter=new Set((()=>{try{return JSON.parse(localStorage.getItem('filtroGestores')||'[]')}catch{return[]}})());
 const byManager=()=>canFilterManagers()&&managerFilter.size?S.emps.filter(e=>managerFilter.has(e.gestor_id||'')):S.emps;
+// Filtros por função e por cidade (município do cadastro), todos os perfis: vazio = todas; '' = sem função / sem município.
+let roleFilter=new Set(),cityFilter=new Set();
+const byScope=()=>byManager().filter(e=>(!roleFilter.size||roleFilter.has(e.role||''))&&(!cityFilter.size||cityFilter.has(e.municipio||'')));
 // Filtro por funcionário (todos os perfis): seleção na lista e/ou nome digitado; vale só para a página de escalas.
 let nameFilter=new Set(),nameQuery='';
 // Filtro de DSR (todos os perfis): 'pending' = falta ajustar o DSR do ciclo exibido; 'ok' = DSR em dia.
 let dsrFilter='all';
 const filteredEmps=()=>{
-  let list=byManager();
+  let list=byScope();
   if(nameFilter.size)list=list.filter(e=>nameFilter.has(e.id));
   if(nameQuery)list=list.filter(e=>plain(e.name).includes(nameQuery));
   return list;
@@ -173,15 +176,17 @@ function renderManagerFilter(){
   for(const id of [...managerFilter])if(!options.some(([value])=>value===id))managerFilter.delete(id);
   const chosen=options.filter(([id])=>managerFilter.has(id)).map(([,nome])=>nome);
   $('#mfLabel').textContent=!chosen.length?'Todos':chosen.length===1?chosen[0]:chosen.length+' gestores';
+  box.classList.toggle('on',managerFilter.size>0);
   $('#mfList').innerHTML='<label class="mf-all"><input type="checkbox" data-mf="*"'+(managerFilter.size?'':' checked')+'> Todos <small>'+S.emps.filter(e=>e.ativo).length+'</small></label>'
     +options.map(([id,nome])=>'<label><input type="checkbox" data-mf="'+esc(id)+'"'+(managerFilter.has(id)?' checked':'')+'> '+esc(nome)+' <small>'+(counts.get(id)||0)+'</small></label>').join('');
 }
 function renderEmpFilter(){
   for(const id of [...nameFilter])if(!S.byId?.has(id))nameFilter.delete(id);
-  const pool=byManager().filter(e=>e.ativo||nameFilter.has(e.id)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  const pool=byScope().filter(e=>e.ativo||nameFilter.has(e.id)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   const chosen=pool.filter(e=>nameFilter.has(e.id));
   $('#efLabel').textContent=!nameFilter.size?'Todos':nameFilter.size===1?(S.byId.get([...nameFilter][0])?.name||'1 funcionário'):nameFilter.size+' funcionários';
-  $('#clearFilters').hidden=!nameFilter.size&&!nameQuery&&dsrFilter==='all'&&!(canFilterManagers()&&managerFilter.size);
+  $('#clearFilters').hidden=!nameFilter.size&&!nameQuery&&dsrFilter==='all'&&!roleFilter.size&&!cityFilter.size&&!(canFilterManagers()&&managerFilter.size);
+  $('#empFilter').classList.toggle('on',nameFilter.size>0);
   const q=plain($('#efSearch').value);
   const shown=pool.filter(e=>!q||plain(e.name).includes(q)||plain(e.matricula).includes(q));
   $('#efList').innerHTML=(q?'':'<label class="mf-all"><input type="checkbox" data-ef="*"'+(nameFilter.size?'':' checked')+'> Todos <small>'+pool.length+'</small></label>')
@@ -195,6 +200,28 @@ $('#efList').addEventListener('change',ev=>{
   render();
 });
 $('#efSearch').addEventListener('input',renderEmpFilter);
+// Função e cidade: lista de marcar com a quantidade de pessoas ativas em cada opção. As contagens levam em conta
+// o filtro de gestor e o outro filtro (função conta dentro das cidades escolhidas e vice-versa).
+const SCOPE_FILTERS={role:{set:()=>roleFilter,field:'role',box:'#roleFilter',list:'#rfList',label:'#rfLabel',none:'Sem função',many:'funções'},
+  city:{set:()=>cityFilter,field:'municipio',box:'#cityFilter',list:'#cfList',label:'#cfLabel',none:'Sem município',many:'cidades'}};
+function renderScopeFilter(kind){
+  const f=SCOPE_FILTERS[kind],set=f.set(),other=kind==='role'?cityFilter:roleFilter,otherField=kind==='role'?'municipio':'role';
+  const base=byManager().filter(e=>e.ativo&&(!other.size||other.has(e[otherField]||''))),counts=new Map();
+  base.forEach(e=>counts.set(e[f.field]||'',(counts.get(e[f.field]||'')||0)+1));
+  for(const v of set)if(!counts.has(v))counts.set(v,0);
+  const values=[...counts.keys()].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR')).concat(counts.has('')?['']:[]);
+  const name=v=>v||f.none,chosen=[...set];
+  $(f.label).textContent=!chosen.length?'Todas':chosen.length===1?name(chosen[0]):chosen.length+' '+f.many;
+  $(f.box).classList.toggle('on',set.size>0);
+  $(f.list).innerHTML='<label class="mf-all"><input type="checkbox" data-sf="*"'+(set.size?'':' checked')+'> Todas <small>'+base.length+'</small></label>'
+    +(values.length?values.map(v=>'<label class="'+(counts.get(v)?'':'zero')+'"><input type="checkbox" data-sf="'+esc(v)+'"'+(set.has(v)?' checked':'')+'> <span>'+esc(name(v))+'</span> <small>'+counts.get(v)+'</small></label>').join(''):'<p class="ef-empty">Nenhuma opção.</p>');
+}
+for(const kind of Object.keys(SCOPE_FILTERS))$(SCOPE_FILTERS[kind].list).addEventListener('change',ev=>{
+  const box=ev.target.closest('[data-sf]');if(!box)return;
+  const set=SCOPE_FILTERS[kind].set();
+  if(box.dataset.sf==='*')set.clear();else if(box.checked)set.add(box.dataset.sf);else set.delete(box.dataset.sf);
+  render();
+});
 // Filtro de DSR com as contagens do ciclo exibido (sobre os demais filtros).
 function renderDsrFilter(){
   const cycle=extractCycle(),days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);
@@ -208,14 +235,14 @@ function renderDsrFilter(){
 }
 $('#dsrFilter').addEventListener('change',()=>{dsrFilter=$('#dsrFilter').value;render()});
 $('#empFilterText').addEventListener('input',()=>{nameQuery=plain($('#empFilterText').value.trim());render()});
-$('#clearFilters').onclick=()=>{nameFilter.clear();nameQuery='';dsrFilter='all';$('#empFilterText').value='';$('#efSearch').value='';managerFilter.clear();localStorage.setItem('filtroGestores','[]');render()};
+$('#clearFilters').onclick=()=>{nameFilter.clear();roleFilter.clear();cityFilter.clear();nameQuery='';dsrFilter='all';$('#empFilterText').value='';$('#efSearch').value='';managerFilter.clear();localStorage.setItem('filtroGestores','[]');render()};
 $('#mfList').addEventListener('change',ev=>{
   const box=ev.target.closest('[data-mf]');if(!box)return;
   if(box.dataset.mf==='*')managerFilter.clear();else if(box.checked)managerFilter.add(box.dataset.mf);else managerFilter.delete(box.dataset.mf);
   localStorage.setItem('filtroGestores',JSON.stringify([...managerFilter]));
   render();
 });
-document.addEventListener('click',ev=>{for(const id of ['managerFilter','empFilter','extractMenu']){const d=$('#'+id+' details');if(d?.open&&!ev.target.closest('#'+id))d.open=false}});
+document.addEventListener('click',ev=>{for(const id of ['managerFilter','empFilter','roleFilter','cityFilter','extractMenu']){const d=$('#'+id+' details');if(d?.open&&!ev.target.closest('#'+id))d.open=false}});
 // Extrações (.xlsx): administrador, gestor, gerente e geral; o perfil funcionário só consulta na tela.
 // Saem os funcionários e o ciclo da visão atual, com os filtros de gestor e de funcionário aplicados.
 const canExtract=()=>['administrador','gestor','gerente','geral'].includes(role);
@@ -229,6 +256,8 @@ function renderExtractMenu(){
 function filterInfo(){
   const parts=[];
   if(canFilterManagers()&&managerFilter.size)parts.push('Gestores: '+[...managerFilter].map(id=>id?S.managerById?.get(id)?.nome||'?':'Sem gestor').join(', '));
+  if(roleFilter.size)parts.push('Funções: '+[...roleFilter].map(v=>v||'Sem função').join(', '));
+  if(cityFilter.size)parts.push('Cidades: '+[...cityFilter].map(v=>v||'Sem município').join(', '));
   if(nameFilter.size){const names=[...nameFilter].map(id=>S.byId?.get(id)?.name).filter(Boolean);parts.push('Funcionários: '+(names.length>5?names.slice(0,5).join(', ')+' e mais '+(names.length-5):names.join(', ')))}
   const typed=$('#empFilterText').value.trim();if(typed)parts.push('Busca: "'+typed+'"');
   if(dsrFilter!=='all')parts.push(dsrFilter==='pending'?'DSR: falta ajustar':'DSR: em dia');
@@ -274,10 +303,10 @@ function render(){
   analysisCache=new Map();
   const t=today();let y=D.getFullYear(),m=D.getMonth(),from,to;
   renderMonthSummary();
-  renderManagerFilter();renderEmpFilter();renderExtractMenu();renderDsrFilter();
+  renderManagerFilter();renderScopeFilter('role');renderScopeFilter('city');renderEmpFilter();renderExtractMenu();renderDsrFilter();
   if(S.emps.length&&!viewEmps().length){
     $('#ttl').textContent=MN[m]+' '+y;
-    $('#view').innerHTML='<div class="empty-state"><strong>Nenhum funcionário para os filtros escolhidos</strong><p>Mude o nome digitado, a seleção de funcionários ou de gestores, ou clique em Limpar filtros.</p></div>';
+    $('#view').innerHTML='<div class="empty-state"><strong>Nenhum funcionário para os filtros escolhidos</strong><p>Mude a busca, a função, a cidade, a seleção de funcionários ou de gestores, ou clique em Limpar filtros.</p></div>';
     $('#alerts').innerHTML='';return;
   }
   if(!S.emps.length){
