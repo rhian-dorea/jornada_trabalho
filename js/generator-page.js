@@ -167,9 +167,13 @@ export function initGenerator(ctx) {
     // Referência da fórmula da Portaria (dias × 2 ÷ 7, arredondado para cima). Só informativa: sem ACT/CCT vale 2 DSR por semana.
     const cycleDays = days.filter(d => d.inPeriod).length, formula = cycleDays * 2 / 7;
     const br = (n, dec = 2) => n.toFixed(dec).replace('.', ',');
+    // Dias do ciclo em que ninguém trabalha (0 na linha "Trabalhando no dia"): aviso no resumo, na grade e na conferência.
+    const ddmm = d => pad(d.getDate()) + '/' + pad(d.getMonth() + 1);
+    const zeroDays = v.coverage.flatMap((n, i) => days[i].inPeriod && n === 0 ? [i] : []);
     $('#gSummary').innerHTML = `<span class="pill"><b>${employees.length}</b> pessoas</span>`
       + `<span class="pill ${withErr ? 'bad' : 'ok'}"><b>${withErr}</b> com erro</span>`
       + `<span class="pill ${withWarn ? 'warn' : ''}"><b>${withWarn}</b> só com aviso</span>`
+      + (zeroDays.length ? `<span class="pill bad" title="${esc(zeroDays.map(i => ddmm(days[i].date)).join(', '))}"><b>${zeroDays.length}</b> ${zeroDays.length === 1 ? 'dia' : 'dias'} sem ninguém trabalhando</span>` : '')
       + `<span class="pill ${v.lowDays.some(Boolean) ? 'warn' : 'ok'}"><b>${v.lowDays.filter(Boolean).length}</b> dias abaixo do mínimo</span>`
       + `<span class="pill ${G.target ? 'ok' : ''}" title="Fórmula da Portaria MTE 2.041/2026, art. 4º, § 4º, aplicada aos dias do ciclo. ${G.target ? 'Configurado como alvo exato do ciclo (política da empresa).' : 'Só referência: sem acordo coletivo vale 2 DSR em cada semana.'}"><b>Fórmula:</b> ${cycleDays} dias × 2 ÷ 7 = ${br(formula)} → <b>${Math.ceil(formula)}</b> DSR ${G.target ? '(alvo do ciclo, cada pessoa)' : '(referência)'}</span>`
       + `<span class="pill" title="Média do que o gerador distribuiu: total de DSR no ciclo dividido pelo número de pessoas. Varia por pessoa (8, 9 ou 10) conforme a última semana do ciclo cai dentro ou fora dele."><b>Média distribuída:</b> ${br(avg, 1)} DSR por pessoa (${totalDsr} DSR ÷ ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'})</span>`
@@ -177,6 +181,14 @@ export function initGenerator(ctx) {
     renderCompare();
     // A grade mostra só os dias do ciclo; os dias da semana que ficam fora (ex.: 14–15/12, 16–17/01)
     // continuam na conta das 2 folgas por semana, mas não aparecem para evitar confusão.
+    // "Trabalhando no dia" fica no topo, logo abaixo dos dias, e acompanha a rolagem da grade.
+    // Conta só quem está na grade (os filtros escolhidos), como antes; cada número vai num selo para não
+    // se misturar com a data do cabeçalho (ex.: dia 16 com 5 pessoas não pode parecer "165").
+    const cov = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia<small>de ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'} na grade</small></th><td></td>${v.coverage.map((n, i) => {
+      if (!days[i].inPeriod) return '';
+      const tip = ddmm(days[i].date) + ': ' + (n === 0 ? 'ninguém trabalhando neste dia' : n + ' de ' + employees.length + ' trabalhando') + (days[i].holiday ? ' (feriado: ' + days[i].holiday.nome + ')' : '') + (v.lowDays[i] ? ' · abaixo do mínimo de pessoas' : '');
+      return `<td class="${n === 0 ? 'zero' : v.lowDays[i] ? 'low' : ''}" title="${esc(tip)}"><b class="cov-n">${n === 0 ? '<span aria-hidden="true">⚠ </span>0' : n}</b></td>`;
+    }).join('')}<td></td><td></td></tr>`;
     const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inPeriod ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo (informativo: a regra é 2 por semana)">DSR ciclo</th><th scope="col">Alertas</th></tr>`;
     const from = publishFrom();
     const body = employees.map((e, pi) => {
@@ -189,9 +201,9 @@ export function initGenerator(ctx) {
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
       return `<tr><th scope="row" class="nm"><b>${esc(e.nome)}</b><small>${esc([e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · '))}</small></th><td class="sx ${e.sexo === 'F' ? 'f' : ''}">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
-    const foot = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia</th><td></td>${v.coverage.map((n, i) => !days[i].inPeriod ? '' : `<td class="${v.lowDays[i] ? 'low' : ''}${days[i].inPeriod ? '' : ' out'}">${n}</td>`).join('')}<td></td><td></td></tr>`;
-    $('#gGrid').innerHTML = `<table><thead>${head}</thead><tbody>${body}${foot}</tbody></table>`;
-    const lines = v.general.map(x => `<li class="${x.level}">${esc(x.text)}</li>`)
+    $('#gGrid').innerHTML = `<table><thead>${head}${cov}</thead><tbody>${body}</tbody></table>`;
+    const lines = zeroDays.map(i => `<li class="erro"><b>${ddmm(days[i].date)} (${DWN[days[i].dow]})</b>: ninguém trabalhando neste dia.</li>`)
+      .concat(v.general.map(x => `<li class="${x.level}">${esc(x.text)}</li>`))
       .concat(v.issues.flatMap((list, pi) => list.map(x => `<li class="${x.level}"><b>${esc(employees[pi].nome)}</b>: ${esc(x.text)}</li>`)));
     $('#gAlerts').innerHTML = `<h3>Conferência</h3>` + (lines.length ? `<ul>${lines.slice(0, 300).join('')}${lines.length > 300 ? `<li>… e mais ${lines.length - 300}</li>` : ''}</ul>`
       : '<p class="ok">Nenhum alerta: a escala cumpre as regras conferidas.</p>');

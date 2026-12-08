@@ -573,8 +573,15 @@ td.h { background: var(--fb); }
 .gen-grid td.al.ok { color: var(--ok); }
 .gen-grid td.al.warn { color: var(--warn); }
 .gen-grid td.al.bad { color: var(--dg); }
-.gen-grid tr.cov td, .gen-grid tr.cov th { background: var(--soft); font-weight: 700; }
-.gen-grid tr.cov td.low { background: var(--dgb); color: var(--dg); }
+/* Trabalhando no dia: no topo da grade, logo abaixo dos dias, maior e fixa ao rolar.
+   O cabeçalho dos dias tem altura fixa para a linha de baixo grudar no lugar certo. */
+.gen-grid thead tr:first-child th { height: 40px; box-sizing: border-box; }
+.gen-grid thead tr.cov th, .gen-grid thead tr.cov td { position: sticky; top: 40px; z-index: 2; padding: 6px 2px; border-top: 1px solid var(--bd); border-bottom: 2px solid var(--navy2); background: var(--card); color: var(--tx); }
+.gen-grid thead tr.cov th.nm { z-index: 3; color: var(--tx); font-size: 13px; font-weight: 800; }
+.gen-grid thead tr.cov th.nm small { font-weight: 600; }
+.gen-grid .cov-n { display: inline-block; min-width: 26px; padding: 3px 4px; border-radius: 7px; background: var(--tb); color: var(--tbt); font-size: 15px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.gen-grid tr.cov td.low .cov-n { background: var(--dgb); color: var(--dg); }
+.gen-grid tr.cov td.zero .cov-n { background: var(--dg); color: #fff; font-size: 13px; }
 .gen-alerts { margin-top: 14px; }
 .gen-alerts h3 { margin: 0 0 6px; color: #fff; font-size: 15px; }
 .gen-alerts ul { max-height: 260px; overflow: auto; margin: 0; padding: 10px 14px 10px 30px; border: 1px solid var(--bd); border-radius: 12px; background: var(--card); font-size: 13px; }
