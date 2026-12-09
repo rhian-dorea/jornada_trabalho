@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-08 — Cores de T e D com mais contraste
+
+- Azul do **T** (Trabalho) e verde do **D** (DSR) mais fortes na página Escalas, na janela do dia, na Gerar escala, nas legendas e nos contadores, para separar bem um do outro. Tema escuro ajustado também. Excel sem mudança. Sem migração nova.
+
 ## 2026-12-08 — Escalas: janela de lançamento do dia redesenhada
 
 - A troca direta por clique na célula foi desfeita: o clique volta a abrir a janela do dia.
