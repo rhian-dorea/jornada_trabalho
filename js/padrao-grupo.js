@@ -3,6 +3,7 @@
 // ao longo do ciclo. Depois de escolher os funcionários (um para cada pessoa do padrão), os dias viram ajustes
 // manuais da escala gerada: a conferência normal (7 dias seguidos, domingos, DSR do ciclo) continua valendo.
 // Funções puras: a tela fica em generator-page.js.
+import { criarPadroesSalvos } from './padroes-salvos.js?v=cobertura';
 
 export const GRUPO_LIMITES = Object.freeze({ minPessoas: 2, maxPessoas: 10, maxSemanas: 4 });
 export const SEG_SEX = '1111100';            // Seg..Dom: trabalha de segunda a sexta
@@ -125,23 +126,7 @@ export function ajustesDoPadrao(p, ids, days, { from = '', inicio = 0 } = {}) {
 }
 
 // Padrões salvos neste navegador (localStorage). storage é injetável nos testes.
-export function lerPadroes(storage = globalThis.localStorage) {
-  try {
-    const list = JSON.parse(storage?.getItem(STORAGE_KEY) || '[]');
-    return Array.isArray(list) ? list.map(normalizarPadrao).filter(x => x.nome) : [];
-  } catch { return []; }
-}
-export function salvarPadrao(p, storage = globalThis.localStorage) {
-  const novo = normalizarPadrao(p);
-  if (!novo.nome) throw new Error('Dê um nome ao padrão para salvar.');
-  const list = lerPadroes(storage).filter(x => x.nome.toLocaleLowerCase('pt-BR') !== novo.nome.toLocaleLowerCase('pt-BR'));
-  list.push(novo);
-  list.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  storage.setItem(STORAGE_KEY, JSON.stringify(list));
-  return list;
-}
-export function excluirPadrao(nome, storage = globalThis.localStorage) {
-  const list = lerPadroes(storage).filter(x => x.nome !== nome);
-  storage.setItem(STORAGE_KEY, JSON.stringify(list));
-  return list;
-}
+const salvos = criarPadroesSalvos(STORAGE_KEY, normalizarPadrao);
+export const lerPadroes = salvos.ler;
+export const salvarPadrao = salvos.salvar;
+export const excluirPadrao = salvos.excluir;

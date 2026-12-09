@@ -4,7 +4,7 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPad
   projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=ferias';
 import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=ferias';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=ferias';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=cobertura';
 import { getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 import { createNameMultiFilters } from './filtros-funcionarios.js?v=filtro-multi';
 

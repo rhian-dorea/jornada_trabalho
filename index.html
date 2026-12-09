@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=cores-td">
+<link rel="stylesheet" href="./css/style.css?v=cobertura">
 </head>
 <body>
 <header>
@@ -38,24 +38,55 @@
     </section>
   </div>
   <section class="page-section" id="generatorPage" hidden>
-    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Filtre por funcionário, função, setor e gestor, escolha o ciclo e o modelo de operação. O sistema distribui as folgas, confere as regras e só publica o que estiver dentro delas.</p></div></div>
+    <div class="page-heading"><div><span class="eyebrow">Planejamento automático</span><h2>Gerar escala</h2><p>Escolha a equipe pelos filtros, o período, quantas pessoas devem trabalhar em cada dia e como distribuir as folgas. O sistema confere se o pedido cabe nas regras, mostra a prévia e só publica depois da sua confirmação.</p></div></div>
     <div id="genRegime" class="gen-regime" aria-label="Regras ativas"></div>
     <section class="panel gen-panel">
       <div class="gen-filter-box">
-        <div class="gen-filter-head"><div><span class="eyebrow">Quem entra na escala</span><small>Marque 1 ou mais opções em cada filtro. Sem marcação = todos.</small></div><div class="gen-filter-tools"><button type="button" id="gClearFilters" class="clear-filters" hidden>Limpar filtros</button><span id="gCount" class="gen-count" role="status"></span></div></div>
+        <div class="gen-filter-head"><div><span class="eyebrow"><span class="gen-step-n">1</span> Quem entra na escala</span><small>Marque 1 ou mais opções em cada filtro. Sem marcação = todos os ativos. Escolher funcionário por funcionário é opcional.</small></div><div class="gen-filter-tools"><button type="button" id="gClearFilters" class="clear-filters" hidden>Limpar filtros</button><span id="gCount" class="gen-count" role="status"></span></div></div>
         <div class="gen-filters"><div><span class="ms-title">Funcionário</span><div id="gEmp"></div></div><div><span class="ms-title">Função</span><div id="gRole"></div></div><div><span class="ms-title">Setor</span><div id="gSector"></div></div><div><span class="ms-title">Cidade</span><div id="gCity"></div></div><div><span class="ms-title">Gestor</span><div id="gManager"></div></div></div>
         <div id="gChips" class="ms-chips" aria-label="Filtros ativos" hidden></div>
       </div>
-      <div class="gen-controls">
-        <div><label for="gCycle" id="gCycleLabel">Ciclo (dia 16 ao dia 15)</label><select id="gCycle"></select></div>
-        <div><label for="gModel">Modelo de operação</label><select id="gModel"></select></div>
-        <div><label for="gMin">Mínimo de pessoas por dia</label><input id="gMin" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
-        <div><label for="gFrom">Publicar a partir de</label><input id="gFrom" type="date"></div>
+      <div class="gen-steps">
+        <section class="gen-step" aria-labelledby="gStep2"><h3 id="gStep2"><span class="gen-step-n">2</span> Período e operação</h3>
+          <div class="gen-controls">
+            <div><label for="gCycle" id="gCycleLabel">Ciclo (dia 16 ao dia 15)</label><select id="gCycle"></select></div>
+            <div><label for="gModel">Modelo de operação</label><select id="gModel"></select></div>
+            <div><label for="gFrom">Publicar a partir de</label><input id="gFrom" type="date"></div>
+          </div>
+          <fieldset class="gen-ops"><legend>Dias de operação</legend><div id="gOpsBox"></div></fieldset>
+          <div class="gen-options"><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
+        </section>
+        <section class="gen-step" id="gCovPanel" aria-labelledby="gStep3"><h3 id="gStep3"><span class="gen-step-n">3</span> Padrão de cobertura <small>pessoas trabalhando em cada dia</small></h3>
+          <div class="cov-controls">
+            <div><label for="gCovMode">Modalidade</label><select id="gCovMode"></select></div>
+            <div><label for="gCovWeek">Dias úteis (seg a sex)</label><input id="gCovWeek" type="number" min="0" max="500" inputmode="numeric" placeholder="mesmo nº"></div>
+          </div>
+          <div id="gCovDays" class="cov-days" role="group" aria-label="Pessoas trabalhando por dia da semana"></div>
+          <p id="gCovHint" class="cov-hint"></p>
+          <div class="cov-saved">
+            <div><label for="gCovSaved">Padrões salvos</label><select id="gCovSaved"></select></div>
+            <div><label for="gCovName">Nome para salvar</label><input id="gCovName" maxlength="60" placeholder="Ex.: Plantão padrão" autocomplete="off"></div>
+            <button type="button" id="gCovSave">Salvar padrão</button><button type="button" id="gCovDelete" class="danger-link" hidden>Excluir</button>
+          </div>
+        </section>
+        <section class="gen-step" aria-labelledby="gStep4"><h3 id="gStep4"><span class="gen-step-n">4</span> Distribuição das folgas</h3>
+          <div class="pref-controls">
+            <div><label for="gConsec">Folgas em dias seguidos</label><select id="gConsec"></select></div>
+            <div><label for="gMaxRun">Máximo de folgas seguidas</label><input id="gMaxRun" type="number" min="0" max="7" value="0" inputmode="numeric" title="0 = sem limite"></div>
+            <div><label for="gPrio">Priorizar folgas no</label><select id="gPrio"></select></div>
+          </div>
+          <div class="gen-options pref-checks">
+            <label class="gen-check"><input type="checkbox" id="gBalDays" checked> Espalhar as folgas ao longo do ciclo</label>
+            <label class="gen-check"><input type="checkbox" id="gBalWeekend" checked> Equilibrar sábados e domingos de folga entre os funcionários</label>
+            <label class="gen-check"><input type="checkbox" id="gAlternate" checked> Alternar os dias da semana de folga de cada funcionário</label>
+            <label class="gen-check"><input type="checkbox" id="gPreserve"> Preservar folgas já gravadas no período</label>
+          </div>
+          <p class="cov-hint">As regras obrigatórias (2 DSR por semana ou DSR do ciclo, no máximo 6 dias seguidos de trabalho, mulher sem 2 domingos seguidos, férias e feriados) vêm sempre antes dessas preferências.</p>
+        </section>
       </div>
-      <fieldset class="gen-ops"><legend>Dias de operação</legend><div id="gOpsBox"></div></fieldset>
-      <div class="gen-options"><label class="gen-check"><input type="checkbox" id="gTogether" checked> Preferir as 2 folgas juntas</label><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
-      <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gGroup" title="Revezamento de 2, 3, 4 ou mais funcionários com os dias que você desenhar">Padrão de grupo</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Publicar esta versão</button><span id="gMsg" role="status"></span></div>
-      <p class="gen-hint">Clique numa célula do mês para alternar trabalho ↔ DSR; o restante da semana é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b class="vac-badge">F</b> férias (não muda nem é publicado) · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado · <span class="gen-legend-six" aria-hidden="true"></span> 6 dias de trabalho seguidos ou na mesma semana (aviso) · vermelho: erro que impede publicar. Ajuste que cria <b>7 dias seguidos de trabalho</b> ou <b>mulher em 2 domingos seguidos</b> é bloqueado. A grade mostra só os dias do ciclo; folgas da semana que cruza a borda (ex.: 16 e 17/01) contam no ciclo vizinho. Dias anteriores a "Publicar a partir de" aparecem esmaecidos e não são publicados: o que já está gravado neles é mantido.</p>
+      <div class="gen-actions"><button class="p" id="gGenerate">Gerar escala</button><button id="gAgain" disabled title="Outra distribuição das folgas com as mesmas regras e configurações">Gerar outra opção</button><button id="gGroup" title="Revezamento de 2, 3, 4 ou mais funcionários com os dias que você desenhar">Padrão de grupo</button><button id="gClear">Limpar ajustes manuais</button><button id="gExport" disabled>Exportar .xlsx</button><button class="p" id="gPublish" disabled>Confirmar e publicar</button><span id="gMsg" role="status"></span></div>
+      <div id="gFeas" class="gen-feas" aria-live="polite"></div>
+      <p class="gen-hint">A prévia mostra, em cada dia, quantos trabalham (e o pedido, se houver padrão) e quantos folgam; por pessoa, o total de DSR e os sábados e domingos de folga. Nada é gravado antes de "Confirmar e publicar". Clique numa célula do mês para alternar trabalho ↔ DSR; o restante é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b class="vac-badge">F</b> férias (não muda nem é publicado) · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado · <span class="gen-legend-six" aria-hidden="true"></span> 6 dias de trabalho seguidos ou na mesma semana (aviso) · vermelho: erro que impede publicar. Ajuste que cria <b>7 dias seguidos de trabalho</b> ou <b>mulher em 2 domingos seguidos</b> é bloqueado. A grade mostra só os dias do ciclo; folgas da semana que cruza a borda (ex.: 16 e 17/01) contam no ciclo vizinho. Dias anteriores a "Publicar a partir de" aparecem esmaecidos e não são publicados: o que já está gravado neles é mantido.</p>
     </section>
     <div id="gVariants" class="tabs gen-variants" role="group" aria-label="Versões da escala" hidden></div>
     <div id="gCompare"></div>
@@ -161,6 +192,6 @@
 <div class="ov" id="ovLogin"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div class="login-actions"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div class="login-actions"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script type="module" src="./js/app.js?v=janela-dia"></script>
+<script type="module" src="./js/app.js?v=cobertura"></script>
 </body>
 </html>
