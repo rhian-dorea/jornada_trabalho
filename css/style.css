@@ -1053,6 +1053,25 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .group-grid tr.cov td.zero .cov-n { background: var(--dg); color: #fff; font-size: 12px; }
 .group-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
 .group-pick label { margin-top: 0; }
+.group-pick .pick-shift { display: block; margin-top: 3px; color: var(--navy2); font-size: 11.5px; font-weight: 700; }
+.group-pick .pick-shift.warn { color: var(--warn); }
+.gen-check-strong { margin: 10px 0 2px; font-weight: 700; }
+.gp-min { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px dashed var(--bd); }
+.gp-min-head { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; align-items: end; }
+.gp-min-head label { margin-top: 0; }
+.gp-min-title { font-size: 13px; }
+.gp-min .cov-days { margin-top: 8px; }
+/* Padrão de grupo: Por pessoa × Por equipe. */
+.group-modo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.group-modo-op { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 10px; background: var(--card); cursor: pointer; }
+.group-modo-op:has(input:checked) { border-color: var(--navy2); box-shadow: inset 0 0 0 1px var(--navy2); background: color-mix(in srgb, var(--navy2) 6%, var(--card)); }
+.group-modo-op input { flex: none; width: 17px; height: 17px; min-height: 0; margin: 2px 0 0; padding: 0; }
+.group-modo-op > span { flex: 1; min-width: 0; text-align: left; }
+.group-modo-op b { display: block; font-size: 13px; }
+.group-modo-op small { display: block; margin-top: 2px; color: var(--mut); font-size: 12px; font-weight: 600; }
+.group-grid th.who small.vazia { color: var(--warn); }
+.group-grid tr.cov td.low .cov-n { background: var(--warn-bg); color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
+@media (max-width: 640px) { .group-modo { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .group-saved, .group-size { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Página Escalas: barra em duas linhas. Em cima o período e as ações (Dias fixos, Limpar escala, Extrair);

@@ -7,7 +7,7 @@ import { deFerias } from './ferias.js?v=ferias';
 import { MODELS, parseOps, buildPeriodDays, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=modalidades';
 import { DIAS_SEMANA, MODOS_COBERTURA, SINAL_COBERTURA, PRIORIDADES, CONSECUTIVAS, normalizarCobertura, aplicarDiasUteis,
   conferirCobertura, conferirPreferencias, resumoFolgas, resumirAjustes, lerCoberturas, salvarCobertura, excluirCobertura } from './cobertura.js?v=modalidades';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas } from './modalidades-escala.js?v=modalidades';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas } from './modalidades-escala.js?v=grupo-separar';
 import { getDsrPolicy, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
@@ -211,6 +211,8 @@ export function initGenerator(ctx) {
       const prefIssues = conferirPreferencias(result, { ...res.prefs, from: publishFrom(), history, fixed: M.fixed });
       const desvios = res.desvios?.[M.active] || employees.map(() => []), devSet = new Set(desvios.flatMap((list, pi) => list.map(x => pi + '|' + x.i)));
       const devCount = desvios.reduce((n, l) => n + l.length, 0);
+      // Separar: dias em que 2 ou mais funcionários da mesma linha ficaram de folga juntos.
+      const juntosLinha = (res.mesmaLinha || []).reduce((n, g) => n + days.filter((d, i) => d.inPeriod && g.filter(pi => codes[pi][i] === 'F').length > 1).length, 0);
       const prefCount = prefIssues.reduce((n, list) => n + list.length, 0);
       M.nonConform = { cobertura: cov ? cov.falta.length + cov.sobra.length : 0, preferencias: prefCount };
       el('Variants').hidden = M.variants.length < 2;
@@ -233,8 +235,9 @@ export function initGenerator(ctx) {
         + `<span class="pill ${sundayOk ? 'ok' : 'bad'}" title="Regra obrigatória: pelo menos 1 DSR num domingo em cada ciclo, dentro do total de DSR (feriado não conta).">${sundayOk ? 'Todos com' : 'Falta'} DSR em domingo</span>`
         + (zeroDays.length ? `<span class="pill bad" title="${esc(zeroDays.map(i => ddmm(days[i].date)).join(', '))}"><b>${zeroDays.length}</b> ${zeroDays.length === 1 ? 'dia' : 'dias'} sem ninguém trabalhando</span>` : '')
         + (cov ? `<span class="pill ${cov.falta.length || cov.sobra.length ? 'bad' : 'ok'}" title="${esc([cov.falta.length && cov.falta.length + ' dia(s) abaixo do pedido', cov.sobra.length && cov.sobra.length + ' dia(s) acima do pedido', cov.acima.length && cov.acima.length + ' dia(s) acima do mínimo (permitido)'].filter(Boolean).join(' · '))}"><b>Cobertura ${NOME_MODO[cov.modo]}:</b> ${cov.atendidos} de ${cov.total} dias atendidos</span>` : '')
-        + (cov && cov.acima.length ? `<span class="pill" title="Com o DSR exato, cada pessoa trabalha todos os outros dias; o que sobra vai primeiro para os dias de maior pedido."><b>${cov.acima.length}</b> dia(s) acima do mínimo</span>` : '')
+        + (cov && cov.acima.length && res.modalidade !== 'grupo' ? `<span class="pill" title="Com o DSR exato, cada pessoa trabalha todos os outros dias; o que sobra vai primeiro para os dias de maior pedido."><b>${cov.acima.length}</b> dia(s) acima do mínimo</span>` : '')
         + (res.desvios ? `<span class="pill ${devCount ? 'warn' : 'ok'}" title="Dias em que a escala ficou diferente do desenho para cumprir as regras obrigatórias (DSR do ciclo, 1 DSR em domingo, 7 dias seguidos, domingos das mulheres, férias e feriados).">${devCount ? `<b>${devCount}</b> dia(s) ajustados no desenho` : 'Desenho seguido à risca'}</span>` : '')
+        + (res.separar ? `<span class="pill ${juntosLinha ? 'warn' : 'ok'}" title="Quem segue a mesma linha do desenho não folga no mesmo dia (quando a linha tem dias suficientes para todos).">${juntosLinha ? `<b>${juntosLinha}</b> dia(s) com 2 ou mais da mesma linha de folga` : 'Mesma linha: nenhuma folga no mesmo dia'}</span>` : '')
         + (prefCount ? `<span class="pill warn"><b>${prefCount}</b> preferência(s) de folga não atendida(s)</span>` : '')
         + (M.seed ? `<span class="pill"><b>Opção ${M.seed + 1}</b></span>` : '')
         + `<span class="pill ${res.target ? 'ok' : ''}" title="Fórmula da Portaria MTE 2.041/2026, art. 4º, § 4º, aplicada aos dias do ciclo. ${res.target ? 'Configurado como alvo exato do ciclo (política da empresa).' : 'Só referência: sem acordo coletivo vale 2 DSR em cada semana.'}"><b>Fórmula:</b> ${cycleDays} dias × 2 ÷ 7 = ${br(formula)} → <b>${Math.ceil(formula)}</b> DSR ${res.target ? '(alvo do ciclo, cada pessoa)' : '(referência)'}</span>`
@@ -439,7 +442,31 @@ export function initGenerator(ctx) {
   // ───── Modalidade 2: Padrão de grupo (desenho do revezamento + funcionários escolhidos) ─────
   // O desenho é seguido sempre que as regras deixam; o gerador distribui as folgas entre os escolhidos e cumpre as
   // regras obrigatórias (o que mudou aparece como "ajustado no desenho"). Regras do desenho em padrao-grupo.js.
-  const GP = { padrao: novoPadrao(2, 1), inicio: 0, linhas: {} };
+  // porEquipe: as linhas do desenho são equipes (todos da equipe seguem os mesmos dias de trabalho).
+  const GP = { padrao: novoPadrao(2, 1), inicio: 0, linhas: {}, minimo: [1, 1, 1, 1, 1, 1, 1], porEquipe: false };
+  // Textos do modo "Por pessoa" (os do HTML) e do modo "Por equipe".
+  const TEXTOS_GRUPO = {
+    linha: { grTitle: $('#grTitle').textContent, grHint: $('#grHint').innerHTML, grPeopleLabel: $('#grPeopleLabel').textContent,
+      grGridHint: $('#grGridHint').innerHTML, gpStep3Title: $('#gpStep3Title').textContent, grAutoHint: $('#grAutoHint').innerHTML },
+    equipe: { grTitle: 'Equipes e dias de trabalho',
+      grHint: 'Escolha quantas equipes e marque os dias de trabalho de cada uma (as semanas que se repetem valem para todas). Todos da equipe seguem os mesmos dias. Ao gerar, o sistema cumpre para cada pessoa as regras obrigatórias (DSR do ciclo, 1 DSR em domingo, no máximo 6 dias seguidos, mulher sem 2 domingos seguidos, férias, feriados e o mês anterior) e o mínimo de pessoas por dia; o que precisar mudar aparece marcado na prévia.',
+      grPeopleLabel: 'Equipes',
+      grGridHint: 'Clique num dia para alternar <b>T</b> (trabalho) e <b>D</b> (DSR) da equipe inteira. A linha "Pessoas trabalhando" soma os funcionários das equipes que trabalham em cada dia e fica em destaque quando não chega ao mínimo do passo 4.',
+      gpStep3Title: 'Quem é de cada equipe',
+      grAutoHint: 'Automática: os funcionários são divididos entre as equipes na ordem (o 1º na Equipe 1, o 2º na Equipe 2...). Escolha abaixo a equipe de cada um.' }
+  };
+  function textosDoModo() {
+    const t = TEXTOS_GRUPO[GP.porEquipe ? 'equipe' : 'linha'];
+    for (const id of ['grTitle', 'gpStep3Title', 'grPeopleLabel']) $('#' + id).textContent = t[id];
+    for (const id of ['grHint', 'grGridHint', 'grAutoHint']) $('#' + id).innerHTML = t[id];
+    $('#gpSepararBox').hidden = GP.porEquipe;
+    $('#grGrid').setAttribute('aria-label', GP.porEquipe ? 'Dias de trabalho de cada equipe' : 'Dias de trabalho de cada linha do desenho');
+  }
+  // Mínimo de pessoas trabalhando por dia da semana (Padrão de grupo).
+  function drawMinimo() {
+    $('#gpMinDays').innerHTML = DIAS_SEMANA.map((d, i) => `<label class="cov-day"><span>${d}</span>`
+      + `<input type="number" min="0" max="500" inputmode="numeric" data-min="${i}" value="${GP.minimo[i]}" aria-label="Mínimo de pessoas trabalhando ${esc(d)}"></label>`).join('');
+  }
   const optionList = (n, from, label) => Array.from({ length: n }, (_, i) => `<option value="${i + from}">${label(i + from)}</option>`).join('');
   $('#grPeople').innerHTML = optionList(GRUPO_LIMITES.maxPessoas - GRUPO_LIMITES.minPessoas + 1, GRUPO_LIMITES.minPessoas, n => n);
   $('#grWeeks').innerHTML = optionList(GRUPO_LIMITES.maxSemanas, 1, n => n === 1 ? '1 semana' : n + ' semanas');
@@ -451,49 +478,67 @@ export function initGenerator(ctx) {
     $('#grDelete').hidden = !$('#grSaved').value;
   }
   function renderGroup() {
-    const p = GP.padrao, a = groupAnalysis(), tam = p.semanas * 7, team = grupoFiltros.team(), atrib = atribuirLinhas(p, team, GP.linhas);
+    const eq = GP.porEquipe, R = eq ? 'Equipe' : 'Pessoa';
+    const p = GP.padrao, a = groupAnalysis(), tam = p.semanas * 7, team = grupoFiltros.team(), atrib = atribuirLinhas(p, team, GP.linhas, { separar: $('#gpSeparar').checked, porEquipe: eq });
+    textosDoModo();
     GP.inicio = Math.min(GP.inicio, p.semanas - 1);
     $('#grPeople').value = String(p.pessoas); $('#grWeeks').value = String(p.semanas);
     if (document.activeElement !== $('#grName')) $('#grName').value = p.nome;
     $('#grStart').innerHTML = optionList(p.semanas, 0, i => 'semana ' + (i + 1) + ' do desenho');
     $('#grStart').value = String(GP.inicio); $('#grStart').disabled = p.semanas === 1;
     const quem = k => team.filter((_, j) => atrib[j].linha === k).map(e => e.nome);
+    // Por equipe: pessoas trabalhando em cada dia do desenho (soma dos funcionários das equipes que trabalham).
+    const membros = p.dias.map((_, k) => quem(k).length);
+    const pessoasDia = Array.from({ length: tam }, (_, i) => p.dias.reduce((n, linha, k) => n + (linha[i] === '1' ? membros[k] : 0), 0));
     const weekHead = p.semanas > 1 ? `<tr><th></th>${Array.from({ length: p.semanas }, (_, w) => `<th colspan="7" class="wk">Semana ${w + 1}</th>`).join('')}<th></th></tr>` : '';
-    $('#grGrid').innerHTML = `<table><thead>${weekHead}<tr><th scope="col" class="who">Linha</th>${Array.from({ length: tam }, (_, i) => `<th scope="col" class="${i % 7 === 6 ? 'sun' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}">${DIAS[i % 7]}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>`
+    $('#grGrid').innerHTML = `<table><thead>${weekHead}<tr><th scope="col" class="who">${eq ? 'Equipe' : 'Linha'}</th>${Array.from({ length: tam }, (_, i) => `<th scope="col" class="${i % 7 === 6 ? 'sun' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}">${DIAS[i % 7]}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>`
       + p.dias.map((linha, k) => {
         const t = [...linha].filter(c => c === '1').length, nomes = quem(k);
-        return `<tr><th scope="row" class="who">Pessoa ${k + 1}${nomes.length ? `<small title="${esc(nomes.join(', '))}">${esc(nomes.length > 2 ? nomes.slice(0, 2).join(', ') + ' +' + (nomes.length - 2) : nomes.join(', '))}</small>` : ''}</th>` + [...linha].map((c, i) =>
-          `<td class="${i % 7 === 0 && i ? 'wk-start' : ''}"><button type="button" class="gd ${c === '1' ? 'on' : 'off'}" data-gp="${k}" data-gd="${i}" aria-pressed="${c === '1'}" aria-label="Pessoa ${k + 1}, ${esc(nomeDia(p, i))}: ${c === '1' ? 'trabalho' : 'DSR'}">${c === '1' ? 'T' : 'D'}</button></td>`).join('')
+        const resumo = nomes.length > 2 ? nomes.slice(0, 2).join(', ') + ' +' + (nomes.length - 2) : nomes.join(', ');
+        const sub = eq ? `${nomes.length} pessoa(s)${nomes.length ? ': ' + resumo : ''}` : resumo;
+        return `<tr><th scope="row" class="who">${R} ${k + 1}${sub ? `<small title="${esc(nomes.join(', '))}"${eq && !nomes.length ? ' class="vazia"' : ''}>${esc(sub)}</small>` : ''}</th>` + [...linha].map((c, i) =>
+          `<td class="${i % 7 === 0 && i ? 'wk-start' : ''}"><button type="button" class="gd ${c === '1' ? 'on' : 'off'}" data-gp="${k}" data-gd="${i}" aria-pressed="${c === '1'}" aria-label="${R} ${k + 1}, ${esc(nomeDia(p, i))}: ${c === '1' ? 'trabalho' : 'DSR'}">${c === '1' ? 'T' : 'D'}</button></td>`).join('')
           + `<td class="tot">${t} T · ${tam - t} D</td></tr>`;
       }).join('')
-      + `<tr class="cov"><th scope="row" class="who">Trabalhando</th>${a.cobertura.map((n, i) => `<td class="${n === 0 ? 'zero' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}" title="${esc(nomeDia(p, i))}: ${n} de ${p.pessoas}"><b class="cov-n">${n === 0 ? '⚠ 0' : n}</b></td>`).join('')}<td></td></tr></tbody></table>`;
+      + (eq
+        ? `<tr class="cov"><th scope="row" class="who">Pessoas trabalhando</th>${pessoasDia.map((n, i) => { const min = GP.minimo[i % 7], baixo = n < min;
+          return `<td class="${n === 0 ? 'zero' : baixo ? 'low' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}" title="${esc(nomeDia(p, i))}: ${n} de ${team.length} pessoa(s)${min ? `; mínimo ${min}` : ''}"><b class="cov-n">${n === 0 ? '⚠ 0' : n}</b></td>`; }).join('')}<td></td></tr></tbody></table>`
+        : `<tr class="cov"><th scope="row" class="who">Trabalhando</th>${a.cobertura.map((n, i) => `<td class="${n === 0 ? 'zero' : ''}${i % 7 === 0 && i ? ' wk-start' : ''}" title="${esc(nomeDia(p, i))}: ${n} de ${p.pessoas}"><b class="cov-n">${n === 0 ? '⚠ 0' : n}</b></td>`).join('')}<td></td></tr></tbody></table>`);
     // DSR do ciclo (alvo exato): folgas que cada linha do desenho dá nos dias do ciclo; o gerador completa ou tira.
-    const cycle = currentCycle(), target = cycle && activeCycleTarget(cycle.start, cycle.end), avisos = a.erros.concat(a.avisos);
+    const cycle = currentCycle(), target = cycle && activeCycleTarget(cycle.start, cycle.end), avisos = a.erros.concat(a.avisos).map(m => eq ? m.replace(/^Pessoa (\d+)/, 'Equipe $1') : m);
+    if (eq && team.length) {
+      membros.forEach((n, k) => { if (!n) avisos.push(`Equipe ${k + 1} sem ninguém: escolha quem é dessa equipe no passo 3 ou diminua o número de equipes.`); });
+      const abaixo = DIAS.flatMap((d, dw) => { const menor = Math.min(...pessoasDia.filter((_, i) => i % 7 === dw)); return menor < GP.minimo[dw] ? [`${d} (${menor} de ${GP.minimo[dw]})`] : []; });
+      if (abaixo.length) avisos.push(`As equipes deixam menos gente trabalhando que o mínimo em: ${abaixo.join(', ')}. Ao gerar, a escala muda o desenho nesses dias para cumprir o mínimo.`);
+    }
     if (target) {
       const days = buildPeriodDays(cycle.start, cycle.end);
       p.dias.forEach((linha, k) => {
         const folgas = days.filter((d, i) => d.inPeriod && linha[(i + GP.inicio * 7) % tam] === '0').length;
-        if (folgas !== target) avisos.push(`Pessoa ${k + 1}: ${folgas} folgas no ciclo ${fmtDate(cycle.start)} a ${fmtDate(cycle.end)}; o ciclo pede ${target} DSR.`);
+        if (folgas !== target) avisos.push(`${R} ${k + 1}: ${folgas} folgas no ciclo ${fmtDate(cycle.start)} a ${fmtDate(cycle.end)}; o ciclo pede ${target} DSR.`);
       });
     }
     $('#grMsgs').innerHTML = avisos.map(m => `<p class="hours-msg aviso">⚠ ${esc(m)}</p>`).join('')
       + (avisos.length ? '<p class="hours-msg info">O desenho pode ficar fora das regras: ao gerar, a escala muda o mínimo de dias para cumprir as regras obrigatórias, e esses dias aparecem marcados na prévia.</p>'
         : '<p class="hours-msg ok">Desenho sem alertas: todo dia tem alguém trabalhando e ninguém passa de 6 dias seguidos.</p>');
     // Quem segue cada linha: automático (funcionário k → linha k mod pessoas; quem repete a linha começa uma semana
-    // depois) ou escolhido.
+    // depois) ou escolhido. Com "não folgar no mesmo dia", mostra o deslocamento de quem repete a linha.
+    const deslocTexto = d => !d ? '' : d % 7 === 0 ? `começa ${d / 7} semana(s) depois` : `linha deslocada ${d} dia(s): folgas em outros dias`;
     $('#grPoolInfo').textContent = team.length
       ? `${team.length} funcionário(s) neste grupo (filtros acima). Só eles entram na geração e na publicação; os outros não são alterados.`
       : 'Escolha os funcionários do grupo nos filtros acima.';
     $('#grPick').innerHTML = team.map((e, k) => {
       const linhaAuto = k % p.pessoas, escolhida = GP.linhas[e.id];
       const domingos = (e.sexo ?? e.sex) === 'F' && a.domingos[atrib[k].linha];
-      return `<div><label for="grPick${k}">${esc(e.nome)}${e.sexo ? ' (' + esc(e.sexo) + ')' : ''}${domingos ? ' <span class="hours-tag" title="Esta linha trabalha 2 domingos seguidos: para ela, um deles vira DSR (CLT art. 386).">domingos seguidos</span>' : ''}</label>`
-        + `<select id="grPick${k}" data-pick="${esc(e.id)}"><option value="">Automática (Pessoa ${linhaAuto + 1})</option>${p.dias.map((_, i) => `<option value="${i}"${escolhida === i ? ' selected' : ''}>Pessoa ${i + 1}</option>`).join('')}</select></div>`;
+      const desl = eq ? '' : deslocTexto(atrib[k].desloc);
+      return `<div><label for="grPick${k}">${esc(e.nome)}${e.sexo ? ' (' + esc(e.sexo) + ')' : ''}${domingos ? ` <span class="hours-tag" title="${eq ? 'Esta equipe' : 'Esta linha'} trabalha 2 domingos seguidos: para ela, um deles vira DSR (CLT art. 386).">domingos seguidos</span>` : ''}</label>`
+        + `<select id="grPick${k}" data-pick="${esc(e.id)}"${desl ? ` aria-describedby="grPickD${k}"` : ''}><option value="">Automática (${R} ${linhaAuto + 1})</option>${p.dias.map((_, i) => `<option value="${i}"${escolhida === i ? ' selected' : ''}>${R} ${i + 1}</option>`).join('')}</select>`
+        + `${desl ? `<small id="grPickD${k}" class="pick-shift${atrib[k].coincidem ? ' warn' : ''}">${esc(desl)}${atrib[k].coincidem ? ' · ainda coincide com outro da linha' : ''}</small>` : ''}</div>`;
     }).join('');
   }
   // Configuração do Padrão de grupo: SÓ os campos desta modalidade (desenho, linhas e ids gp*).
   const lerConfigGrupo = () => ({
-    padrao: GP.padrao, inicio: GP.inicio, linhas: { ...GP.linhas },
+    padrao: GP.padrao, inicio: GP.inicio, linhas: { ...GP.linhas }, separar: $('#gpSeparar').checked, porEquipe: GP.porEquipe, minimo: [...GP.minimo],
     prefs: { consecutivas: $('#gpConsec').value, maxSeguidas: Math.max(0, Math.min(7, Math.trunc(+$('#gpMaxRun').value) || 0)),
       equilibrarFds: $('#gpBalWeekend').checked, preservar: $('#gpPreserve').checked }
   });
@@ -501,7 +546,7 @@ export function initGenerator(ctx) {
   const grupo = criarModalidade('gp', {
     titulo: 'Padrão de grupo', vazio: 'Escolha os funcionários do grupo nos filtros desta modalidade.',
     participantes: () => grupoFiltros.team(), config: lerConfigGrupo,
-    executar: (base, conf) => gerarPorGrupo({ ...base, padrao: conf.padrao, inicio: conf.inicio, linhas: conf.linhas, prefs: conf.prefs }),
+    executar: (base, conf) => gerarPorGrupo({ ...base, padrao: conf.padrao, inicio: conf.inicio, linhas: conf.linhas, separar: conf.separar, porEquipe: conf.porEquipe, minimo: conf.minimo, prefs: conf.prefs }),
     nomeArquivo: () => 'grupo_' + (GP.padrao.nome || nomeFiltros(grupoFiltros))
   });
   const mudouDesenho = () => { renderGroup(); };
@@ -557,6 +602,21 @@ export function initGenerator(ctx) {
     const k = +b.dataset.gp, i = +b.dataset.gd;
     GP.padrao = alternarDia(GP.padrao, k, i); mudouDesenho();
     $(`#grGrid [data-gp="${k}"][data-gd="${i}"]`)?.focus();
+  });
+  $('#gpSeparar').addEventListener('change', () => renderGroup());
+  for (const r of document.querySelectorAll('input[name="gpModo"]')) r.addEventListener('change', () => { GP.porEquipe = r.value === 'equipe' && r.checked; renderGroup(); });
+  drawMinimo();
+  $('#gpMinDays').addEventListener('input', ev => {
+    const x = ev.target.closest('[data-min]'); if (!x) return;
+    GP.minimo[+x.dataset.min] = Math.max(0, Math.min(500, Math.trunc(+x.value) || 0));
+    $('#gpMinAll').value = '';
+    if (GP.porEquipe) renderGroup();   // a linha "Pessoas trabalhando" compara com o mínimo
+  });
+  $('#gpMinAll').addEventListener('input', () => {
+    if ($('#gpMinAll').value === '') return;
+    GP.minimo = GP.minimo.map(() => Math.max(0, Math.min(500, Math.trunc(+$('#gpMinAll').value) || 0)));
+    drawMinimo();
+    if (GP.porEquipe) renderGroup();
   });
   $('#grPick').addEventListener('change', ev => {
     const s = ev.target.closest('[data-pick]'); if (!s) return;

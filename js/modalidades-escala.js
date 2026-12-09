@@ -8,7 +8,7 @@
 import { buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, parseOps } from './scheduler.js?v=modalidades';
 import { getDsrPolicy, periodRanges, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { normalizarCobertura, coberturaPorDia, verificarViabilidade } from './cobertura.js?v=modalidades';
-import { otimizarEscala } from './otimizador-escala.js?v=modalidades';
+import { otimizarEscala } from './otimizador-escala.js?v=grupo-separar';
 import { normalizarPadrao, analisarPadrao } from './padrao-grupo.js?v=modalidades';
 
 export const MODALIDADES = Object.freeze({ automatica: 'Escala automática', grupo: 'Padrão de grupo' });
@@ -40,13 +40,17 @@ function variantes({ opts, start, end, policy, target, tune }) {
   return { lista: [{ name: 'Escala', short: 'escala', result: tune(fit(buildSchedule(opts))) }], ativa: 0, comparar: false };
 }
 
+// Escolha entre tentativas na ordem de prioridade: regra obrigatória quebrada → pessoas-dia fora da cobertura →
+// custo (preferências e desenho). Só o custo somado poderia trocar um dia abaixo do mínimo por menos desvios do desenho.
 function melhorTentativa(montar, seed, n) {
-  let melhor = null, menor = Infinity, t = 0;
+  let melhor = null, menor = Infinity, chave = null, t = 0;
   const inicio = Date.now();
+  const pior = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
   for (; t < Math.max(1, n); t++) {
     const r = montar(seed * 97 + t);
     const custo = r.lista.reduce((s, v) => s + (v.result.otimizacao?.custoFinal ?? 0), 0);
-    if (custo < menor - 1e-6) { melhor = r; menor = custo; }
+    const k = [r.lista.filter(v => v.result.otimizacao?.quebraRegra).length, r.lista.reduce((s, v) => s + (v.result.otimizacao?.coberturaFora ?? 0), 0), custo];
+    if (!chave || pior(k, chave) < -1e-6) { melhor = r; menor = custo; chave = k; }
     const pronta = r.lista.every(v => !v.result.otimizacao?.coberturaFora && !v.result.otimizacao?.quebraRegra);
     if (pronta || Date.now() - inicio > LIMITE_MS) { t++; break; }
   }
@@ -78,17 +82,40 @@ export function gerarAutomatica({ employees, start, end, ops = '1111110', cobert
 }
 
 /**
- * Linha do desenho e semana de início de cada funcionário do grupo. Automático: o funcionário k segue a linha
+ * Linha do desenho e deslocamento de cada funcionário do grupo. Automático: o funcionário k segue a linha
  * k mod pessoas; quem repete uma linha começa uma semana depois (as folgas não caem todas juntas).
  * linhas: escolha manual opcional ({ [id]: índice da linha }).
+ * separar: quem segue a mesma linha não folga no mesmo dia. Cada um que repete a linha recebe o deslocamento (em
+ * dias) que menos coincide com as folgas de quem já segue essa linha; empate fica com semanas inteiras (mantém o
+ * dia da semana) e depois com o menor deslocamento. A forma da linha não muda, só onde ela começa.
+ * porEquipe: cada linha é uma equipe e todos da equipe seguem os mesmos dias (sem deslocamento; separar não vale).
+ * Retorna [{ linha, desloc (dias), semana, coincidem (folgas que ainda caem junto de alguém da linha, por semana do desenho) }].
  */
-export function atribuirLinhas(padrao, employees, linhas = {}) {
-  const p = normalizarPadrao(padrao), usos = new Map();
+export function atribuirLinhas(padrao, employees, linhas = {}, { separar = false, porEquipe = false } = {}) {
+  const p = normalizarPadrao(padrao), tam = p.semanas * 7, usos = new Map();
+  const ocupado = new Map();   // linha → folgas por posição do desenho de quem já segue a linha
   return employees.map((e, k) => {
     const escolhida = Number.isInteger(linhas?.[e.id]) && linhas[e.id] >= 0 && linhas[e.id] < p.pessoas ? linhas[e.id] : k % p.pessoas;
     const vez = usos.get(escolhida) || 0;
     usos.set(escolhida, vez + 1);
-    return { linha: escolhida, semana: vez % p.semanas };
+    let desloc = porEquipe ? 0 : (vez % p.semanas) * 7, coincidem = 0;
+    if (separar && !porEquipe) {
+      const folgas = [...p.dias[escolhida]].flatMap((c, j) => c === '0' ? [j] : []);
+      const occ = ocupado.get(escolhida) || new Array(tam).fill(0);
+      const posicoes = s => folgas.map(j => ((j - s) % tam + tam) % tam);
+      const candidatos = [desloc, ...Array.from({ length: p.semanas }, (_, w) => w * 7).filter(s => s !== desloc),
+        ...Array.from({ length: tam }, (_, s) => s).filter(s => s % 7)];
+      let melhor = null;
+      for (const s of candidatos) {
+        const sc = posicoes(s).reduce((n, q) => n + occ[q], 0);
+        if (!melhor || sc < melhor.sc) melhor = { s, sc };
+        if (!sc) break;
+      }
+      desloc = melhor.s; coincidem = melhor.sc;
+      for (const q of posicoes(desloc)) occ[q]++;
+      ocupado.set(escolhida, occ);
+    }
+    return { linha: escolhida, desloc, semana: Math.floor(desloc / 7), coincidem };
   });
 }
 
@@ -98,46 +125,79 @@ export function atribuirLinhas(padrao, employees, linhas = {}) {
  * manual da linha de cada funcionário (opcional). O desenho é seguido sempre que as regras deixam; o que precisou
  * mudar para cumprir as regras (DSR do ciclo, 1 DSR em domingo, 7 dias seguidos, mulher em 2 domingos seguidos,
  * férias, feriados) aparece em desvios. Retorna como gerarAutomatica, mais { padrao, atribuicao, desenho, desvios }.
+ * porEquipe: as linhas do desenho são equipes (Equipe 1, Equipe 2...) com os dias de trabalho da equipe; cada
+ * funcionário é de uma equipe (linhas) e todos da equipe seguem os mesmos dias, sem deslocamento entre eles.
+ * minimo: pessoas trabalhando no mínimo em cada dia da semana ([Seg..Dom], 0 = sem mínimo). Vem logo depois das
+ * regras obrigatórias: o desenho muda onde for preciso para nenhum dia ficar abaixo do mínimo.
  */
-export function gerarPorGrupo({ employees, padrao, inicio = 0, linhas = {}, start, end, prefs = {}, fixed = () => null, history = () => '',
+export function gerarPorGrupo({ employees, padrao, inicio = 0, linhas = {}, separar: separarPedido = false, porEquipe = false, minimo = null, start, end, prefs = {}, fixed = () => null, history = () => '',
   holidayOff = true, policy = getDsrPolicy(), from = '', seed = 0, tentativas = tentativasPara(employees.length) }) {
   const pd = normalizarPadrao(padrao), p = { ...PREFERENCIAS_GRUPO, ...prefs }, ops = '1111111';
   const days = buildPeriodDays(start, end), target = activeCycleTarget(start, end, policy), tam = pd.semanas * 7;
-  const atribuicao = atribuirLinhas(pd, employees, linhas);
+  // Mínimo de pessoas trabalhando: quantidade mínima por dia da semana (feriado com "folga geral" não tem pedido).
+  const cob = normalizarCobertura({ modo: Array.isArray(minimo) && minimo.some(v => +v > 0) ? 'minimo' : 'off', dias: minimo || [] });
+  const required = coberturaPorDia(cob, days, { ops, from, holidayOff });
+  const separar = separarPedido && !porEquipe, rotulo = porEquipe ? 'Equipe' : 'Pessoa';
+  const atribuicao = atribuirLinhas(pd, employees, linhas, { separar, porEquipe });
   const desenho = (pi, i) => {
     const d = days[i];
     if (!d.inPeriod || d.key < from) return null;
     const a = atribuicao[pi];
-    return pd.dias[a.linha][(i + (inicio + a.semana) * 7) % tam] === '1' ? 'T' : 'F';
+    return pd.dias[a.linha][(i + inicio * 7 + a.desloc) % tam] === '1' ? 'T' : 'F';
   };
-  const feas = verificarViabilidade({ employees, days, cobertura: { modo: 'off' }, ops, fixed, history, holidayOff, policy, target, from,
+  // Separar: grupos de quem segue a mesma linha (o otimizador evita folga no mesmo dia dentro de cada grupo).
+  const porLinha = pd.dias.map((_, k) => atribuicao.flatMap((a, pi) => a.linha === k ? [pi] : [])).filter(g => g.length > 1);
+  const mesmaLinha = separar ? porLinha : [];
+  // Por equipe: quem é da mesma equipe folga junto; os ajustes que as regras pedem caem, se possível, no mesmo dia.
+  const equipes = porEquipe ? porLinha : [];
+  const feas = verificarViabilidade({ employees, days, cobertura: cob, ops, fixed, history, holidayOff, policy, target, from,
     consecutivas: p.consecutivas, maxSeguidas: p.maxSeguidas });
+  // No grupo, quem passa do mínimo é o desenho (não há "excesso" a reduzir).
+  feas.conflitos = feas.conflitos.filter(c => c.tipo !== 'excesso');
   // Desenho fora das regras: não impede gerar (a escala é ajustada para cumprir a regra), mas fica explicado.
   const analise = analisarPadrao(pd, { semanal: policy.regime !== 'ciclo' });
   const nomes = linha => employees.filter((_, pi) => atribuicao[pi].linha === linha).map(e => e.nome ?? e.name ?? e.id);
   for (const texto of analise.erros.concat(analise.avisos)) {
     const k = Number((texto.match(/^Pessoa (\d+)/) || [])[1]) - 1;
-    feas.conflitos.push({ tipo: 'desenho', categoria: 'info', nivel: 'info', texto: `Desenho: ${texto} A escala gerada muda o mínimo de dias para cumprir a regra.`,
+    feas.conflitos.push({ tipo: 'desenho', categoria: 'info', nivel: 'info', texto: `Desenho: ${texto.replace(/^Pessoa (\d+)/, `${rotulo} $1`)} A escala gerada muda o mínimo de dias para cumprir a regra.`,
       regras: [], funcionarios: k >= 0 ? nomes(k) : [], dias: [], pedido: '', possivel: '', sugestao: 'Ajuste o desenho se quiser seguir à risca.' });
   }
   pd.dias.forEach((linha, k) => {
     if (analise.domingos[k] && employees.some((e, pi) => atribuicao[pi].linha === k && (e.sexo ?? e.sex) === 'F'))
-      feas.conflitos.push({ tipo: 'desenho', categoria: 'info', nivel: 'info', texto: `Desenho: a Pessoa ${k + 1} trabalha em 2 domingos seguidos; para as mulheres dessa linha, um desses domingos vira DSR (CLT, art. 386).`,
+      feas.conflitos.push({ tipo: 'desenho', categoria: 'info', nivel: 'info', texto: `Desenho: a ${rotulo} ${k + 1} trabalha em 2 domingos seguidos; para as mulheres ${porEquipe ? 'dessa equipe' : 'dessa linha'}, um desses domingos vira DSR (CLT, art. 386).`,
         regras: ['mulher sem 2 domingos seguidos (CLT, art. 386)'], funcionarios: nomes(k).filter(n => employees.find(e => (e.nome ?? e.name ?? e.id) === n && (e.sexo ?? e.sex) === 'F')),
-        dias: [], pedido: '', possivel: '', sugestao: 'Escolha um homem para essa linha ou mude o desenho do domingo.' });
+        dias: [], pedido: '', possivel: '', sugestao: (porEquipe ? 'Mude o desenho do domingo dessa equipe' : 'Escolha um homem para essa linha ou mude o desenho do domingo') + '.' });
+  });
+  // Separar: a linha não tem dias de folga diferentes para todos (ex.: 4 pessoas numa linha com 2 folgas por semana).
+  if (separar) pd.dias.forEach((linha, k) => {
+    const sobra = atribuicao.reduce((n, a) => n + (a.linha === k ? a.coincidem : 0), 0);
+    if (sobra) feas.conflitos.push({ tipo: 'separar', categoria: 'preferencia', nivel: 'aviso',
+      texto: `Pessoa ${k + 1}: ${nomes(k).length} funcionários seguem esta linha e ela tem ${[...linha].filter(c => c === '0').length} folga(s) a cada ${pd.semanas * 7} dias; não há dias diferentes para todos, e ${sobra} folga(s) por repetição do desenho caem no mesmo dia que a de outro da linha.`,
+      regras: [], funcionarios: nomes(k), dias: [], pedido: 'folgas em dias diferentes para quem segue a mesma linha',
+      possivel: `até ${Math.floor(pd.semanas * 7 / Math.max(1, [...linha].filter(c => c === '0').length))} funcionário(s) por linha sem coincidir`,
+      sugestao: 'Distribua os funcionários entre mais linhas do desenho (aumente as pessoas do desenho) ou escolha a linha de cada um.' });
   });
   if (employees.length < pd.pessoas)
-    feas.conflitos.push({ tipo: 'desenho', categoria: 'info', nivel: 'info', texto: `O desenho tem ${pd.pessoas} pessoas e foram escolhidos ${employees.length} funcionário(s): as linhas ${Array.from({ length: pd.pessoas - employees.length }, (_, j) => employees.length + j + 1).join(', ')} ficam sem ninguém.`,
+    feas.conflitos.push({ tipo: 'desenho', categoria: 'info', nivel: 'info', texto: `O desenho tem ${pd.pessoas} ${porEquipe ? 'equipes' : 'pessoas'} e foram escolhidos ${employees.length} funcionário(s): ${porEquipe ? 'as equipes' : 'as linhas'} ${Array.from({ length: pd.pessoas - employees.length }, (_, j) => employees.length + j + 1).join(', ')} ficam sem ninguém.`,
       regras: [], funcionarios: [], dias: [], pedido: '', possivel: '', sugestao: 'Escolha mais funcionários ou diminua as pessoas do desenho.' });
   const enforced = periodRanges(start, end, 'enforced', policy);
   const montar = semente => {
-    const opts = { employees, start, end, ops, consecutivas: p.consecutivas, required: null, seed: semente, holidayOff, minPerDay: 0, fixed, history, policy, desenho };
-    const tune = (r, protect = []) => otimizarEscala(r, { required: null, fixed, history, policy, from, protect: [...enforced, ...protect], seed: semente, desenho,
-      consecutivas: p.consecutivas, maxSeguidas: p.maxSeguidas, prioridade: 'nenhuma', equilibrarDias: false, equilibrarFds: p.equilibrarFds, alternar: false });
+    // Com mínimo por dia, as tentativas ímpares primeiro atendem o mínimo sem olhar o desenho (como a Escala
+    // automática) e só depois se aproximam do desenho; a 2ª etapa não troca dia atendido por desenho (o mínimo pesa
+    // mais). Partir sempre do desenho prende a busca em dias abaixo do mínimo que dá para atender (ex.: o domingo
+    // em que as duas linhas de folga de domingo coincidem).
+    const livre = required && semente % 2 === 1;
+    const opts = { employees, start, end, ops, consecutivas: p.consecutivas, required, seed: semente, holidayOff, minPerDay: 0, fixed, history, policy, desenho: livre ? null : desenho };
+    const comum = { required, modo: 'minimo', excesso: false, fixed, history, policy, from, seed: semente, consecutivas: p.consecutivas, maxSeguidas: p.maxSeguidas,
+      prioridade: 'nenhuma', alternar: false };
+    const tune = (r, protect = []) => {
+      const base = livre ? otimizarEscala(r, { ...comum, protect: [...enforced, ...protect], equilibrarDias: true, equilibrarFds: true }) : r;
+      return otimizarEscala(base, { ...comum, protect: [...enforced, ...protect], desenho, mesmaLinha, equipes, equilibrarDias: false, equilibrarFds: p.equilibrarFds });
+    };
     return { opts, ...variantes({ opts, start, end, policy, target, tune }) };
   };
   const melhor = melhorTentativa(montar, seed, tentativas);
-  return { modalidade: 'grupo', days, target, required: null, cobertura: null, prefs: p, ops: parseOps(ops), feas, padrao: pd, atribuicao, desenho,
+  return { modalidade: 'grupo', days, target, required, cobertura: required ? cob : null, prefs: p, ops: parseOps(ops), feas, padrao: pd, atribuicao, desenho, separar, porEquipe, mesmaLinha, equipes,
     desvios: melhor.lista.map(v => desviosDoDesenho(v.result, desenho)), ...melhor };
 }
 
