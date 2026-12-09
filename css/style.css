@@ -1033,14 +1033,17 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .group-tools { display: flex; gap: 8px; }
 .danger-text { color: var(--dg); }
 .group-grid { overflow-x: auto; margin-top: 6px; }
-.group-grid table { border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+.group-grid table { width: auto; border-collapse: separate; border-spacing: 3px; font-size: 12px; }
+/* Sem a regra geral das tabelas (colunas de 122px, cabeçalho fixo): o desenho fica compacto mesmo com várias semanas. */
+.group-grid th, .group-grid td { position: static; min-width: 0; padding: 2px 1px; border: 0; background: none; letter-spacing: 0; text-transform: none; }
+.group-grid th.who { position: sticky; left: 0; z-index: 1; background: var(--card); }
 .group-grid th { color: var(--mut); font-size: 11px; font-weight: 800; text-align: center; white-space: nowrap; }
 .group-grid th.sun { color: var(--navy2); }
 .group-grid th.wk { color: var(--tx); border-bottom: 2px solid var(--bd); }
 .group-grid .wk-start { border-left: 2px solid var(--bd); padding-left: 3px; }
 .group-grid th.who { min-width: 120px; padding-right: 8px; color: var(--tx); font-size: 12.5px; text-align: left; }
-.group-grid th.who small { display: block; max-width: 170px; overflow: hidden; color: var(--mut); font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; }
-.group-grid .gd { width: 32px; height: 32px; padding: 0; border-radius: 8px; font-weight: 800; }
+.group-grid th.who small { display: block; max-width: 140px; overflow: hidden; color: var(--mut); font-size: 10.5px; font-weight: 600; text-overflow: ellipsis; }
+.group-grid .gd { width: 30px; height: 30px; padding: 0; border-radius: 8px; font-weight: 800; }
 .group-grid .gd.on { border-color: transparent; background: var(--t-bg); color: var(--t-tx); }
 .group-grid .gd.off { border-color: transparent; background: var(--d-bg); color: var(--d-tx); }
 .group-grid td.tot { padding-left: 6px; color: var(--mut); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
@@ -1281,6 +1284,8 @@ td.v { cursor: not-allowed; }
 .gen-modes button small { color: var(--mut); font-size: 11px; font-weight: 600; }
 .gen-modes button.on small { color: var(--navy2); }
 .gen-mode > .gen-panel { border-top: 3px solid var(--navy2); }
+/* Itens da grade da página não crescem com o conteúdo: tabelas largas (desenho com várias semanas, prévia) rolam dentro do próprio quadro. */
+#generatorPage > *, .gen-mode > .gen-panel, .gen-step-wide { min-width: 0; }
 .gen-preview { margin-top: 4px; }
 .gen-preview-actions { margin-top: 12px; }
 .gen-filter-note { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--warn-bg); color: var(--warn); font-size: 12.5px; font-weight: 700; }
