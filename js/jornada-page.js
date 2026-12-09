@@ -2,7 +2,7 @@
 // Cálculo e validação ficam em jornada-horario.js; aqui só a interface.
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, parseHHMM, formatHHMM, horarioPadrao, validarHorario, horarioEm } from './jornada-horario.js?v=jornada-extracao';
 import { saveWorkHours, removeWorkHours } from './data.js?v=ferias';
-import { createNameMultiFilters } from './filtros-funcionarios.js?v=filtro-multi';
+import { createNameMultiFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

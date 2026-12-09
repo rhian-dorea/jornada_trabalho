@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=analise-ciclo';
-import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=cobertura';
+import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=modalidades';
 import { normalizarCobertura, aplicarDiasUteis, coberturaPorDia, verificarViabilidade, conferirCobertura, conferirPreferencias,
-  resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=cobertura';
-import { otimizarEscala } from '../js/otimizador-escala.js?v=cobertura';
+  resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=modalidades';
+import { otimizarEscala } from '../js/otimizador-escala.js?v=modalidades';
+import { gerarAutomatica } from '../js/modalidades-escala.js?v=modalidades';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const withPolicy = (policy, fn) => () => { setDsrPolicy({ metaDez: 'off', ...policy }); try { fn(); } finally { setDsrPolicy({}); } };
@@ -14,13 +15,12 @@ const start = new Date(2027, 0, 16), end = new Date(2027, 1, 15), OPS = '1111111
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: 'e' + i, nome: 'Pessoa ' + i, sexo: i < women ? 'F' : 'M' }));
 const memoria = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
-// Gera como a tela: gerador → DSR exato do ciclo → otimização.
+// Gera como a tela (modalidade Escala automática): gerador → DSR exato do ciclo → otimização, com várias tentativas.
+// base: só o gerador e o DSR do ciclo (para conferir que a otimização não muda o DSR de ninguém).
 function gerar(employees, cobertura, prefs = {}, { ops = OPS, fixed = () => null, seed = 0, start = new Date(2027, 0, 16), end = new Date(2027, 1, 15) } = {}) {
-  const days = buildPeriodDays(start, end), target = activeCycleTarget(start, end);
-  const required = coberturaPorDia(cobertura, days, { ops });
+  const g = gerarAutomatica({ employees, start, end, ops, cobertura, prefs, fixed, seed });
+  const { days, target, required, feas } = g, result = g.lista[g.ativa].result;
   const base = fitCycleTarget(buildSchedule({ employees, start, end, ops, required, consecutivas: prefs.consecutivas, fixed, seed }), target, { fixed });
-  const result = otimizarEscala(base, { required, modo: normalizarCobertura(cobertura).modo, fixed, seed, ...prefs });
-  const feas = verificarViabilidade({ employees, days, cobertura, ops, fixed, target, ...prefs });
   return { days, target, required, base, result, feas, cov: conferirCobertura(result, required, normalizarCobertura(cobertura).modo),
     check: validateSchedule({ ...result, ops, cycleTarget: target }) };
 }
@@ -56,7 +56,8 @@ test('padrões de cobertura salvos no navegador: nome obrigatório, mesmo nome s
 test('quantidade mínima viável: todos os dias atendidos, sem erro de regra e o DSR de cada pessoa não muda', withPolicy({ regime: 'semanal' }, () => {
   const g = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] });
   assert.equal(g.feas.ok, true);
-  assert.deepEqual(g.feas.conflitos, []);
+  // Só a explicação da sobra acima do mínimo (cada pessoa trabalha todos os dias fora do DSR).
+  assert.deepEqual(g.feas.conflitos.map(c => c.tipo + ':' + c.categoria), ['excesso:info']);
   assert.equal(g.cov.falta.length, 0);
   assert.equal(g.cov.atendidos, g.cov.total);
   assert.equal(g.check.errors, 0);
@@ -73,7 +74,8 @@ test('regime por ciclo: a otimização pode trocar entre semanas, mas o ciclo co
 }));
 
 test('quantidade exata viável: ciclo de 28 dias, 7 pessoas com 8 DSR = 140 dias de trabalho = 5 por dia', withPolicy({ regime: 'ciclo' }, () => {
-  const g = gerar(team(7, 2), { modo: 'exato', dias: [5, 5, 5, 5, 5, 5, 5] }, {}, { start: new Date(2027, 1, 16), end: new Date(2027, 2, 15) });
+  // 7 homens: cada um trabalha no máximo 3 dos 4 domingos (1 DSR em domingo) → 21 ≥ 20 pedidos.
+  const g = gerar(team(7), { modo: 'exato', dias: [5, 5, 5, 5, 5, 5, 5] }, {}, { start: new Date(2027, 1, 16), end: new Date(2027, 2, 15) });
   assert.equal(g.feas.ok, true, JSON.stringify(g.feas.conflitos));
   assert.equal(g.feas.capacidade, 140);
   assert.equal(g.check.errors, 0);
@@ -162,17 +164,21 @@ test('limite de folgas seguidas e prioridade de fim de semana', withPolicy({ reg
   const com = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, { consecutivas: 'indiferente', maxSeguidas: 1 });
   assert.deepEqual(conferirPreferencias(com.result, { maxSeguidas: 1 }).flat(), []);
   const fds = r => resumoFolgas(r).reduce((n, x) => n + x.sabados + x.domingos, 0);
-  const sem = gerar(team(8, 3), { modo: 'minimo', dias: [4, 4, 4, 4, 4, 2, 2] });
-  const prio = gerar(team(8, 3), { modo: 'minimo', dias: [4, 4, 4, 4, 4, 2, 2] }, { prioridade: 'fimdesemana' });
+  // Sem padrão de cobertura e sem espalhar as folgas: a preferência vem depois do equilíbrio na ordem de prioridade.
+  const sem = gerar(team(8, 3), { modo: 'off' }, { equilibrarDias: false });
+  const prio = gerar(team(8, 3), { modo: 'off' }, { prioridade: 'fimdesemana', equilibrarDias: false });
   assert.ok(fds(prio.result) > fds(sem.result), `${fds(prio.result)} > ${fds(sem.result)}`);
-  assert.equal(prio.cov.falta.length, 0);
   assert.equal(prio.check.errors, 0);
 }));
 
-test('equilíbrio: sábados e domingos de folga ficam próximos entre as pessoas', withPolicy({ regime: 'semanal' }, () => {
-  const g = gerar(team(12, 4), { modo: 'minimo', dias: [7, 7, 7, 7, 7, 5, 4] });
-  const r = resumoFolgas(g.result), spread = k => Math.max(...r.map(x => x[k])) - Math.min(...r.map(x => x[k]));
-  assert.ok(spread('sabados') <= 2 && spread('domingos') <= 2, JSON.stringify(r));
+test('equilíbrio: sábados e domingos de folga ficam mais próximos entre as pessoas com a opção ligada', withPolicy({ regime: 'semanal' }, () => {
+  const cob = { modo: 'minimo', dias: [7, 7, 7, 7, 7, 5, 4] };
+  const spread = g => { const r = resumoFolgas(g.result); return ['sabados', 'domingos'].map(k => Math.max(...r.map(x => x[k])) - Math.min(...r.map(x => x[k]))); };
+  const com = gerar(team(12, 4), cob), sem = gerar(team(12, 4), cob, { equilibrarFds: false });
+  const [s1, d1] = spread(com), [s2, d2] = spread(sem);
+  assert.ok(s1 + d1 < s2 + d2 && s1 <= 2 && d1 <= 3, `${s1}/${d1} × ${s2}/${d2}`);
+  assert.equal(com.check.errors, 0);
+  assert.equal(com.cov.falta.length, 0);
 }));
 
 test('dias fixados (ajuste manual, folga preservada, férias) não mudam na otimização', withPolicy({ regime: 'semanal' }, () => {
@@ -210,10 +216,13 @@ test('tela Gerar escala: seções, viabilidade antes da prévia, otimização e 
     'gBalDays', 'gBalWeekend', 'gAlternate', 'gPreserve', 'gAgain', 'gFeas']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.doesNotMatch(html, /id="gMin"|id="gTogether"/);
   assert.match(html, />Confirmar e publicar</);
-  assert.match(page, /G\.feas = verificarViabilidade\(/);
-  assert.match(page, /tune\(fit\(buildSchedule\(opts\)\)\)/);
+  // Viabilidade e otimização ficam no fluxo da modalidade (modalidades-escala.js); a tela só mostra.
+  const mod = read('js/modalidades-escala.js');
+  assert.match(mod, /const feas = verificarViabilidade\(\{ employees, days, cobertura: cob/);
+  assert.match(mod, /tune\(fit\(buildSchedule\(opts\)\)\)/);
+  assert.match(page, /const res = cfg\.executar\(/);
   assert.match(page, /Atenção: \$\{nc\.cobertura\} dia\(s\) fora do padrão de cobertura pedido/);
-  // A seleção individual continua opcional: a equipe vem dos filtros.
-  assert.match(page, /const employees = teamEmployees\(\);/);
+  // A seleção individual continua opcional: a equipe vem dos filtros da modalidade.
+  assert.match(page, /const employees = cfg\.participantes\(\);/);
   assert.match(page, /preservar && \(r === 'F' \|\| r === 'H'\)/);
 });

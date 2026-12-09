@@ -91,7 +91,8 @@ test('padrões salvos no navegador: salva, substitui pelo nome e exclui', () => 
   assert.deepEqual(lerPadroes(s), []);
 });
 
-test('Gerar escala tem o botão e a janela do padrão de grupo', () => {
+test('Gerar escala: Padrão de grupo é uma modalidade própria (aba), não mais uma janela que vira ajuste manual', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const id of ['gGroup', 'ovGroup', 'grPeople', 'grWeeks', 'grStart', 'grGrid', 'grPick', 'grApply', 'grSaved']) assert.match(html, new RegExp(`id="${id}"`));
+  for (const id of ['gTabGroup', 'gPanelGroup', 'grPeople', 'grWeeks', 'grStart', 'grGrid', 'grPick', 'grSaved', 'gpGenerate', 'gpPublish', 'gpGrid']) assert.match(html, new RegExp(`id="${id}"`));
+  assert.doesNotMatch(html, /id="(ovGroup|gGroup|grApply)"/);
 });

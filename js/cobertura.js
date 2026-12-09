@@ -1,16 +1,18 @@
 // Padrão de cobertura da tela Gerar escala: quantas pessoas trabalham em cada dia da semana, como quantidade
-// mínima ("pelo menos") ou exata. Também confere, ANTES de gerar, se a equipe consegue atender o padrão sem
+// mínima ("pelo menos"), exata ou máxima ("no máximo"). Também confere, ANTES de gerar, se a equipe consegue atender o padrão sem
 // quebrar as regras obrigatórias (viabilidade) e, DEPOIS de gerar, o que foi alcançado em cada dia.
 // Funções puras (sem DOM nem banco). Os padrões salvos ficam neste navegador, como os do Padrão de grupo.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { parseOps, isWork, vacationTarget } from './scheduler.js?v=cobertura';
+import { parseOps, isWork, vacationTarget } from './scheduler.js?v=modalidades';
 import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
-import { criarPadroesSalvos } from './padroes-salvos.js?v=cobertura';
+import { criarPadroesSalvos } from './padroes-salvos.js?v=modalidades';
 
 export const DIAS_SEMANA = Object.freeze(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
 const DIAS_PLURAL = ['segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'];
 const NO_DIA = ['na segunda', 'na terça', 'na quarta', 'na quinta', 'na sexta', 'no sábado', 'no domingo'];
-export const MODOS_COBERTURA = Object.freeze({ off: 'Sem padrão (só as regras)', minimo: 'Quantidade mínima', exato: 'Quantidade exata' });
+export const MODOS_COBERTURA = Object.freeze({ off: 'Sem padrão (só as regras)', minimo: 'Quantidade mínima', exato: 'Quantidade exata', maximo: 'Quantidade máxima' });
+// Sinal mostrado junto do pedido na prévia: ≥ (mínima), = (exata), ≤ (máxima).
+export const SINAL_COBERTURA = Object.freeze({ minimo: '≥', exato: '=', maximo: '≤' });
 export const PRIORIDADES = Object.freeze({ nenhuma: 'Sem prioridade', sabado: 'Sábado', domingo: 'Domingo', fimdesemana: 'Sábado e domingo' });
 export const CONSECUTIVAS = Object.freeze({ juntas: 'Preferir as 2 folgas juntas', indiferente: 'Tanto faz', proibir: 'Não permitir' });
 export const COBERTURA_MAX = 500;
@@ -21,11 +23,11 @@ const inteiro = v => Math.min(COBERTURA_MAX, Math.max(0, Math.trunc(Number(v)) |
 const lista = nomes => nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0] || '';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-/** Forma única do padrão: { nome, modo: 'off'|'minimo'|'exato', dias: [Seg..Dom] } com inteiros de 0 a 500. */
+/** Forma única do padrão: { nome, modo: 'off'|'minimo'|'exato'|'maximo', dias: [Seg..Dom] } com inteiros de 0 a 500. */
 export function normalizarCobertura(c = {}) {
   return {
     nome: String(c.nome ?? '').trim().slice(0, 60),
-    modo: ['minimo', 'exato'].includes(c.modo) ? c.modo : 'off',
+    modo: ['minimo', 'exato', 'maximo'].includes(c.modo) ? c.modo : 'off',
     dias: Array.from({ length: 7 }, (_, i) => inteiro(c.dias?.[i]))
   };
 }
@@ -63,41 +65,54 @@ function situacoes(employees, days, { fixed, holidayOff, op }) {
 }
 
 /**
- * Viabilidade, antes de gerar: a equipe dos filtros consegue atender o padrão e as preferências sem quebrar as
- * regras obrigatórias? Retorna { ok, conflitos: [{tipo, nivel, texto, sugestao}], dias, demanda, capacidade }.
- * nivel 'impossivel' = o pedido não pode ser atendido por inteiro; 'info' = só explica o que vai acontecer.
+ * Viabilidade, antes de gerar: a equipe desta modalidade consegue atender o padrão e as preferências sem quebrar
+ * as regras obrigatórias? Só usa a configuração recebida (nada de outra modalidade).
+ * Retorna { ok, conflitos, dias, demanda, capacidade, required }. Cada conflito traz:
+ *   tipo, categoria ('regra' = o pedido bate numa regra obrigatória; 'configuracao' = parâmetros incoerentes entre si;
+ *   'preferencia' = preferência de folga impossível; 'info' = só explica), nivel ('impossivel' | 'info'), texto,
+ *   regras (em conflito), funcionarios (afetados), dias ('dd/mm'), pedido (cobertura pedida), possivel (o máximo
+ *   matematicamente possível) e sugestao (o que ajustar).
  * As regras obrigatórias nunca são flexibilizadas: o que não couber aparece aqui e marcado na prévia.
  */
 export function verificarViabilidade({ employees, days, cobertura, ops = '1111111', fixed = () => null, history = () => '',
   holidayOff = true, policy = getDsrPolicy(), target = null, from = '', consecutivas = 'juntas', maxSeguidas = 0 }) {
   const c = normalizarCobertura(cobertura), op = parseOps(ops), conflitos = [], dias = [];
-  const add = (tipo, nivel, texto, sugestao = '') => conflitos.push({ tipo, nivel, texto, sugestao });
+  const add = (tipo, categoria, texto, extra = {}) => conflitos.push({ tipo, categoria, nivel: categoria === 'info' ? 'info' : 'impossivel', texto,
+    regras: [], funcionarios: [], dias: [], pedido: '', possivel: '', sugestao: '', ...extra });
   const sit = situacoes(employees, days, { fixed, holidayOff, op });
   const required = coberturaPorDia(c, days, { ops, from, holidayOff });
   const conta = i => days[i].inPeriod && days[i].key >= from;
   const periodo = days.map((_, i) => i).filter(i => days[i].inPeriod);
+  const nome = e => e.nome ?? e.name ?? e.id;
+  const semanal = policy.regime === 'semanal';
+  const regraDsr = target ? `DSR do ciclo (${target}: dias × 2 ÷ 7)` : semanal ? '2 DSR por semana (Portaria MTE 2.041/2026)' : 'DSR do período';
+  const regraDomingo = '1 DSR em domingo por ciclo', regraMulher = 'mulher sem 2 domingos seguidos (CLT, art. 386)';
+  const cicloNovo = periodo.length > 0 && days[periodo[0]].date >= CHANGE_DATE;
   let demanda = 0, capacidade = 0;
 
   // Folgas seguidas forçadas pelos dias sem operação (ex.: Seg–Sex deixa sábado e domingo de folga para todos).
   const semOp = [0, 1, 2, 3, 4, 5, 6].filter(i => !op[i]);
   let maiorSemOp = 0;
   for (let k = 0, run = 0; k < 14; k++) { run = op[k % 7] ? 0 : run + 1; maiorSemOp = Math.max(maiorSemOp, Math.min(run, 7)); }
+  const nomesSemOp = lista(semOp.map(i => DIAS_PLURAL[i]));
   if (consecutivas === 'proibir' && semOp.some(i => semOp.includes((i + 1) % 7)))
-    add('seguidas', 'impossivel', `Sem operação ${lista(semOp.map(i => NO_DIA[i].replace(/^n(a|o) /, (_, x) => x === 'a' ? 'nas ' : 'nos ') + 's'))}: todos ficam de folga nesses dias, e as folgas seguidas não podem ser evitadas neles.`,
-      'Marque um desses dias em "Dias de operação" se quiser separar as folgas.');
+    add('seguidas', 'preferencia', `Sem operação nos ${nomesSemOp}: todos ficam de folga nesses dias, e as folgas seguidas não podem ser evitadas neles.`,
+      { regras: ['folgas seguidas: "Não permitir"'], funcionarios: ['todos'], sugestao: 'Marque um desses dias em "Dias de operação" ou escolha "Tanto faz" em "Folgas em dias seguidos".' });
   if (maxSeguidas > 0 && maiorSemOp > maxSeguidas)
-    add('seguidas', 'impossivel', `Há ${maiorSemOp} dias seguidos sem operação, mais que o limite de ${maxSeguidas} folga(s) seguida(s).`,
-      `Aumente o limite para ${maiorSemOp} ou marque um desses dias em "Dias de operação".`);
+    add('seguidas', 'preferencia', `Há ${maiorSemOp} dias seguidos sem operação, mais que o limite de ${maxSeguidas} folga(s) seguida(s).`,
+      { regras: [`máximo de ${maxSeguidas} folga(s) seguida(s)`], funcionarios: ['todos'], sugestao: `Aumente o limite para ${maiorSemOp} ou marque um desses dias em "Dias de operação".` });
 
   if (c.modo !== 'off') {
+    const sinal = { minimo: 'pelo menos', exato: 'exatamente', maximo: 'no máximo' }[c.modo];
     const pedidoSemOp = c.dias.flatMap((n, i) => n > 0 && !op[i] ? [i] : []);
-    if (pedidoSemOp.length)
-      add('operacao', 'impossivel', `O padrão pede ${lista(pedidoSemOp.map(i => plural(c.dias[i], 'pessoa', 'pessoas') + ' ' + NO_DIA[i]))}, mas ${pedidoSemOp.length === 1 ? 'esse dia está' : 'esses dias estão'} fora dos dias de operação: ninguém é escalado.`,
-        `Marque ${lista(pedidoSemOp.map(i => DIAS_SEMANA[i]))} em "Dias de operação" ou deixe 0 no padrão.`);
+    if (pedidoSemOp.length && c.modo !== 'maximo')
+      add('operacao', 'configuracao', `O padrão pede ${lista(pedidoSemOp.map(i => plural(c.dias[i], 'pessoa', 'pessoas') + ' ' + NO_DIA[i]))}, mas ${pedidoSemOp.length === 1 ? 'esse dia está' : 'esses dias estão'} fora dos dias de operação desta modalidade: ninguém é escalado.`,
+        { regras: ['dias de operação'], pedido: lista(pedidoSemOp.map(i => `${DIAS_SEMANA[i]}: ${c.dias[i]}`)), possivel: '0 (dia sem operação)',
+          sugestao: `Marque ${lista(pedidoSemOp.map(i => DIAS_SEMANA[i]))} em "Dias de operação" ou deixe 0 no padrão.` });
     const feriados = periodo.filter(i => conta(i) && holidayOff && days[i].holiday && op[days[i].dow] && c.dias[days[i].dow] > 0);
     if (feriados.length)
       add('feriado', 'info', `Feriado ${lista(feriados.map(i => dm(days[i].date) + ' (' + days[i].holiday.nome + ')'))}: com "Feriado = folga geral" ninguém trabalha nesse dia e o padrão não é cobrado.`,
-        'Para escalar gente no feriado, desmarque "Feriado = folga geral".');
+        { dias: feriados.map(i => dm(days[i].date)), sugestao: 'Para escalar gente no feriado, desmarque "Feriado = folga geral".' });
 
     // Dia a dia: quem pode trabalhar (livre ou com trabalho já fixado) contra o pedido.
     days.forEach((d, i) => {
@@ -105,20 +120,27 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
       if (r == null) return;
       demanda += r;
       const disponivel = sit.filter(s => s[i] === 'T' || s[i] === 'L').length, fixos = sit.filter(s => s[i] === 'T').length;
-      if (disponivel < r) dias.push({ i, key: d.key, date: d.date, dow: d.dow, pedido: r, disponivel, ferias: sit.filter(s => s[i] === 'V').length, tipo: 'falta' });
-      else if (c.modo === 'exato' && fixos > r) dias.push({ i, key: d.key, date: d.date, dow: d.dow, pedido: r, disponivel: fixos, ferias: 0, tipo: 'fixos' });
+      const fora = employees.filter((_, pi) => ['V', 'D', 'H'].includes(sit[pi][i]));
+      if (c.modo !== 'maximo' && disponivel < r) dias.push({ i, key: d.key, date: d.date, dow: d.dow, pedido: r, disponivel, ferias: sit.filter(s => s[i] === 'V').length, fora, tipo: 'falta' });
+      else if (c.modo !== 'minimo' && fixos > r) dias.push({ i, key: d.key, date: d.date, dow: d.dow, pedido: r, disponivel: fixos, ferias: 0, fora: employees.filter((_, pi) => sit[pi][i] === 'T'), tipo: 'fixos' });
     });
     const faltam = dias.filter(x => x.tipo === 'falta'), fixos = dias.filter(x => x.tipo === 'fixos');
     if (faltam.length)
-      add('dia', 'impossivel', `${plural(faltam.length, 'dia não tem', 'dias não têm')} gente suficiente: ` + faltam.slice(0, 8).map(x =>
+      add('dia', 'regra', `${plural(faltam.length, 'dia não tem', 'dias não têm')} gente suficiente: ` + faltam.slice(0, 8).map(x =>
         `${dm(x.date)} (${DIAS_SEMANA[x.dow]}) pede ${x.pedido} e só ${x.disponivel} pode${x.disponivel === 1 ? '' : 'm'} trabalhar${x.ferias ? ` (${x.ferias} de férias)` : ''}`).join('; ') + (faltam.length > 8 ? `; e mais ${faltam.length - 8}` : '') + '.',
-        `Reduza a cobertura desses dias (${lista([...new Set(faltam.map(x => DIAS_SEMANA[x.dow]))])}) ou inclua mais funcionários nos filtros.`);
+        { regras: [faltam.some(x => x.ferias) && 'férias (o dia não muda)', faltam.some(x => x.fora.length > x.ferias) && 'folgas e feriados já lançados ou de folga geral'].filter(Boolean).concat(faltam.some(x => !x.fora.length) ? ['tamanho da equipe'] : []),
+          funcionarios: [...new Set(faltam.flatMap(x => x.fora.map(nome)))],
+          dias: faltam.map(x => dm(x.date)), pedido: lista([...new Set(faltam.map(x => `${sinal} ${x.pedido}`))]) + ' por dia', possivel: lista([...new Set(faltam.map(x => String(x.disponivel)))]) + ' por dia nesses dias',
+          sugestao: `Reduza a cobertura desses dias (${lista([...new Set(faltam.map(x => DIAS_SEMANA[x.dow]))])}) ou inclua mais funcionários.` });
     if (fixos.length)
-      add('dia', 'impossivel', `${plural(fixos.length, 'dia já tem', 'dias já têm')} mais trabalho fixado (ajustes, lançamentos mantidos) do que a quantidade exata: ` +
-        fixos.slice(0, 8).map(x => `${dm(x.date)} tem ${x.disponivel} e pede ${x.pedido}`).join('; ') + '.', 'Use "Quantidade mínima" ou desfaça os ajustes manuais desses dias.');
+      add('dia', 'configuracao', `${plural(fixos.length, 'dia já tem', 'dias já têm')} mais trabalho fixado (ajustes manuais, lançamentos mantidos) do que a quantidade ${c.modo === 'exato' ? 'exata' : 'máxima'}: ` +
+        fixos.slice(0, 8).map(x => `${dm(x.date)} tem ${x.disponivel} e pede ${x.pedido}`).join('; ') + '.',
+        { regras: ['ajustes manuais e lançamentos mantidos (não mudam)'], funcionarios: [...new Set(fixos.flatMap(x => x.fora.map(nome)))], dias: fixos.map(x => dm(x.date)),
+          pedido: lista([...new Set(fixos.map(x => `${sinal} ${x.pedido}`))]), possivel: `pelo menos ${Math.min(...fixos.map(x => x.disponivel))} (já fixados)`,
+          sugestao: c.modo === 'exato' ? 'Use "Quantidade mínima" ou desfaça os ajustes manuais desses dias.' : 'Aumente o máximo desses dias ou desfaça os ajustes manuais.' });
 
-    // Capacidade do período: dias que cada pessoa pode trabalhar depois do DSR obrigatório, das férias e dos feriados.
-    const semanal = policy.regime === 'semanal';
+    // Capacidade do período: dias que cada pessoa trabalha depois do DSR obrigatório, das férias e dos feriados.
+    // Com o DSR exato do ciclo, esse número é fixo: cada pessoa trabalha todos os outros dias.
     const porPessoa = employees.map((e, pi) => {
       const s = sit[pi];
       let alvo;
@@ -143,15 +165,20 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
     capacidade = porPessoa.reduce((a, b) => a + b, 0);
     const media = employees.length ? capacidade / employees.length : 0;
     const semanas = Math.max(1, periodo.filter(conta).length / 7);
-    if (capacidade < demanda) {
+    const regrasCap = [regraDsr, 'férias', 'feriados'];
+    if (capacidade < demanda && c.modo !== 'maximo') {
       const falta = demanda - capacidade;
-      add('capacidade', 'impossivel', `No período, a equipe tem ${capacidade} dias de trabalho depois das folgas obrigatórias (DSR, férias e feriados), e o padrão pede ${demanda}: faltam ${falta}.`,
-        `Inclua ${media ? `cerca de ${plural(Math.ceil(falta / media), 'funcionário', 'funcionários')}` : 'mais funcionários'} nos filtros ou reduza o padrão em ${falta} pessoa-dia(s) no período (≈ ${Math.ceil(falta / semanas)} por semana).`);
-    } else if (c.modo === 'exato' && capacidade > demanda) {
+      add('capacidade', 'regra', `No período, a equipe tem ${capacidade} dias de trabalho depois das folgas obrigatórias (DSR, férias e feriados), e o padrão pede ${demanda}: faltam ${falta}.`,
+        { regras: regrasCap, funcionarios: [`os ${employees.length} da modalidade`], pedido: `${demanda} pessoas-dia (${sinal} ${c.dias.join('/')} de Seg a Dom)`, possivel: `${capacidade} pessoas-dia (média de ${(capacidade / Math.max(1, periodo.filter(conta).length)).toFixed(1).replace('.', ',')} por dia)`,
+          sugestao: `Inclua ${media ? `cerca de ${plural(Math.ceil(falta / media), 'funcionário', 'funcionários')}` : 'mais funcionários'} ou reduza o padrão em ${falta} pessoa-dia(s) no período (≈ ${Math.ceil(falta / semanas)} por semana).` });
+    } else if (c.modo !== 'minimo' && capacidade > demanda) {
       const sobra = capacidade - demanda;
-      add('sobra', 'impossivel', `Com o DSR de cada pessoa, a equipe soma ${capacidade} dias de trabalho no período e o padrão exato pede ${demanda}: sobram ${sobra}. Sem dar folgas além do DSR, alguns dias ficam acima do padrão.`,
-        `Use "Quantidade mínima", aumente o padrão em ≈ ${Math.ceil(sobra / semanas)} pessoa(s) por semana${media >= 1 && sobra >= media ? ` ou tire ${plural(Math.floor(sobra / media), 'funcionário', 'funcionários')} dos filtros` : ''}.`);
-    }
+      add('sobra', 'regra', `Com o DSR de cada pessoa, a equipe soma ${capacidade} dias de trabalho no período e o padrão ${c.modo === 'exato' ? 'exato' : 'máximo'} permite ${demanda}: sobram ${sobra}. Folga além do DSR não é dada, então alguns dias ficam acima do padrão.`,
+        { regras: [regraDsr + ': cada pessoa trabalha os demais dias'], funcionarios: [`os ${employees.length} da modalidade`], pedido: `${demanda} pessoas-dia (${sinal} ${c.dias.join('/')})`, possivel: `${capacidade} pessoas-dia (nem mais, nem menos)`,
+          sugestao: `Use "Quantidade mínima", aumente o padrão em ≈ ${Math.ceil(sobra / semanas)} pessoa(s) por semana${media >= 1 && sobra >= media ? ` ou tire ${plural(Math.floor(sobra / media), 'funcionário', 'funcionários')} da modalidade` : ''}.` });
+    } else if (c.modo === 'minimo' && capacidade > demanda)
+      add('excesso', 'info', `Sobram ${capacidade - demanda} pessoas-dia acima do mínimo: com o DSR exato, cada pessoa trabalha todos os outros dias. O que sobra vai primeiro para os dias de maior pedido; os dias de menor pedido só passam do mínimo quando os outros já estão cheios.`,
+        { pedido: `${demanda} pessoas-dia`, possivel: `${capacidade} pessoas-dia trabalhadas`, sugestao: 'Para não passar do número em nenhum dia, use "Quantidade máxima" ou "Quantidade exata" (a viabilidade avisa se não couber).' });
 
     // Regime semanal: cada semana inteira do período também precisa caber (2 DSR por pessoa na semana).
     if (semanal) for (let w = 0; w < days.length / 7; w++) {
@@ -163,29 +190,103 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
         const precisa = Math.max(0, 2 - ix.filter(i => s[i] === 'D' || s[i] === 'N').length);
         return n + ix.filter(i => s[i] === 'T').length + Math.max(0, ix.filter(i => s[i] === 'L').length - precisa);
       }, 0);
-      if (cap < pedido) add('semana', 'impossivel', `Semana de ${dm(days[ix[0]].date)} a ${dm(days[ix[6]].date)}: com 2 DSR por pessoa, a equipe tem ${cap} dias de trabalho e o padrão pede ${pedido}.`,
-        'Reduza o padrão nessa semana ou inclua mais funcionários nos filtros.');
+      const semana = `${dm(days[ix[0]].date)} a ${dm(days[ix[6]].date)}`;
+      if (cap < pedido && c.modo !== 'maximo') add('semana', 'regra', `Semana de ${semana}: com 2 DSR por pessoa, a equipe tem ${cap} dias de trabalho e o padrão pede ${pedido}.`,
+        { regras: ['2 DSR por semana (Portaria MTE 2.041/2026)'], dias: [semana], pedido: `${pedido} pessoas-dia na semana`, possivel: `${cap}`, sugestao: 'Reduza o padrão nessa semana ou inclua mais funcionários.' });
     }
 
-    // Domingos: mulher não trabalha 2 domingos seguidos (CLT art. 386). Em cada par de domingos seguidos, cada
-    // mulher cobre no máximo um deles.
+    // Regime semanal com DSR exato no ciclo: nas semanas inteiras cada pessoa já usa 2 DSR; o que sobra do alvo é
+    // exatamente o que ela folga nos dias de borda (semanas que cruzam o início ou o fim do ciclo). Com férias no
+    // período o alvo muda por pessoa: a conferência fica de fora (a prévia mostra o resultado).
+    const semanaParcial = w => { const ix = [0, 1, 2, 3, 4, 5, 6].map(k => w * 7 + k); return ix.some(i => days[i].inPeriod) && ix.some(i => !days[i].inPeriod); };
+    const diasBorda = periodo.filter(i => semanaParcial(Math.floor(i / 7)));
+    const pedidosBorda = diasBorda.filter(i => required?.[i] != null);
+    if (semanal && target && pedidosBorda.length && !sit.some(s => periodo.some(i => s[i] === 'V'))) {
+      const livre = (s, i) => s[i] === 'L';
+      let precisamFolgar = 0, cabemFolgas = 0;
+      const folgasBorda = sit.map(s => {
+        let cheias = 0;
+        for (let w = 0; w < days.length / 7; w++) {
+          const ix = [0, 1, 2, 3, 4, 5, 6].map(k => w * 7 + k);
+          if (!semanaParcial(w) && ix.some(i => days[i].inPeriod)) cheias += Math.max(2, ix.filter(i => s[i] === 'D' || s[i] === 'N').length);
+        }
+        const resto = Math.max(0, target - cheias - diasBorda.filter(i => s[i] === 'D' || s[i] === 'N').length);
+        const livres = diasBorda.filter(i => livre(s, i)), comPedido = livres.filter(i => required[i] != null);
+        precisamFolgar += Math.max(0, Math.min(resto, livres.length) - (livres.length - comPedido.length));   // folgas que caem em dia com pedido
+        cabemFolgas += Math.min(resto, comPedido.length);                                                  // folgas que podem cair em dia com pedido
+        return resto;
+      });
+      const disp = i => sit.filter(s => s[i] === 'T' || s[i] === 'L').length;
+      const folgaMin = pedidosBorda.reduce((n, i) => n + Math.max(0, disp(i) - required[i]), 0);   // máxima/exata: folgas necessárias
+      const nomesBorda = pedidosBorda.map(i => `${dm(days[i].date)} (${DIAS_SEMANA[days[i].dow]})`);
+      const porPessoa = lista([...new Set(folgasBorda)].sort((a, b) => a - b).map(String));
+      const base = { regras: ['2 DSR por semana (Portaria MTE 2.041/2026)', regraDsr], funcionarios: [`os ${employees.length} da modalidade`], dias: nomesBorda };
+      if (c.modo !== 'minimo' && folgaMin > cabemFolgas)
+        add('borda', 'regra', `Dias das semanas que cruzam o ciclo (${lista(nomesBorda)}): com 2 DSR em cada semana inteira, cada pessoa tem ${porPessoa} DSR do ciclo para esses dias (${cabemFolgas} folgas no total), e o padrão ${c.modo === 'exato' ? 'exato' : 'máximo'} pede pelo menos ${folgaMin} folgas neles.`,
+          { ...base, pedido: lista(pedidosBorda.map(i => `${dm(days[i].date)}: ${sinal} ${required[i]}`)), possivel: `no máximo ${cabemFolgas} folgas nesses dias (sobram ${folgaMin - cabemFolgas} pessoas trabalhando além do pedido)`,
+            sugestao: `Aumente a quantidade ${c.modo === 'exato' ? 'exata' : 'máxima'} de ${lista([...new Set(pedidosBorda.map(i => DIAS_SEMANA[days[i].dow]))])} (≈ ${folgaMin - cabemFolgas} no total) ou use "Quantidade mínima".` });
+      if (c.modo !== 'maximo' && precisamFolgar > folgaMin)
+        add('borda', 'regra', `Dias das semanas que cruzam o ciclo (${lista(nomesBorda)}): com 2 DSR em cada semana inteira, cada pessoa ainda precisa folgar ${porPessoa} desses dias (${precisamFolgar} folgas), mas o padrão só permite ${folgaMin} folgas neles.`,
+          { ...base, pedido: lista(pedidosBorda.map(i => `${dm(days[i].date)}: ${sinal} ${required[i]}`)), possivel: `${pedidosBorda.reduce((n, i) => n + disp(i), 0) - precisamFolgar} pessoas-dia trabalhando nesses dias`,
+            sugestao: `Reduza o pedido de ${lista([...new Set(pedidosBorda.map(i => DIAS_SEMANA[days[i].dow]))])} nesses dias ou inclua mais funcionários.` });
+    }
+
+    // Domingos. Por pessoa, o máximo de domingos pedidos que ela pode trabalhar no ciclo: mulher nunca em 2 domingos
+    // seguidos (CLT art. 386) e todos precisam de 1 DSR em domingo no ciclo (dentro do total de DSR).
     const fem = employees.map(e => (e.sexo ?? e.sex) === 'F');
-    const domingos = days.map((_, i) => i).filter(i => days[i].dow === 6 && required?.[i]);
-    const podeDom = (pi, i) => sit[pi][i] === 'T' || sit[pi][i] === 'L';
-    for (const i of domingos) {
-      const j = i + 7;
-      if (!required?.[j]) continue;
-      const homens = k => employees.filter((_, pi) => !fem[pi] && podeDom(pi, k)).length;
-      const mulheres = employees.filter((_, pi) => fem[pi] && (podeDom(pi, i) || podeDom(pi, j))).length;
-      const pedido = required[i] + required[j], max = homens(i) + homens(j) + mulheres;
-      if (pedido > max) add('domingo', 'impossivel', `Domingos ${dm(days[i].date)} e ${dm(days[j].date)}: pedem ${pedido} no total, mas só dá para cobrir ${max} (mulher não trabalha 2 domingos seguidos).`,
-        'Inclua mais homens nos filtros ou reduza a cobertura do domingo.');
+    const todosDom = periodo.filter(i => days[i].dow === 6);
+    const pedidos = todosDom.filter(i => required?.[i] > 0);
+    const pedidoDom = pedidos.reduce((n, i) => n + required[i], 0);
+    if (pedidos.length && c.modo !== 'maximo') {
+      const maxDom = employees.map((e, pi) => {
+        const s = sit[pi], pode = pedidos.filter(i => s[i] === 'T' || s[i] === 'L');
+        const temDsr = todosDom.some(i => s[i] === 'D' || s[i] === 'N');
+        const folgaFora = todosDom.some(i => s[i] === 'L' && !(required?.[i] > 0));
+        const precisa = cicloNovo && !temDsr && todosDom.some(i => s[i] === 'L') && !folgaFora ? 1 : 0;
+        let max = pode.length - precisa;
+        if (fem[pi]) {
+          // Domingos não seguidos: escolhe da esquerda para a direita (ótimo numa fila de domingos).
+          const d0 = days[todosDom[0]].date;
+          let ultimo = history(e.id, new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() - 7)) === 'T' ? todosDom[0] - 7 : -Infinity, n = 0;
+          for (const i of todosDom) {
+            if (s[i] === 'T') { if (pedidos.includes(i)) n++; ultimo = i; }
+            else if (pode.includes(i) && i - ultimo > 7) { n++; ultimo = i; }
+          }
+          max = Math.min(max, n);
+        }
+        return Math.max(0, max);
+      });
+      const possivel = maxDom.reduce((a, b) => a + b, 0);
+      if (pedidoDom > possivel) {
+        const mulheres = employees.filter((_, pi) => fem[pi]).map(nome);
+        add('domingo', 'regra', `Domingos: o padrão pede ${pedidoDom} pessoas-domingo no ciclo (${pedidos.length} domingos), mas o máximo possível é ${possivel}: todos precisam de 1 DSR em domingo${mulheres.length ? ' e mulher não trabalha 2 domingos seguidos' : ''}.`,
+          { regras: [regraDomingo].concat(mulheres.length ? [regraMulher] : []), funcionarios: mulheres.length ? mulheres : [`os ${employees.length} da modalidade`],
+            dias: pedidos.map(i => dm(days[i].date)), pedido: `${sinal} ${c.dias[6]} por domingo (${pedidoDom} no ciclo)`, possivel: `${possivel} no ciclo (≈ ${Math.floor(possivel / pedidos.length)} por domingo)`,
+            sugestao: `Reduza a cobertura do domingo para ${Math.floor(possivel / pedidos.length)} ou inclua mais funcionários${mulheres.length ? ' (homens podem trabalhar domingos seguidos)' : ''}.` });
+      } else {
+        // Par de domingos seguidos: cada mulher cobre no máximo um deles.
+        const podeDom = (pi, k) => sit[pi][k] === 'T' || sit[pi][k] === 'L';
+        for (const i of pedidos) {
+          const j = i + 7;
+          if (!required?.[j]) continue;
+          const homens = k => employees.filter((_, pi) => !fem[pi] && podeDom(pi, k)).length;
+          const mulheres = employees.filter((_, pi) => fem[pi] && (podeDom(pi, i) || podeDom(pi, j)));
+          const pedido = required[i] + required[j], max = homens(i) + homens(j) + mulheres.length;
+          if (pedido > max) add('domingo', 'regra', `Domingos ${dm(days[i].date)} e ${dm(days[j].date)}: pedem ${pedido} no total, mas só dá para cobrir ${max} (mulher não trabalha 2 domingos seguidos).`,
+            { regras: [regraMulher], funcionarios: mulheres.map(nome), dias: [dm(days[i].date), dm(days[j].date)], pedido: String(pedido), possivel: String(max),
+              sugestao: 'Inclua mais homens ou reduza a cobertura do domingo.' });
+        }
+      }
     }
   }
   return { ok: !conflitos.some(x => x.nivel === 'impossivel'), conflitos, dias, demanda, capacidade, required };
 }
 
-/** Cobertura alcançada, depois de gerar: por dia com pedido, quantos trabalham, quantos folgam e se atende. */
+/**
+ * Cobertura alcançada, depois de gerar: por dia com pedido, quantos trabalham, quantos folgam e se atende.
+ * status: 'falta' (abaixo do pedido, na mínima e na exata), 'sobra' (acima, na exata e na máxima) ou 'ok'.
+ * acima: dias da quantidade mínima com gente além do mínimo (permitido; a prévia informa).
+ */
 export function conferirCobertura(result, required, modo = 'minimo') {
   if (!required) return null;
   const { days, codes } = result, dias = [];
@@ -194,14 +295,34 @@ export function conferirCobertura(result, required, modo = 'minimo') {
     if (r == null) return;
     const trabalhando = codes.reduce((n, row) => n + (isWork(row[i]) ? 1 : 0), 0);
     const folga = codes.reduce((n, row) => n + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0);
-    const status = trabalhando < r ? 'falta' : modo === 'exato' && trabalhando > r ? 'sobra' : 'ok';
+    const status = trabalhando < r && modo !== 'maximo' ? 'falta' : trabalhando > r && modo !== 'minimo' ? 'sobra' : 'ok';
     dias.push({ i, key: d.key, date: d.date, dow: d.dow, pedido: r, trabalhando, folga, status });
   });
   return {
     modo, dias, porIndice: new Map(dias.map(x => [x.i, x])),
     atendidos: dias.filter(x => x.status === 'ok').length, total: dias.length,
-    falta: dias.filter(x => x.status === 'falta'), sobra: dias.filter(x => x.status === 'sobra')
+    falta: dias.filter(x => x.status === 'falta'), sobra: dias.filter(x => x.status === 'sobra'),
+    acima: modo === 'minimo' ? dias.filter(x => x.trabalhando > x.pedido) : []
   };
+}
+
+/**
+ * Ajuste automático: quando o pedido não cabe inteiro nas regras, o que a escala gerada entregou nos dias fora do
+ * pedido, agrupado por dia da semana: [{ dow, dia, pedido, status, alcancado ('4' ou '3 a 4'), dias: ['dd/mm'] }].
+ */
+export function resumirAjustes(cov) {
+  if (!cov) return [];
+  const grupos = new Map();
+  for (const x of cov.dias) {
+    if (x.status === 'ok') continue;
+    const k = `${x.dow}|${x.pedido}|${x.status}`;
+    if (!grupos.has(k)) grupos.set(k, { dow: x.dow, dia: DIAS_SEMANA[x.dow], pedido: x.pedido, status: x.status, valores: [], dias: [] });
+    const g = grupos.get(k); g.valores.push(x.trabalhando); g.dias.push(dm(x.date));
+  }
+  return [...grupos.values()].sort((a, b) => a.dow - b.dow || a.pedido - b.pedido).map(({ valores, ...g }) => {
+    const min = Math.min(...valores), max = Math.max(...valores);
+    return { ...g, alcancado: min === max ? String(min) : `${min} a ${max}` };
+  });
 }
 
 /**

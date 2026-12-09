@@ -1,5 +1,15 @@
 # Atualizações
 
+## 2026-12-09 — Gerar escala: modalidades separadas, 1 DSR em domingo e ajuste automático
+
+- **Nova regra obrigatória:** todo funcionário tem pelo menos 1 DSR num domingo em cada ciclo. Faz parte dos DSR do ciclo, feriado não conta, e vale para as duas modalidades e para a conferência de qualquer escala.
+- **Modalidades separadas em abas:** Escala automática e Padrão de grupo. Cada uma tem filtros, parâmetros, botão de gerar, viabilidade, prévia e publicação próprios; uma não usa a configuração da outra. Só os funcionários da modalidade são gerados, mostrados e publicados. Corrige a escala que saía diferente dos filtros e o "Não dá para atender" que somava restrições das duas.
+- **Padrão de grupo** gera a escala completa: segue o desenho e muda só o necessário para cumprir as regras (DSR do ciclo, domingo, 6 dias seguidos, mulheres, férias, feriados, mês anterior). Os dias mudados ficam marcados.
+- **Filtros:** Funcionário, Função, Setor / equipe, Cidade e Gestor, com busca, marcar todos e limpar, e o contador "elegíveis · selecionados".
+- **Quantidade máxima** no padrão de cobertura. Na mínima, a sobra vai primeiro para os dias de maior pedido.
+- **Viabilidade detalhada e ajuste automático:** cada conflito diz se é regra obrigatória, configuração ou preferência, com regras, funcionários, dias, pedido, possível e o que ajustar. O que for impossível é ajustado automaticamente e o painel mostra pedido × o que ficou. Nenhuma regra é afrouxada.
+- Novo módulo `modalidades-escala.js`; 184 testes. Sem migração nova.
+
 ## 2026-12-09 — Gerar escala: padrão de cobertura, distribuição das folgas e viabilidade
 
 - A tela foi organizada em 4 seções: **1** quem entra na escala (filtros; escolher funcionário um a um continua opcional), **2** período e operação, **3** padrão de cobertura e **4** distribuição das folgas.
