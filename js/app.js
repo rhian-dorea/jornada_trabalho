@@ -8,7 +8,7 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ferias';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=cobertura';
+import { initGenerator } from './generator-page.js?v=modalidades';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ferias';
@@ -714,7 +714,7 @@ $('#dAll').onclick=()=>{const back=modalReturnFocus;openDay($('#dB').dataset.d);
 $('#dFilter').addEventListener('change',()=>renderDayRows($('#dB').dataset.d));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.close).style.display='none';modalReturnFocus?.focus()});
 document.addEventListener('keydown',ev=>{
-  const open=['ovDay','ovView','ovFixed','ovGroup','ovVacation'].find(id=>$('#'+id).style.display==='flex');
+  const open=['ovDay','ovView','ovFixed','ovVacation'].find(id=>$('#'+id).style.display==='flex');
   if(!open)return;
   if(ev.key==='Escape'){$('#'+open).style.display='none';modalReturnFocus?.focus();return}
   // Atalhos na janela de um funcionário: T = Trabalho, D = DSR, Delete = Limpar.

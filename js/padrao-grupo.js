@@ -3,7 +3,7 @@
 // ao longo do ciclo. Depois de escolher os funcionários (um para cada pessoa do padrão), os dias viram ajustes
 // manuais da escala gerada: a conferência normal (7 dias seguidos, domingos, DSR do ciclo) continua valendo.
 // Funções puras: a tela fica em generator-page.js.
-import { criarPadroesSalvos } from './padroes-salvos.js?v=cobertura';
+import { criarPadroesSalvos } from './padroes-salvos.js?v=modalidades';
 
 export const GRUPO_LIMITES = Object.freeze({ minPessoas: 2, maxPessoas: 10, maxSemanas: 4 });
 export const SEG_SEX = '1111100';            // Seg..Dom: trabalha de segunda a sexta

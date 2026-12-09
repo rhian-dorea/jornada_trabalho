@@ -68,10 +68,13 @@ test('marcar 1 ou mais: cada filtro aceita várias opções (vazio = todos) e o 
 test('Gerar escala: filtros de funcionário, função, setor e gestor (marcar 1 ou mais) no lugar da equipe', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const gen = readFileSync(new URL('../js/generator-page.js', import.meta.url), 'utf8');
-  for (const id of ['gEmp', 'gRole', 'gSector', 'gCity', 'gManager', 'gCount', 'gChips', 'gClearFilters']) assert.match(html, new RegExp(`id="${id}"`));
+  // Cada modalidade tem a própria instância dos filtros (prefixo g = automática, gp = grupo).
+  for (const px of ['g', 'gp']) for (const id of ['Emp', 'Role', 'Sector', 'City', 'Manager', 'Count', 'Chips', 'ClearFilters', 'FilterNote']) assert.match(html, new RegExp(`id="${px}${id}"`));
   assert.doesNotMatch(html + gen, /gTeam/);
-  assert.match(gen, /createMultiFilters\(\{ employee: '#gEmp', role: '#gRole', sector: '#gSector', city: '#gCity', manager: '#gManager' \}/);
-  assert.match(gen, /filters\.apply\(activeEmployees\(\)\)/);
+  assert.match(gen, /createMultiFilters\(\{ employee: `#\$\{px\}Emp`, role: `#\$\{px\}Role`, sector: `#\$\{px\}Sector`, city: `#\$\{px\}City`, manager: `#\$\{px\}Manager` \}/);
+  assert.match(gen, /const team = \(\) => f\.apply\(activeEmployees\(\)\)/);
+  assert.match(gen, /criarFiltros\('g', /);
+  assert.match(gen, /criarFiltros\('gp', /);
 });
 
 test('Gerar escala: filtro por cidade (município do cadastro), com "Sem município"', () => {

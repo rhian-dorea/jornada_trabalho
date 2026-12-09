@@ -13,9 +13,9 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias
   validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ferias';
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ferias';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=cobertura';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=modalidades';
 import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
-import { createEmployeeFilters } from './filtros-funcionarios.js?v=filtro-multi';
+import { createEmployeeFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, '0');

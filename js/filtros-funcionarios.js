@@ -67,9 +67,10 @@ export function createEmployeeFilters(ids, onChange) {
 /**
  * Filtros de marcar 1 ou mais (Gerar escala). ids: { employee, role, sector, manager } com o seletor de um
  * <div> vazio para cada filtro; chips: seletor onde aparecem as escolhas ativas (com × para tirar).
- * Cada filtro abre uma lista com busca, quantidade por opção, "Marcar exibidos" e "Limpar".
+ * Cada filtro abre uma lista com busca pelo nome (sempre visível), quantidade por opção, "Marcar todos" (ou
+ * "Marcar exibidos", com busca) e "Limpar".
  */
-const TITULOS = { employee: 'Funcionário', role: 'Função', sector: 'Setor', city: 'Cidade', manager: 'Gestor' };
+const TITULOS = { employee: 'Funcionário', role: 'Função', sector: 'Setor / equipe', city: 'Cidade', manager: 'Gestor' };
 export function createMultiFilters(ids, onChange, { chips } = {}) {
   const $ = s => document.querySelector(s), campos = CAMPOS.filter(c => ids[c.key]);
   const sel = Object.fromEntries(campos.map(c => [c.key, new Set()])), busca = {}, nomes = new Map();
@@ -83,7 +84,7 @@ export function createMultiFilters(ids, onChange, { chips } = {}) {
     el.classList.add('ms');
     el.innerHTML = '<button type="button" class="ms-trigger" aria-haspopup="true" aria-expanded="false"><span class="ms-value"></span><span class="ms-badge" hidden></span><span class="ms-caret" aria-hidden="true"></span></button>'
       + '<div class="ms-panel" hidden><input type="search" class="ms-search" placeholder="Buscar ' + TITULOS[c.key].toLowerCase() + '…" autocomplete="off" aria-label="Buscar ' + TITULOS[c.key].toLowerCase() + '">'
-      + '<div class="ms-tools"><button type="button" data-ms="all">Marcar exibidos</button><button type="button" data-ms="none">Limpar</button></div>'
+      + '<div class="ms-tools"><button type="button" data-ms="all">Marcar todos</button><button type="button" data-ms="none">Limpar</button></div>'
       + '<div class="ms-list" role="group" aria-label="' + TITULOS[c.key] + '"></div></div>';
     el.querySelector('.ms-trigger').addEventListener('click', () => toggle(aberto === c.key ? null : c.key));
     el.querySelector('.ms-search').addEventListener('input', ev => { busca[c.key] = ev.target.value; drawList(c.key); });
@@ -116,7 +117,7 @@ export function createMultiFilters(ids, onChange, { chips } = {}) {
     el.querySelector('.ms-panel').hidden = false; el.querySelector('.ms-trigger').setAttribute('aria-expanded', 'true'); el.classList.add('open');
     drawList(key);
     const search = el.querySelector('.ms-search');
-    (search.hidden ? el.querySelector('.ms-list input') : search)?.focus();
+    search.focus();
   }
   function changed(key, value) {
     onChange(read());
@@ -128,7 +129,7 @@ export function createMultiFilters(ids, onChange, { chips } = {}) {
     const opcoes = [...valores];
     if (campo.none && (vazios || sel[key].has(SEM))) opcoes.push({ valor: SEM, n: vazios, label: campo.none, none: true });
     const q = plain(busca[key] || '').trim(), search = el.querySelector('.ms-search');
-    search.hidden = opcoes.length <= 8 && !q;
+    el.querySelector('[data-ms="all"]').textContent = q ? 'Marcar exibidos' : 'Marcar todos';
     const vis = q ? opcoes.filter(o => plain(o.label + ' ' + (pool.find(e => e.id === o.valor)?.matricula || '')).includes(q)) : opcoes;
     list.innerHTML = vis.length ? vis.map(o => {
       const on = sel[key].has(o.valor), mat = key === 'employee' ? pool.find(e => e.id === o.valor) : null;

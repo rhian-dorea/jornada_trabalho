@@ -64,6 +64,25 @@ export function shuffled(list, seed) {
   return out;
 }
 
+// Ciclos inteiros dentro da grade a partir de 16/12/2026 (regras por ciclo): [{ start, end, idx, domingos }].
+export function ciclosDaGrade(days, policy = getDsrPolicy()) {
+  const out = [];
+  if (!days.length) return out;
+  for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(addDays(c.end, 1), policy.cycleStartDay)) {
+    if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
+    const idx = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
+    out.push({ start: c.start, end: c.end, idx, domingos: idx.filter(i => days[i].dow === 6) });
+  }
+  return out;
+}
+/**
+ * Regra do domingo (obrigatória a partir de 16/12/2026): cada pessoa tem pelo menos 1 DSR num domingo em cada
+ * ciclo (mês). É um dos DSR do ciclo, não uma folga a mais. Feriado não conta como DSR. Quem não tem domingo
+ * possível (todos de férias ou feriado) não é cobrado. row: códigos da pessoa; domingos: índices dos domingos.
+ */
+export const faltaDomingoDsr = (row, domingos) =>
+  domingos.length > 0 && !domingos.some(i => row[i] === 'F') && domingos.some(i => row[i] !== 'V' && row[i] !== 'H');
+
 // Estado anterior à grade: dias seguidos de trabalho e domingos seguidos trabalhados.
 export function seed(id, start, history) {
   let run = 0, sundays = 0;
@@ -79,10 +98,12 @@ export function seed(id, start, history) {
  * required: pessoas pedidas em cada dia da grade (padrão de cobertura, cobertura.js) ou null.
  * consecutivas: 'juntas' (preferir as 2 folgas juntas), 'indiferente' ou 'proibir' (evitar DSR em dias seguidos).
  * seed: muda a ordem das pessoas e o desempate (0 = escala de sempre; "Gerar outra opção" usa 1, 2, 3...).
+ * desenho(pi, i) → 'T'|'F'|null: dia desenhado no Padrão de grupo (preferência forte; as regras vêm antes).
+ * Regra do domingo: a pessoa que chega ao último domingo livre do ciclo sem DSR em domingo folga nele.
  */
 export function generateSchedule(options) {
   const { employees, ops = '1111110', preferTogether = true, holidayOff = true, minPerDay = 0, required = null,
-    consecutivas = preferTogether ? 'juntas' : 'indiferente', seed: semente = 0,
+    consecutivas = preferTogether ? 'juntas' : 'indiferente', seed: semente = 0, desenho = null,
     fixed = () => null, history = () => '', policy = getDsrPolicy() } = options;
   const { start, end } = rangeOf(options);
   const days = buildPeriodDays(start, end), op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4;
@@ -91,6 +112,10 @@ export function generateSchedule(options) {
     const s = seed(e.id, days[0].date, history);
     return { run: s.run, gap: s.sundays, lastW: s.sundays > 0 };
   });
+  // Regra do domingo: domingos com DSR no período e o último domingo em que cada pessoa ainda pode folgar.
+  const inicio = days.find(d => d.inPeriod)?.date, regraDomingo = Boolean(inicio) && inicio >= CHANGE_DATE;
+  const domingosDsr = employees.map(() => 0);
+  const ultimoDomingo = employees.map(e => days.reduce((k, d, i) => d.inPeriod && d.dow === 6 && !fixed(e.id, d.key) && !holidayFor(d.date, e.municipio) ? i : k, -1));
   for (let w = 0; w < days.length / 7; w++) {
     const wk = days.slice(w * 7, w * 7 + 7);
     const allOld = wk.every(d => d.date < CHANGE_DATE), allNew = wk.every(d => d.date >= CHANGE_DATE);
@@ -121,7 +146,8 @@ export function generateSchedule(options) {
         list = combos(nw, Math.min(need, nw.length));
         for (const extra of od) for (const q of combos(nw, Math.min(need, nw.length))) list.push([extra, ...q]);
       }
-      const forceSun = !restFixed(pi, 6) && cand.includes(6) && (fem ? s.lastW : s.gap >= sundayLimit - 1);
+      const ultimaChance = regraDomingo && domingosDsr[pi] === 0 && ultimoDomingo[pi] === w * 7 + 6;
+      const forceSun = !restFixed(pi, 6) && cand.includes(6) && (ultimaChance || (fem ? s.lastW : s.gap >= sundayLimit - 1));
       let best = null, bestScore = Infinity, fallback = null, fallbackScore = Infinity;
       for (const c of list) {
         if (forceSun && !c.includes(6)) continue;
@@ -141,6 +167,8 @@ export function generateSchedule(options) {
         if (consecutivas === 'proibir') { if (c.some((x, k) => k && x - c[k - 1] === 1) || (c.includes(0) && prevOff)) score += 500; }
         else if (c.length === 2 && consecutivas === 'juntas' && c[1] - c[0] !== 1) score += 15;
         if (c.length > need) score += 40;
+        // Padrão de grupo: segue o desenho (folga onde ele tem folga), salvo quando uma regra obriga outra coisa.
+        if (desenho) for (let i = 0; i < 7; i++) { const want = desenho(pi, w * 7 + i); if (want && (want === 'F') !== c.includes(i)) score += 400; }
         if (!fem && c.includes(6) && op[6]) score -= s.gap * 4;
         if (longest <= 6) { if (score < bestScore) { bestScore = score; best = c; } }
         else if (longest * 100 + score < fallbackScore) { fallbackScore = longest * 100 + score; fallback = c; }
@@ -159,6 +187,7 @@ export function generateSchedule(options) {
       s.run = run;
       const sunday = codes[pi][codes[pi].length - 1];
       if (isWork(sunday)) { s.gap++; s.lastW = true; } else { s.gap = 0; s.lastW = false; }
+      if (sunday === 'F' && wk[6].inPeriod) domingosDsr[pi]++;
     });
   }
   return { employees, days, codes, ops: op, holidayOff, minPerDay, start, end, seed: semente };
@@ -323,14 +352,17 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
         if (!weekError) add('aviso', `${label}: 6 dias de trabalho (só 1 dia sem trabalho)`, 'seis-dias');
       }
     }
-    // Regime por ciclo: cada ciclo inteiro dentro da grade precisa de ⌈dias × 2 ÷ 7⌉ DSR, em qualquer dia dele.
-    if (policy.regime === 'ciclo') {
-      for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(new Date(c.end.getFullYear(), c.end.getMonth(), c.end.getDate() + 1), policy.cycleStartDay)) {
-        if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
-        const inCycle = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
-        const required = vacationTarget(cycleDsrTarget(c.start, c.end), inCycle.map(i => row[i] === 'V'));
-        const got = inCycle.filter(i => row[i] === 'F').length;
+    for (const c of ciclosDaGrade(days, policy)) {
+      // Regime por ciclo: cada ciclo inteiro dentro da grade precisa de ⌈dias × 2 ÷ 7⌉ DSR, em qualquer dia dele.
+      if (policy.regime === 'ciclo') {
+        const required = vacationTarget(cycleDsrTarget(c.start, c.end), c.idx.map(i => row[i] === 'V'));
+        const got = c.idx.filter(i => row[i] === 'F').length;
         if (got < required) add('erro', `ciclo de ${dm(c.start)} a ${dm(c.end)} com ${got} DSR (mínimo ${required}: dias do ciclo × 2 ÷ 7)`, 'ciclo-dsr');
+      }
+      // Pelo menos 1 DSR num domingo em cada ciclo (vale em todos os regimes).
+      if (faltaDomingoDsr(row, c.domingos)) {
+        add('erro', `ciclo de ${dm(c.start)} a ${dm(c.end)} sem nenhum DSR em domingo (mínimo 1 por ciclo; feriado não conta)`, 'domingo-dsr');
+        c.domingos.forEach(i => { if (isWork(row[i])) mark(pi, i, 'erro'); });
       }
     }
     let sundays = s.sundays;

@@ -1,25 +1,28 @@
 // Otimização da escala gerada (tela Gerar escala). Troca o DSR e um dia de trabalho de UMA MESMA pessoa para
 // atender o padrão de cobertura e as preferências de folga, sem mudar a quantidade de DSR de ninguém:
 // no regime semanal a troca fica dentro da mesma semana (continua com 2 DSR); no regime por ciclo, dentro do ciclo.
-// Prioridades (pesos): regras obrigatórias (7 dias seguidos, mulher em 2 domingos seguidos, metas que bloqueiam)
-// >> folgas seguidas proibidas e limite de folgas seguidas >> padrão de cobertura >> equilíbrios e preferências.
+// Prioridades (pesos): regras obrigatórias (7 dias seguidos, mulher em 2 domingos seguidos, 1 DSR em domingo no
+// ciclo, metas que bloqueiam) >> folgas seguidas proibidas e limite de folgas seguidas >> modalidade de cobertura
+// (mínima, exata ou máxima) >> desenho do Padrão de grupo >> menos gente além do mínimo nos dias de menor pedido
+// >> folgas equilibradas >> preferências adicionais (prioridade de sábado/domingo, folgas juntas).
 // Uma troca só é aceita se melhora o total; nunca cria uma quebra de regra obrigatória para ganhar preferência.
 // Não mexe em dias fixados (ajustes manuais, férias, lançamentos mantidos), feriados, dias sem operação (que são
 // sempre folga), dias antes de "Publicar a partir de" nem dias anteriores a 16/12/2026. Função pura.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { isWork, parseOps, seed as historico, shuffled } from './scheduler.js?v=cobertura';
+import { isWork, parseOps, seed as historico, shuffled, ciclosDaGrade, faltaDomingoDsr } from './scheduler.js?v=modalidades';
 import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
 
 export const PESOS = Object.freeze({
-  regra: 1e6, proibida: 1e4, cobertura: 1000, domingos: 800, semanaSeis: 150, seisSeguidos: 40,
-  prioridade: 10, juntas: 8, fds: 6, alternar: 4, equilibrio: 2
+  regra: 1e6, proibida: 1e4, cobertura: 1000, domingos: 800, desenho: 300, semanaSeis: 250, seisSeguidos: 40,
+  excesso: 40, fds: 2, alternar: 1, equilibrio: 1, prioridade: 2, juntas: 2
 });
 const DIAS_PRIORIDADE = { sabado: [5], domingo: [6], fimdesemana: [5, 6] };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 /**
  * result: escala de generateSchedule/fitCycleTarget. Opções:
- *  required (pessoas pedidas por dia da grade, cobertura.js) e modo ('minimo' | 'exato');
+ *  required (pessoas pedidas por dia da grade, cobertura.js) e modo ('minimo' | 'exato' | 'maximo');
+ *  desenho(pi, i) → 'T'|'F'|null: dias desenhados no Padrão de grupo (seguidos sempre que as regras deixam);
  *  consecutivas ('juntas' | 'indiferente' | 'proibir'), maxSeguidas (0 = sem limite);
  *  prioridade ('nenhuma' | 'sabado' | 'domingo' | 'fimdesemana');
  *  equilibrarDias (folgas espalhadas pelo período), equilibrarFds (sábados e domingos de folga iguais entre as
@@ -29,7 +32,7 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 export function otimizarEscala(result, o = {}) {
   const { required = null, modo = 'minimo', fixed = () => null, history = () => '', policy = getDsrPolicy(), protect = [], from = '',
     consecutivas = 'juntas', maxSeguidas = 0, prioridade = 'nenhuma', equilibrarDias = true, equilibrarFds = true, alternar = true,
-    seed = 0, maxPassadas = 30 } = o;
+    desenho = null, seed = 0, maxPassadas = 30 } = o;
   const { days, employees } = result, n = days.length, op = parseOps(result.ops || '1111111'), P = PESOS;
   const codes = result.codes.map(row => [...row]);
   const sundayLimit = policy.comercio ? 3 : 4, preferidos = DIAS_PRIORIDADE[prioridade] || [];
@@ -38,6 +41,10 @@ export function otimizarEscala(result, o = {}) {
   // Dia real: do período ou já gravado. Os dias de referência fora do período sem lançamento são inventados pelo
   // gerador e não entram na conta das folgas seguidas.
   const real = employees.map(e => days.map(d => d.inPeriod || Boolean(fixed(e.id, d.key))));
+  // Dias de referência fora do ciclo (semanas de borda) sem lançamento: não são publicados e podem trocar com um dia
+  // da mesma semana, desde que a folga que sai do ciclo numa borda entre na outra (o DSR do ciclo não muda).
+  const virtual = employees.map(e => days.map(d => !d.inPeriod && d.date >= CHANGE_DATE && !fixed(e.id, d.key) && !holidayFor(d.date, e.municipio)));
+  const bordas = [0, days.length / 7 - 1].filter((w, k, a) => a.indexOf(w) === k && days.slice(w * 7, w * 7 + 7).some(d => !d.inPeriod) && days.slice(w * 7, w * 7 + 7).some(d => d.inPeriod));
   const fem = employees.map(e => (e.sexo ?? e.sex) === 'F');
   const inicio = employees.map(e => {
     const s = historico(e.id, days[0].date, history);
@@ -46,6 +53,13 @@ export function otimizarEscala(result, o = {}) {
     return { ...s, folgas };
   });
   const semanas = days.length / 7;
+  // Regra do domingo: domingos de cada ciclo inteiro da grade (1 DSR em domingo por ciclo).
+  const ciclos = ciclosDaGrade(days, policy);
+  // Quantidade mínima: a sobra (cada pessoa trabalha todos os dias fora do DSR) vai primeiro para os dias de maior
+  // pedido. Peso do excesso por dia: 0 no maior pedido, 1 no seguinte, 2... (dia de pedido menor só passa do mínimo
+  // quando os outros já estão cheios). Fica abaixo do aviso de semana com 6 dias (até 5 níveis).
+  const pedidos = [...new Set((required || []).filter((r, i) => r != null && conta[i]))].sort((a, b) => b - a);
+  const nivel = new Map(pedidos.map((r, k) => [r, Math.min(k, 5)]));
 
   // Custo de uma pessoa (só depende da linha dela).
   function custoLinha(pi) {
@@ -81,6 +95,12 @@ export function otimizarEscala(result, o = {}) {
       if (consecutivas === 'juntas') cost += ix.filter(i => row[i] === 'F' && op[days[i].dow] && row[i - 1] !== 'F' && row[i + 1] !== 'F').length * P.juntas;
     }
     if (alternar) cost += porDia.reduce((a, x) => a + x * x, 0) * P.alternar;
+    for (const c of ciclos) if (faltaDomingoDsr(row, c.domingos)) cost += P.regra;
+    if (desenho) for (let i = 0; i < n; i++) {
+      if (!conta[i] || row[i] === 'V' || row[i] === 'H') continue;
+      const want = desenho(pi, i);
+      if (want && (want === 'F') !== (row[i] === 'F')) cost += P.desenho;
+    }
     for (const r of protect) {
       const got = days.filter((d, i) => d.inPeriod && d.date >= r.from && d.date <= r.to && row[i] === 'F').length;
       if (got < r.required) cost += (r.required - got) * P.regra;
@@ -88,14 +108,20 @@ export function otimizarEscala(result, o = {}) {
     return cost;
   }
 
-  // Custo de cada dia: cobertura pedida e equilíbrio (gente a mais espalhada pelos dias, em vez de concentrada).
+  // Custo de cada dia: modalidade de cobertura, excesso acima do mínimo e equilíbrio entre os dias.
+  //  exata: |trabalhando − pedido|; máxima: o que passar do pedido; mínima: o que faltar, e o excesso pesa mais nos
+  //  dias de menor pedido. Equilíbrio: o que sobra (ou falta, na máxima) fica espalhado entre dias parecidos.
   const trabalhando = days.map((_, i) => codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0));
   const custoDia = (i, w) => {
     if (!conta[i]) return 0;
     const r = required?.[i] ?? null;
-    let cost = 0;
-    if (r != null) cost += (modo === 'exato' ? Math.abs(w - r) : Math.max(0, r - w)) * P.cobertura;
-    if (equilibrarDias && op[days[i].dow] && !days[i].holiday) { const x = w - (r ?? 0); cost += x * x * P.equilibrio; }
+    let cost = 0, x = w;
+    if (r != null) {
+      if (modo === 'exato') { cost += Math.abs(w - r) * P.cobertura; x = w - r; }
+      else if (modo === 'maximo') { cost += Math.max(0, w - r) * P.cobertura; x = w - r; }
+      else { const excesso = Math.max(0, w - r); cost += Math.max(0, r - w) * P.cobertura + excesso * P.excesso * nivel.get(r); x = excesso; }
+    }
+    if (equilibrarDias && op[days[i].dow] && !days[i].holiday) cost += x * x * P.equilibrio;
     return cost;
   };
   // Sábados e domingos de folga por pessoa (equilíbrio entre os funcionários: soma dos quadrados).
@@ -144,10 +170,55 @@ export function otimizarEscala(result, o = {}) {
     }
     return out;
   }
-  let trocas = 0, passadas = 0, combinadas = false;
+  // Troca entre duas pessoas na mesma semana: A folgava no sábado/domingo e B trabalhava; passam a trocar com um
+  // dia em que B folgava e A trabalhava. Cada dia continua com a mesma gente (cobertura igual) e cada pessoa com o
+  // mesmo número de DSR na semana; serve para equilibrar os sábados e domingos de folga entre os funcionários.
+  let trocas = 0;
+  function trocaEntrePessoas() {
+    let melhorou = false;
+    for (let w = 0; w < semanas; w++) for (const d of [w * 7 + 5, w * 7 + 6]) {
+      if (!conta[d]) continue;
+      const k = days[d].dow - 5;
+      for (const a of ordem) {
+        if (codes[a][d] !== 'F' || !movable[a][d]) continue;
+        for (const b of ordem) {
+          if (b === a || codes[a][d] !== 'F' || !isWork(codes[b][d]) || !movable[b][d] || fds[a][k] <= fds[b][k] + 1) continue;
+          for (let e = w * 7; e < w * 7 + 7; e++) {
+            if (e === d || !movable[a][e] || !movable[b][e] || !isWork(codes[a][e]) || codes[b][e] !== 'F' || !op[days[e].dow]) continue;
+            const antes = linha[a] + linha[b] + custoFds(fds[a]) + custoFds(fds[b]);
+            codes[a][d] = 'T'; codes[a][e] = 'F'; codes[b][d] = 'F'; codes[b][e] = 'T';
+            const fa = mudaFds(mudaFds(fds[a], d, -1), e, 1), fb = mudaFds(mudaFds(fds[b], e, -1), d, 1);
+            const la = custoLinha(a), lb = custoLinha(b);
+            if (la + lb + custoFds(fa) + custoFds(fb) < antes - 1e-6) { fds[a] = fa; fds[b] = fb; linha[a] = la; linha[b] = lb; trocas += 2; melhorou = true; break; }
+            codes[a][d] = 'F'; codes[a][e] = 'T'; codes[b][d] = 'T'; codes[b][e] = 'F';
+          }
+        }
+      }
+    }
+    return melhorou;
+  }
+  // Trocas de borda da pessoa na semana w: [a (folga → trabalho), b (trabalho → folga)] com pelo menos um dia fora
+  // do ciclo; saldo = folgas que entram no ciclo (+1, 0 ou −1).
+  function trocasBorda(pi, w) {
+    const row = codes[pi], out = [], livre = i => movable[pi][i] || virtual[pi][i];
+    for (let a = w * 7; a < w * 7 + 7; a++) {
+      if (!livre(a) || row[a] !== 'F' || (days[a].inPeriod && !op[days[a].dow])) continue;
+      for (let b = w * 7; b < w * 7 + 7; b++) {
+        if (!livre(b) || row[b] !== 'T' || (days[a].inPeriod && days[b].inPeriod)) continue;
+        out.push({ par: [a, b], saldo: (days[b].inPeriod ? 1 : 0) - (days[a].inPeriod ? 1 : 0) });
+      }
+    }
+    return out;
+  }
+  // Etapas: 0 = trocas simples; 1 = duas trocas em semanas vizinhas; 2 = trocas entre pessoas (equilíbrio de fim
+  // de semana). Qualquer melhora volta para as simples; sem melhora na última etapa, para.
+  let passadas = 0, etapa = 0;
   for (; passadas < maxPassadas; passadas++) {
     let melhorou = false;
-    for (const pi of ordem) {
+    const combinadas = etapa === 1;
+    if (etapa === 2) melhorou = trocaEntrePessoas();
+    // Cada pessoa aplica até 4 trocas por passada (a melhor de cada vez): converge em menos passadas.
+    else for (const pi of ordem) for (let vez = 0; vez < (combinadas ? 1 : 4); vez++) {
       let melhor = null, melhorDelta = -1e-6;
       if (!combinadas) for (const par of trocasNa(pi)) { const d = delta(pi, [par]); if (d < melhorDelta) { melhorDelta = d; melhor = [par]; } }
       // Quando as trocas simples param de melhorar: duas trocas em semanas vizinhas ao mesmo tempo (ex.: a mulher
@@ -157,13 +228,30 @@ export function otimizarEscala(result, o = {}) {
         const s2 = trocasNa(pi, w + 1);
         for (const p1 of s1) for (const p2 of s2) { const d = delta(pi, [p1, p2]); if (d < melhorDelta) { melhorDelta = d; melhor = [p1, p2]; } }
       }
-      if (!melhor) continue;
+      // Bordas do ciclo: uma folga sai do ciclo numa semana de borda e outra entra na outra (ex.: ninguém folgava no
+      // último dia do ciclo, que fica numa semana quase toda fora dele).
+      if (combinadas && bordas.length === 2) {
+        const b1 = trocasBorda(pi, bordas[0]), b2 = trocasBorda(pi, bordas[1]);
+        for (const x of b1) for (const y of b2) {
+          if (x.saldo + y.saldo !== 0 || (!x.saldo && !y.saldo)) continue;
+          const d = delta(pi, [x.par, y.par]); if (d < melhorDelta) { melhorDelta = d; melhor = [x.par, y.par]; }
+        }
+      }
+      if (!melhor) break;
       aplicar(pi, melhor);
       trocas += melhor.length; melhorou = true;
     }
-    // Simples sem melhora → passa para as combinadas; combinadas com melhora → volta para as simples.
-    if (!melhorou && combinadas) break;
-    combinadas = !melhorou;
+    if (melhorou) etapa = 0;
+    else if (etapa === 2 || (etapa === 1 && !equilibrarFds)) break;
+    else etapa++;
   }
-  return { ...result, codes, otimizacao: { trocas, passadas, custoInicial, custoFinal: custoTotal() } };
+  // Pessoas-dia fora da modalidade de cobertura (0 = todos os dias com pedido atendidos).
+  const coberturaFora = required ? days.reduce((s, d, i) => {
+    const r = required[i];
+    if (r == null || !conta[i]) return s;
+    const w = trabalhando[i];
+    return s + (modo === 'exato' ? Math.abs(w - r) : modo === 'maximo' ? Math.max(0, w - r) : Math.max(0, r - w));
+  }, 0) : 0;
+  const custoFinal = custoTotal();
+  return { ...result, codes, otimizacao: { trocas, passadas, custoInicial, custoFinal, coberturaFora, quebraRegra: custoFinal >= P.regra } };
 }

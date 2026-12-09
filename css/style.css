@@ -1270,3 +1270,38 @@ td.v { cursor: not-allowed; }
 @media (max-width: 1250px) { .gen-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gen-steps > .gen-step:first-child { grid-column: 1 / -1; } .gen-steps > .gen-step:first-child .gen-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .gen-steps { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .gen-steps > .gen-step:first-child .gen-controls, .cov-controls, .pref-controls, .cov-saved { grid-template-columns: 1fr; } .cov-days { gap: 4px; } .cov-day input { font-size: 14px; } }
+/* Gerar escala: período comum, abas das modalidades (Escala automática × Padrão de grupo) e ajuste automático. */
+.gen-period { margin-bottom: 12px; padding: 14px 18px; }
+.gen-period h3 { margin: 0 0 10px; font-size: 14px; }
+.gen-period h3 small { margin-left: 6px; color: var(--mut); font-size: 12px; font-weight: 600; }
+.gen-period .gen-controls { grid-template-columns: minmax(0, 320px) 180px minmax(0, 1fr); align-items: end; }
+.gen-period-check { padding-bottom: 6px; }
+.gen-modes { display: flex; width: fit-content; max-width: 100%; margin: 4px 0 12px; }
+.gen-modes button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 18px; font-weight: 800; }
+.gen-modes button small { color: var(--mut); font-size: 11px; font-weight: 600; }
+.gen-modes button.on small { color: var(--navy2); }
+.gen-mode > .gen-panel { border-top: 3px solid var(--navy2); }
+.gen-preview { margin-top: 4px; }
+.gen-preview-actions { margin-top: 12px; }
+.gen-filter-note { margin: 8px 0 0; padding: 7px 10px; border-radius: 9px; background: var(--warn-bg); color: var(--warn); font-size: 12.5px; font-weight: 700; }
+.gen-step .gen-controls.gen-controls-1 { grid-template-columns: minmax(0, 1fr); }
+.gen-step-wide { margin-bottom: 14px; }
+.gen-steps-2 { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.pref-controls.pref-controls-2 > div:last-child { grid-column: auto; }
+.gen-mode .group-pick { max-height: 340px; overflow: auto; padding-right: 4px; }
+.hours-msg.info { border: 1px solid var(--bd); background: var(--soft); color: var(--mut); }
+.feas.adj { border-color: color-mix(in srgb, var(--navy2) 30%, transparent); border-left: 5px solid var(--navy2); background: color-mix(in srgb, var(--navy2) 6%, var(--card)); color: var(--tx); }
+.feas.adj > b { color: var(--navy2); }
+.feas-adj { margin-bottom: 8px !important; }
+.feas details { margin-top: 6px; }
+.feas summary { cursor: pointer; color: var(--navy2); font-weight: 800; }
+.feas details ul { margin-top: 8px; }
+.feas-tag { display: inline-block; margin-right: 4px; padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--mut); font-size: 11px; font-style: normal; font-weight: 800; }
+.feas-tag.regra { background: var(--dgb); color: var(--dg); }
+.feas-tag.configuracao, .feas-tag.preferencia { background: var(--warn-bg); color: var(--warn); }
+.feas-det { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; color: var(--mut); font-size: 12px; }
+.feas-det b { color: var(--tx); }
+.gen-grid td.c.dev { box-shadow: inset 0 0 0 2px var(--navy2); outline-offset: -4px; }
+@media (max-width: 1250px) { .gen-steps > .gen-step:first-child .gen-controls.gen-controls-1 { grid-template-columns: minmax(0, 320px); } }
+@media (max-width: 860px) { .gen-period .gen-controls, .gen-steps-2 { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .gen-modes { width: 100%; } .gen-modes button { flex: 1; padding: 8px 10px; } }
