@@ -1,19 +1,19 @@
-import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=ferias';
+import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=regime-dsr';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation } from './data.js?v=ferias';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=regime-dsr';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
-import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=20261205-1';
-import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=20261205-1';
+import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=regime-dsr';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=regime-dsr';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ferias';
-import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
+import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=regime-dsr';
+import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios } from './schedule-policy.js?v=regime-dsr';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=grupo-separar';
+import { initGenerator } from './generator-page.js?v=regime-dsr';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
-import { initHoursPage } from './jornada-page.js?v=ferias';
-import { initPatternPage } from './padrao-page.js?v=ferias';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=ferias';
+import { initHoursPage } from './jornada-page.js?v=regime-dsr';
+import { initPatternPage } from './padrao-page.js?v=regime-dsr';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=regime-dsr';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
 // frame-ancestors, e a CSP em <meta> não vale para isso). Dentro de um frame, esconde tudo e não inicia.
@@ -133,7 +133,7 @@ const viewEmps=()=>{
 // Mínimo de DSR do ciclo da pessoa: com férias no ciclo, a contagem recomeça na volta
 // (⌈(dias da volta até o fim do ciclo) × 2 ÷ 7⌉).
 function cycleTargetFor(e,cycle){
-  const target=activeCycleTarget(cycle.start,cycle.end);if(!target)return target;
+  const target=activeCycleTarget(cycle.start,cycle.end,policyFor(e.id,cycle.start));if(!target)return target;
   const flags=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))flags.push(vacationOn(e.id,d));
   return dsrDepoisDasFerias(target,flags);
 }
@@ -164,7 +164,7 @@ function renderMonthSummary(){
   // Análise pelo ciclo da escala que começa no mês exibido (padrão: dia 16 ao dia 15 do mês seguinte).
   const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
   for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
-  const cycleTarget=activeCycleTarget(cycle.start,cycle.end);
+  const cycleTarget=activeCycleTarget(cycle.start,cycle.end),compensatorio=viewEmps().filter(e=>policyFor(e.id,cycle.start).regime==='ciclo').length;
   const entries=viewEmps().filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
   const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+period+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
@@ -174,7 +174,8 @@ function renderMonthSummary(){
   const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º)'+(cycleTarget?'; a semana que termina depois do ciclo tem suas folgas completadas no ciclo seguinte':'; semanas que atravessam o fim do ciclo contam inteiras'):'',
     targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':'Meta que bloqueia: ')+targets.join(' · '):'',
     goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):'',
-    cycleTarget?(policy.regime==='ciclo'?'Regra do ciclo (empresa): mínimo de '+cycleTarget+' DSR por pessoa, em qualquer dia do ciclo, sem mínimo por semana = ':'Meta do ciclo (empresa): '+cycleTarget+' DSR por pessoa = ')+dates.length+' dias × 2 ÷ 7 = '+(dates.length*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo'].filter(Boolean);
+    cycleTarget?'Regime compensatório: mínimo de '+cycleTarget+' DSR por pessoa, em qualquer dia do ciclo, sem mínimo por semana = '+dates.length+' dias × 2 ÷ 7 = '+(dates.length*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo',
+    compensatorio&&!cycleTarget?compensatorio+' funcionário(s) neste ciclo no regime compensatório (escolhido em Gerar escala): para eles vale o mínimo de '+Math.ceil(dates.length*2/7)+' DSR no ciclo ('+dates.length+' dias × 2 ÷ 7, arredondado para cima), sem mínimo por semana':''].filter(Boolean);
   const note='<p class="month-summary-note">'+rules.join('. ')+'. Feriados ficam fora da contagem.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
@@ -298,7 +299,7 @@ const EXTRACTIONS={
     const cycle=extractCycle();
     const entries=cycleEmps(cycle).map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
     return{file:'resumo_dsr_'+isoDate(cycle.start)+'_a_'+isoDate(cycle.end),title:'Resumo de DSR · ciclo '+cycleLabel(cycle),
-      info:[getDsrPolicy().regime==='ciclo'?'Feriados não contam como DSR. Regra da empresa: o ciclo precisa de dias × 2 ÷ 7 DSR (31 dias → 9), em qualquer dia do ciclo, sem mínimo por semana.':'Feriados não contam como DSR. A regra legal é 2 DSR em cada semana de segunda a domingo; o mínimo do ciclo segue a configuração da empresa.'],
+      info:[getDsrPolicy().regime==='ciclo'?'Feriados não contam como DSR. Regime compensatório: o ciclo precisa de dias × 2 ÷ 7 DSR, arredondado para cima (31 dias → 9), em qualquer dia do ciclo, sem mínimo por semana.':'Feriados não contam como DSR. Regra: 2 DSR em cada semana de segunda a domingo; quem foi gerado no regime compensatório precisa de dias do ciclo × 2 ÷ 7 DSR, arredondado para cima, no ciclo.'],
       sheets:dsrSummarySheets({cycle,entries,motiveAt:(e,d)=>restReasonsOn(e,d).map(r=>r.short).join(' · '),hoursOf:hoursColumnsIn(cycle.start,cycle.end)})};
   },
   employees(){
@@ -380,7 +381,7 @@ function render(){
       h+='<tr'+(rowCss?' class="'+rowCss+'"':'')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado',an.dsr.missing?'Falta ajustar o DSR do ciclo':''].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>'+journeyCell(e,days);
       days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'';
         h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
-      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTarget?'/'+an.dsr.required:'')+'</td></tr>';
+      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
   }else{
@@ -457,10 +458,10 @@ async function refresh(){
   try{
     const todayKey=key(today());
     const optional=error=>{if(['42P01','42883','PGRST116','PGRST202','PGRST205'].includes(error.code))return null;throw error};
-    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows,patternRows,vacationRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
-      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional),schedulePatterns().catch(optional),vacations().catch(optional)]);
+    const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows,patternRows,vacationRows,regimeRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
+      todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional),schedulePatterns().catch(optional),vacations().catch(optional),dsrRegimes().catch(optional)]);
     const schedule=scheduleConfigFrom(scheduleRow);
-    setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);
+    setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);setRegimesFuncionarios(regimeRows||[]);
     const records=periodRecords.concat(todayRecords);
     if(seq!==loadSeq)return;
     definirFerias(vacationRows||[]);

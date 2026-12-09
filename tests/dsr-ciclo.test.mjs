@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRequirement, weekRequirement } from '../js/schedule-policy.js?v=analise-ciclo';
+import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRequirement, weekRequirement } from '../js/schedule-policy.js?v=regime-dsr';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
-import { validateCycleDsrWork, validateWeeklyDsrWork, cycleRestRestrictions } from '../js/monthly-dsr.js?v=dsr-ciclo';
-import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=dsr-ciclo';
-import { projetarPadrao, prepararPublicacao, validarModeloCiclo } from '../js/padrao-escala.js?v=ciclo-modelo';
+import { validateCycleDsrWork, validateWeeklyDsrWork, cycleRestRestrictions } from '../js/monthly-dsr.js?v=regime-dsr';
+import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=regime-dsr';
+import { projetarPadrao, prepararPublicacao, validarModeloCiclo } from '../js/padrao-escala.js?v=regime-dsr';
 
 // Regime por ciclo (migração 024): sem mínimo por semana; o ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR em qualquer dia.
 const CICLO = { regime: 'ciclo' };

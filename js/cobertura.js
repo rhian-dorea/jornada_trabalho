@@ -3,8 +3,8 @@
 // quebrar as regras obrigatórias (viabilidade) e, DEPOIS de gerar, o que foi alcançado em cada dia.
 // Funções puras (sem DOM nem banco). Os padrões salvos ficam neste navegador, como os do Padrão de grupo.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { parseOps, isWork, vacationTarget } from './scheduler.js?v=modalidades';
-import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
+import { parseOps, isWork, vacationTarget } from './scheduler.js?v=regime-dsr';
+import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=regime-dsr';
 import { criarPadroesSalvos } from './padroes-salvos.js?v=modalidades';
 
 export const DIAS_SEMANA = Object.freeze(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
@@ -85,7 +85,7 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
   const periodo = days.map((_, i) => i).filter(i => days[i].inPeriod);
   const nome = e => e.nome ?? e.name ?? e.id;
   const semanal = policy.regime === 'semanal';
-  const regraDsr = target ? `DSR do ciclo (${target}: dias × 2 ÷ 7)` : semanal ? '2 DSR por semana (Portaria MTE 2.041/2026)' : 'DSR do período';
+  const regraDsr = target ? `DSR do ciclo (${target}: ${semanal ? '1 por sábado e domingo' : 'dias × 2 ÷ 7'})` : semanal ? '2 DSR por semana (Portaria MTE 2.041/2026)' : 'DSR do período';
   const regraDomingo = '1 DSR em domingo por ciclo', regraMulher = 'mulher sem 2 domingos seguidos (CLT, art. 386)';
   const cicloNovo = periodo.length > 0 && days[periodo[0]].date >= CHANGE_DATE;
   let demanda = 0, capacidade = 0;
@@ -140,11 +140,11 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
           sugestao: c.modo === 'exato' ? 'Use "Quantidade mínima" ou desfaça os ajustes manuais desses dias.' : 'Aumente o máximo desses dias ou desfaça os ajustes manuais.' });
 
     // Capacidade do período: dias que cada pessoa trabalha depois do DSR obrigatório, das férias e dos feriados.
-    // Com o DSR exato do ciclo, esse número é fixo: cada pessoa trabalha todos os outros dias.
+    // Com o alvo do ciclo (sábados + domingos ou dias × 2 ÷ 7), esse número é fixo: cada pessoa trabalha todos os outros dias.
     const porPessoa = employees.map((e, pi) => {
       const s = sit[pi];
       let alvo;
-      if (target) alvo = vacationTarget(target, periodo.map(i => s[i] === 'V'));
+      if (target) alvo = vacationTarget(target, periodo.map(i => s[i] === 'V'), semanal ? periodo.map(i => days[i].dow >= 5) : null);
       else if (semanal) {
         // Sem alvo no ciclo: 2 DSR por semana (semanas com férias não têm mínimo); a parte da semana fora do período
         // pode receber as folgas.
@@ -177,7 +177,7 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
         { regras: [regraDsr + ': cada pessoa trabalha os demais dias'], funcionarios: [`os ${employees.length} da modalidade`], pedido: `${demanda} pessoas-dia (${sinal} ${c.dias.join('/')})`, possivel: `${capacidade} pessoas-dia (nem mais, nem menos)`,
           sugestao: `Use "Quantidade mínima", aumente o padrão em ≈ ${Math.ceil(sobra / semanas)} pessoa(s) por semana${media >= 1 && sobra >= media ? ` ou tire ${plural(Math.floor(sobra / media), 'funcionário', 'funcionários')} da modalidade` : ''}.` });
     } else if (c.modo === 'minimo' && capacidade > demanda)
-      add('excesso', 'info', `Sobram ${capacidade - demanda} pessoas-dia acima do mínimo: com o DSR exato, cada pessoa trabalha todos os outros dias. O que sobra vai primeiro para os dias de maior pedido; os dias de menor pedido só passam do mínimo quando os outros já estão cheios.`,
+      add('excesso', 'info', `Sobram ${capacidade - demanda} pessoas-dia acima do mínimo: cada pessoa trabalha todos os dias fora do DSR. O que sobra vai primeiro para os dias de maior pedido; os dias de menor pedido só passam do mínimo quando os outros já estão cheios.`,
         { pedido: `${demanda} pessoas-dia`, possivel: `${capacidade} pessoas-dia trabalhadas`, sugestao: 'Para não passar do número em nenhum dia, use "Quantidade máxima" ou "Quantidade exata" (a viabilidade avisa se não couber).' });
 
     // Regime semanal: cada semana inteira do período também precisa caber (2 DSR por pessoa na semana).
@@ -195,9 +195,9 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
         { regras: ['2 DSR por semana (Portaria MTE 2.041/2026)'], dias: [semana], pedido: `${pedido} pessoas-dia na semana`, possivel: `${cap}`, sugestao: 'Reduza o padrão nessa semana ou inclua mais funcionários.' });
     }
 
-    // Regime semanal com DSR exato no ciclo: nas semanas inteiras cada pessoa já usa 2 DSR; o que sobra do alvo é
-    // exatamente o que ela folga nos dias de borda (semanas que cruzam o início ou o fim do ciclo). Com férias no
-    // período o alvo muda por pessoa: a conferência fica de fora (a prévia mostra o resultado).
+    // 2 folgas por semana com o alvo do ciclo (sábados + domingos): nas semanas inteiras cada pessoa já usa 2 DSR; o que
+    // sobra do alvo é exatamente o que ela folga nos dias de borda (semanas que cruzam o início ou o fim do ciclo). Com
+    // férias no período o alvo muda por pessoa: a conferência fica de fora (a prévia mostra o resultado).
     const semanaParcial = w => { const ix = [0, 1, 2, 3, 4, 5, 6].map(k => w * 7 + k); return ix.some(i => days[i].inPeriod) && ix.some(i => !days[i].inPeriod); };
     const diasBorda = periodo.filter(i => semanaParcial(Math.floor(i / 7)));
     const pedidosBorda = diasBorda.filter(i => required?.[i] != null);

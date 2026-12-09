@@ -29,7 +29,7 @@
     - Se houver ACT/CCT com regime compensatório: `update public.config_escala set regras = regras || '{"regime_dsr":"compensatorio"}' where id = 1;`
     - Para tornar a meta de dezembro obrigatória: `update public.config_escala set regras = regras || '{"meta_dez_2026":"obrigatoria"}' where id = 1;`
     - Ciclo da escala: o padrão é do dia 16 ao dia 15 (`"dia_inicio_ciclo":16`). Para usar o mês do calendário: `... || '{"dia_inicio_ciclo":1}'`.
-    - DSR no ciclo: o padrão fecha cada pessoa com ⌈dias × 2 ÷ 7⌉ (`"dsr_ciclo":"exato"`). Para deixar só a regra semanal: `... || '{"dsr_ciclo":"livre"}'`.
+    - DSR no ciclo: a fórmula ⌈dias × 2 ÷ 7⌉ só vale no regime compensatório, escolhido em **Gerar escala** para cada geração (migração 027). A chave antiga `dsr_ciclo` não é mais lida.
     - Comércio (domingo a cada 3 semanas): `... || '{"comercio":true}'`. Jornada de 8h24: `... || '{"jornada_min":504}'` (só gera aviso de que depende de negociação).
     - Valores inválidos são recusados pelo banco. A tela relê a configuração em até um minuto ou ao clicar em **Atualizar**.
 11. **Reverter, se preciso.** **SQL Editor → New query**, cole [`sql/017_rollback.sql`](../sql/017_rollback.sql) e clique em **Run**. Ele volta ao comportamento da 013 sem apagar funcionários nem jornadas. Restaure o backup do passo 1 somente se dados tiverem sido afetados.
@@ -83,6 +83,15 @@ Para voltar à regra semanal, `sql/024_rollback.sql` restaura a função da 017 
 4. Rode de novo `verificar_migracoes.sql` (coluna `025_gestores_compartilhados` = `true`). Os gestores atualizam o site (Ctrl+F5).
 
 Para desfazer, `sql/025_rollback.sql` volta cada gestor a ver só a própria equipe e apaga os compartilhamentos.
+
+## Migração 027 — regra de DSR por funcionário (Gerar escala)
+
+1. Confirme com `sql/admin/verificar_migracoes.sql` que a 017 e a 026 estão aplicadas.
+2. No **SQL Editor**, execute `sql/027_regime_dsr_funcionario.sql` inteiro. Ela cria `public.regime_dsr_funcionario` (regra de cada funcionário em cada ciclo: `semanal` ou `compensatorio`), a função `definir_regime_dsr` (quem lança escala grava a regra dos seus funcionários) e troca a função do gatilho `validar_dsr_mensal_trigger`, que passa a conferir cada lançamento pela regra do funcionário no ciclo da data.
+3. Sem registro para o funcionário no ciclo, vale o `regime_dsr` da `config_escala`, como antes. Não regrava jornadas.
+4. Rode de novo `verificar_migracoes.sql` (coluna `027_regime_dsr_funcionario` = `true`) e atualize o site (Ctrl+F5). Em **Gerar escala**, cada modalidade tem a **Regra de DSR**: *2 folgas por semana* ou *Regime compensatório*. Ao publicar, a regra escolhida fica gravada para os funcionários publicados naquele ciclo.
+
+Sem a 027, o site só publica com a regra da configuração (com `regime_dsr = semanal`, só *2 folgas por semana*) e avisa para rodar a migração. Para desfazer, `sql/027_rollback.sql` restaura a função da 024 e apaga as regras gravadas (não mexe na escala publicada). Teste em banco descartável: `tests/regime_dsr_funcionario.sql`, com as migrações 001–027.
 
 ## Correção de erro `column "empresa_id" does not exist`
 

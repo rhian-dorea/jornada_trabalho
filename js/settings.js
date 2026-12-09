@@ -1,11 +1,11 @@
-import { normalizePolicy } from './schedule-policy.js?v=analise-ciclo';
+import { normalizePolicy } from './schedule-policy.js?v=regime-dsr';
 
 // Linha de public.config_escala (migração 017). Sem a tabela, vale o padrão legal sem ACT/CCT.
 export function scheduleConfigFrom(row) {
   const rules = row?.regras || {};
   return {
     installed: Boolean(row),
-    policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: rules.dia_inicio_ciclo, cycleDsr: rules.dsr_ciclo }),
+    policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: rules.dia_inicio_ciclo }),
     feriados: Array.isArray(row?.feriados) ? row.feriados : []
   };
 }

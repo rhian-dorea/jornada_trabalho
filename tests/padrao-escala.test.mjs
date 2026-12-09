@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizarDias, validarPadrao, descreverPadrao, diasTrabalho, ciclosFuturos, projetarPadrao, prepararPublicacao,
   contarMudancas, itensParaLimpar, validarPeriodoLimpeza, PADRAO_REGRAS, normalizarModeloCiclo, diaEquivalente, validarModeloCiclo,
-  descreverModeloCiclo, modeloDeLancamentos } from '../js/padrao-escala.js?v=ciclo-modelo';
-import { dateKey, isWork } from '../js/scheduler.js?v=dsr-ciclo';
-import { setDsrPolicy, DEFAULT_POLICY, cycleFor } from '../js/schedule-policy.js?v=analise-ciclo';
+  descreverModeloCiclo, modeloDeLancamentos } from '../js/padrao-escala.js?v=regime-dsr';
+import { dateKey, isWork } from '../js/scheduler.js?v=regime-dsr';
+import { setDsrPolicy, DEFAULT_POLICY, cycleFor } from '../js/schedule-policy.js?v=regime-dsr';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 
 const d = s => new Date(`${s}T12:00:00`);

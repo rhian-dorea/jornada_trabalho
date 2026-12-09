@@ -1,21 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=analise-ciclo';
-import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=modalidades';
+import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=regime-dsr';
+import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=regime-dsr';
 import { normalizarCobertura, aplicarDiasUteis, coberturaPorDia, verificarViabilidade, conferirCobertura, conferirPreferencias,
-  resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=modalidades';
-import { otimizarEscala } from '../js/otimizador-escala.js?v=modalidades';
-import { gerarAutomatica } from '../js/modalidades-escala.js?v=modalidades';
+  resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=regime-dsr';
+import { otimizarEscala } from '../js/otimizador-escala.js?v=regime-dsr';
+import { gerarAutomatica } from '../js/modalidades-escala.js?v=regime-dsr';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const withPolicy = (policy, fn) => () => { setDsrPolicy({ metaDez: 'off', ...policy }); try { fn(); } finally { setDsrPolicy({}); } };
 // Ciclo de 16/01 a 15/02/2027 (31 dias, alvo de 9 DSR), operação contínua.
 const start = new Date(2027, 0, 16), end = new Date(2027, 1, 15), OPS = '1111111';
+// Ciclo 16/02–15/03/2027 (ter a seg): 4 sábados + 4 domingos = 8, e nenhum fim de semana fica numa semana de borda.
+// Os testes de preferência usam este ciclo; o de 16/01 (que começa num sábado) concentra folgas na borda.
+const FEV = { start: new Date(2027, 1, 16), end: new Date(2027, 2, 15) };
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: 'e' + i, nome: 'Pessoa ' + i, sexo: i < women ? 'F' : 'M' }));
 const memoria = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
-// Gera como a tela (modalidade Escala automática): gerador → DSR exato do ciclo → otimização, com várias tentativas.
+// Gera como a tela (modalidade Escala automática): gerador → alvo do ciclo → otimização, com várias tentativas.
 // base: só o gerador e o DSR do ciclo (para conferir que a otimização não muda o DSR de ninguém).
 function gerar(employees, cobertura, prefs = {}, { ops = OPS, fixed = () => null, seed = 0, start = new Date(2027, 0, 16), end = new Date(2027, 1, 15) } = {}) {
   const g = gerarAutomatica({ employees, start, end, ops, cobertura, prefs, fixed, seed });
@@ -54,14 +57,15 @@ test('padrões de cobertura salvos no navegador: nome obrigatório, mesmo nome s
 });
 
 test('quantidade mínima viável: todos os dias atendidos, sem erro de regra e o DSR de cada pessoa não muda', withPolicy({ regime: 'semanal' }, () => {
-  const g = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] });
+  const g = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, {}, FEV);
   assert.equal(g.feas.ok, true);
   // Só a explicação da sobra acima do mínimo (cada pessoa trabalha todos os dias fora do DSR).
   assert.deepEqual(g.feas.conflitos.map(c => c.tipo + ':' + c.categoria), ['excesso:info']);
   assert.equal(g.cov.falta.length, 0);
   assert.equal(g.cov.atendidos, g.cov.total);
   assert.equal(g.check.errors, 0);
-  assert.deepEqual(dsrPorPessoa(g.result), dsrPorPessoa(g.base));        // 9 para todos, antes e depois
+  assert.equal(g.target, 8);                                            // 4 sábados + 4 domingos
+  assert.deepEqual(dsrPorPessoa(g.result), dsrPorPessoa(g.base));        // 8 para todos, antes e depois
   assert.deepEqual(dsrPorSemana(g.result), dsrPorSemana(g.base));        // regime semanal: troca só dentro da semana
   assert.ok(g.result.otimizacao.custoFinal <= g.result.otimizacao.custoInicial);
 }));
@@ -82,7 +86,7 @@ test('quantidade exata viável: ciclo de 28 dias, 7 pessoas com 8 DSR = 140 dias
   assert.equal(g.cov.sobra.length + g.cov.falta.length, 0, g.cov.dias.filter(x => x.status !== 'ok').map(x => x.key + ':' + x.trabalhando).join(' '));
 }));
 
-test('quantidade exata impossível por 1 dia de trabalho: 31 dias, 7 pessoas com 9 DSR = 154 e o padrão pede 155', withPolicy({ regime: 'semanal' }, () => {
+test('regime compensatório, quantidade exata impossível por 1 dia de trabalho: 31 dias, 7 pessoas com 9 DSR = 154 e o padrão pede 155', withPolicy({ regime: 'ciclo' }, () => {
   const g = gerar(team(7), { modo: 'exato', dias: [5, 5, 5, 5, 5, 5, 5] });
   assert.equal(g.feas.ok, false);
   assert.match(g.feas.conflitos.find(c => c.tipo === 'capacidade').texto, /154 dias de trabalho.*pede 155: faltam 1\./);
@@ -102,11 +106,11 @@ test('impossível (dia a dia e no total): informa os dias, os conflitos e sugest
   assert.equal(g.cov.falta.length, 31);              // e mostra que não atende o padrão
 }));
 
-test('capacidade curta (6 pessoas, 5 todo dia): faltam dias de trabalho; a prévia marca os dias abaixo do pedido', withPolicy({ regime: 'semanal' }, () => {
+test('capacidade curta (6 pessoas, 5 todo dia, 5 sábados + 5 domingos = 10 DSR no ciclo): faltam dias de trabalho; a prévia marca os dias abaixo do pedido', withPolicy({ regime: 'semanal' }, () => {
   const g = gerar(team(6), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 5, 5] });
   const cap = g.feas.conflitos.find(c => c.tipo === 'capacidade');
   assert.ok(cap);
-  assert.match(cap.texto, /132 dias de trabalho.*pede 155: faltam 23/);
+  assert.match(cap.texto, /126 dias de trabalho.*pede 155: faltam 29/);
   assert.match(cap.sugestao, /funcionário/);
   assert.ok(g.cov.falta.length > 0);
   assert.equal(g.check.errors, 0);
@@ -152,7 +156,7 @@ test('férias reduzem quem pode trabalhar no dia e entram na viabilidade', withP
 
 test('folgas seguidas proibidas: nenhum DSR emendado em dia com operação; Seg–Sex avisa que sábado e domingo são forçados', withPolicy({ regime: 'semanal' }, () => {
   const prefs = { consecutivas: 'proibir' };
-  const g = gerar(team(6, 2), { modo: 'minimo', dias: [4, 4, 4, 4, 4, 3, 2] }, prefs);
+  const g = gerar(team(6, 2), { modo: 'minimo', dias: [4, 4, 4, 4, 4, 3, 2] }, prefs, FEV);
   assert.deepEqual(conferirPreferencias(g.result, prefs).flat(), []);
   assert.equal(g.check.errors, 0);
   const segSex = verificarViabilidade({ employees: team(6), days: g.days, cobertura: { modo: 'off' }, ops: '1111100', consecutivas: 'proibir', maxSeguidas: 1 });
@@ -161,12 +165,12 @@ test('folgas seguidas proibidas: nenhum DSR emendado em dia com operação; Seg�
 }));
 
 test('limite de folgas seguidas e prioridade de fim de semana', withPolicy({ regime: 'semanal' }, () => {
-  const com = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, { consecutivas: 'indiferente', maxSeguidas: 1 });
+  const com = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, { consecutivas: 'indiferente', maxSeguidas: 1 }, FEV);
   assert.deepEqual(conferirPreferencias(com.result, { maxSeguidas: 1 }).flat(), []);
   const fds = r => resumoFolgas(r).reduce((n, x) => n + x.sabados + x.domingos, 0);
   // Sem padrão de cobertura e sem espalhar as folgas: a preferência vem depois do equilíbrio na ordem de prioridade.
-  const sem = gerar(team(8, 3), { modo: 'off' }, { equilibrarDias: false });
-  const prio = gerar(team(8, 3), { modo: 'off' }, { prioridade: 'fimdesemana', equilibrarDias: false });
+  const sem = gerar(team(8, 3), { modo: 'off' }, { equilibrarDias: false }, FEV);
+  const prio = gerar(team(8, 3), { modo: 'off' }, { prioridade: 'fimdesemana', equilibrarDias: false }, FEV);
   assert.ok(fds(prio.result) > fds(sem.result), `${fds(prio.result)} > ${fds(sem.result)}`);
   assert.equal(prio.check.errors, 0);
 }));
@@ -174,7 +178,7 @@ test('limite de folgas seguidas e prioridade de fim de semana', withPolicy({ reg
 test('equilíbrio: sábados e domingos de folga ficam mais próximos entre as pessoas com a opção ligada', withPolicy({ regime: 'semanal' }, () => {
   const cob = { modo: 'minimo', dias: [7, 7, 7, 7, 7, 5, 4] };
   const spread = g => { const r = resumoFolgas(g.result); return ['sabados', 'domingos'].map(k => Math.max(...r.map(x => x[k])) - Math.min(...r.map(x => x[k]))); };
-  const com = gerar(team(12, 4), cob), sem = gerar(team(12, 4), cob, { equilibrarFds: false });
+  const com = gerar(team(12, 4), cob, {}, FEV), sem = gerar(team(12, 4), cob, { equilibrarFds: false }, FEV);
   const [s1, d1] = spread(com), [s2, d2] = spread(sem);
   assert.ok(s1 + d1 < s2 + d2 && s1 <= 2 && d1 <= 3, `${s1}/${d1} × ${s2}/${d2}`);
   assert.equal(com.check.errors, 0);
@@ -192,9 +196,9 @@ test('dias fixados (ajuste manual, folga preservada, férias) não mudam na otim
 }));
 
 test('"Gerar outra opção": outra semente dá outra distribuição, com as mesmas regras e o mesmo pedido', withPolicy({ regime: 'semanal' }, () => {
-  const a = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] });
-  const b = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, {}, { seed: 1 });
-  const again = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] });
+  const a = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, {}, FEV);
+  const b = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, {}, { ...FEV, seed: 1 });
+  const again = gerar(team(8, 3), { modo: 'minimo', dias: [5, 5, 5, 5, 5, 3, 2] }, {}, FEV);
   assert.notDeepEqual(b.result.codes, a.result.codes);
   assert.deepEqual(again.result.codes, a.result.codes);                  // mesma semente, mesma escala
   for (const g of [a, b]) { assert.equal(g.check.errors, 0); assert.equal(g.cov.falta.length, 0); }
@@ -206,6 +210,7 @@ test('sem padrão de cobertura: a otimização não piora as regras e mantém o 
   assert.equal(g.cov, null);
   assert.equal(g.check.errors, 0);
   assert.deepEqual(dsrPorPessoa(g.result), dsrPorPessoa(g.base));
+  assert.deepEqual(dsrPorSemana(g.result), dsrPorSemana(g.base));
   const v0 = validateSchedule({ ...g.base, ops: OPS, cycleTarget: g.target });
   assert.ok(g.check.issues.flat().length <= v0.issues.flat().length);
 }));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { novoPadrao, normalizarPadrao, redimensionar, alternarDia, escalonar, analisarPadrao, validarEscolha, ajustesDoPadrao,
   lerPadroes, salvarPadrao, excluirPadrao, GRUPO_LIMITES } from '../js/padrao-grupo.js?v=padrao-grupo';
-import { buildPeriodDays, generateSchedule } from '../js/scheduler.js?v=dsr-ciclo';
+import { buildPeriodDays, generateSchedule } from '../js/scheduler.js?v=regime-dsr';
 
 const memoria = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const ana = { id: 'a', nome: 'Ana', sexo: 'F' }, bruno = { id: 'b', nome: 'Bruno', sexo: 'M' }, caio = { id: 'c', nome: 'Caio', sexo: 'M' };

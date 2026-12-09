@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diasDeFerias, voltaMinima, ultimoDia, validarFerias, indexarFerias, feriasNoDia, semDiasDeFerias, descreverFerias,
   definirFerias, deFerias, voltaPadrao, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from '../js/ferias.js?v=ferias';
-import { setDsrPolicy } from '../js/schedule-policy.js?v=analise-ciclo';
+import { setDsrPolicy } from '../js/schedule-policy.js?v=regime-dsr';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
-import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=ferias';
-import { buildSchedule, fitCycleTarget, validateSchedule, toJourneyItems, vacationTarget, isWork } from '../js/scheduler.js?v=ferias';
+import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=regime-dsr';
+import { buildSchedule, fitCycleTarget, validateSchedule, toJourneyItems, vacationTarget, isWork } from '../js/scheduler.js?v=regime-dsr';
 import { LABELS } from '../js/xlsx-export.js';
 import { columnNames } from '../js/extracoes.js';
 
@@ -64,7 +64,12 @@ test('DSR com férias: as férias não contam e a contagem recomeça na volta, �
   assert.equal(dsrDepoisDasFerias(9, ciclo(10, 31)), 0);            // sai de férias no meio e não volta no ciclo: 0
   assert.equal(dsrDepoisDasFerias(9, ciclo(5, 25)), 2);             // volta no 26º dia: 6 dias → ⌈12 ÷ 7⌉ = 2
   assert.equal(dsrDepoisDasFerias(0, ciclo(0, 20)), 0);             // regime sem alvo do ciclo
-  assert.equal(vacationTarget, dsrDepoisDasFerias);
+  // Gerar escala: o regime compensatório usa a mesma conta; com 2 folgas por semana contam os sábados e domingos depois da volta.
+  assert.equal(vacationTarget(9, ciclo(0, 20)), dsrDepoisDasFerias(9, ciclo(0, 20)));
+  const fds = Array.from({ length: 31 }, (_, i) => [3, 4].includes(i % 7));   // ciclo 16/12/2026 (qua): sáb e dom em 3, 4, 10, 11...
+  assert.equal(vacationTarget(8, ciclo(0, 0), fds), 8);              // sem férias: alvo normal
+  assert.equal(vacationTarget(8, ciclo(0, 20), fds), 2);             // volta no 21º dia (05/01): sáb 09 e dom 10/01
+  assert.equal(vacationTarget(8, ciclo(10, 31), fds), 0);            // não volta no ciclo
   // Ciclo 16/01 a 15/02/2027. Férias até 04/02 (volta 05/02): 05/02 a 15/02 = 11 dias → 4 DSR.
   const vac = date => key(date) < '2027-02-05';
   const folgas = new Set(['2027-02-06', '2027-02-07', '2027-02-13', '2027-02-14']);

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { monthlyDsr, validateMonthlyDsrWork, validateWeeklyDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=analise-ciclo';
-import { setDsrPolicy, getDsrPolicy } from '../js/schedule-policy.js?v=analise-ciclo';
+import { monthlyDsr, validateMonthlyDsrWork, validateWeeklyDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=regime-dsr';
+import { setDsrPolicy, getDsrPolicy } from '../js/schedule-policy.js?v=regime-dsr';
 import { holidayFor, holidayOf, setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 import { validateWork, workWarnings } from '../js/rules.js';
 
@@ -22,7 +22,7 @@ function segSex() {
 }
 
 test('padrão sem ACT/CCT: regime semanal e meta de dezembro em aviso', () => {
-  assert.deepEqual(getDsrPolicy(), { regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16, cycleDsr: 'exato' });
+  assert.deepEqual(getDsrPolicy(), { regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
 });
 
 test('caso 1: cinco folgas em 16–20/12 não liberam a semana do Natal sem DSR', () => {
@@ -117,7 +117,7 @@ test('módulos com estado são importados sempre pelo mesmo endereço', () => {
       seen[name].add(query || '');
   }
   assert.deepEqual([...seen.holidays], ['?v=20261205-1']);
-  assert.deepEqual([...seen['schedule-policy']], ['?v=analise-ciclo']);
+  assert.deepEqual([...seen['schedule-policy']], ['?v=regime-dsr']);
   assert.equal(seen.data.size, 1, `data.js importado de formas diferentes: ${[...seen.data]}`);
 });
 
@@ -142,17 +142,18 @@ test('feriado municipal vale só para quem trabalha no município', () => {
   } finally { setCompanyHolidays([]); }
 });
 
-test('análise do ciclo com DSR exato: mínimo 9 em 16/12–15/01 (não 10), e sem alvo antes da 5×2', async () => {
-  const { periodDsr } = await import('../js/monthly-dsr.js?v=analise-ciclo');
-  const { activeCycleTarget, cycleFor } = await import('../js/schedule-policy.js?v=analise-ciclo');
+test('análise do ciclo: 2 folgas por semana não tem alvo; regime compensatório pede 9 em 16/12–15/01 (não 10), e sem alvo antes da 5×2', async () => {
+  const { periodDsr } = await import('../js/monthly-dsr.js?v=regime-dsr');
+  const { activeCycleTarget, cycleFor, policyDoRegime } = await import('../js/schedule-policy.js?v=regime-dsr');
   const { start, end } = cycleFor(date(2026, 12, 20));
-  const target = activeCycleTarget(start, end);
-  assert.equal(target, 9);
-  assert.equal(activeCycleTarget(...Object.values(cycleFor(date(2026, 11, 20)))), null);
+  assert.equal(activeCycleTarget(start, end), null);                     // 2 folgas por semana: sem fórmula no ciclo
+  const compensatorio = policyDoRegime('compensatorio'), target = activeCycleTarget(start, end, compensatorio);
+  assert.equal(target, 9);                                               // 31 dias × 2 ÷ 7 = 8,86 → 9 (arredondado para cima)
+  assert.equal(activeCycleTarget(...Object.values(cycleFor(date(2026, 11, 20))), compensatorio), null);
   // Ciclo vazio: faltam 9 (antes mostrava 10 = 2 × 5 semanas, contando 16 e 17/01 do ciclo seguinte).
   const empty = periodDsr(person, start, end, () => '', () => [], { cycleTarget: target });
   assert.deepEqual([empty.required, empty.missing, empty.label, empty.compliant], [9, 9, '9 no ciclo', false]);
-  // Seg–Sex legal (8 DSR no ciclo): falta 1 para o alvo da empresa.
+  // Seg–Sex legal (8 DSR no ciclo): falta 1 para o mínimo do regime compensatório.
   const map = new Map();
   for (let d = date(2026, 12, 14); d <= date(2027, 1, 17); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))
     map.set(k(d), holidayFor(d) ? 'H' : [0, 6].includes(d.getDay()) ? 'F' : 'T');
@@ -162,6 +163,6 @@ test('análise do ciclo com DSR exato: mínimo 9 em 16/12–15/01 (não 10), e s
   map.set(k(date(2026, 12, 30)), 'F');
   const nine = periodDsr(person, start, end, reader(map), () => [], { cycleTarget: target });
   assert.deepEqual([nine.granted, nine.missing, nine.compliant], [9, 0, true]);
-  // Sem o alvo (dsr_ciclo = livre), continua a regra semanal: 10 no ciclo vazio.
+  // Sem o alvo (2 folgas por semana), vale a regra semanal: 10 no ciclo vazio (5 semanas tocam o ciclo).
   assert.equal(periodDsr(person, start, end, () => '', () => []).missing, 10);
 });

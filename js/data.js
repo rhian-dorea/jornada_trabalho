@@ -56,6 +56,10 @@ export const saveSchedulePattern = (ids, dias) => db.rpc('salvar_padrao_escala',
 export const vacations = () => all('ferias', 'id,funcionario_id,inicio,retorno,atualizado_em', q => q.order('inicio').order('id'));
 export const saveVacation = (employeeId, start, back) => db.rpc('salvar_ferias', { p_funcionario: employeeId, p_inicio: start, p_retorno: back }).then(check);
 export const removeVacation = id => db.rpc('remover_ferias', { p_id: id }).then(check);
+// Migração 027: regime de DSR de cada funcionário por ciclo, escolhido em "Gerar escala" ('semanal' | 'compensatorio').
+export const dsrRegimes = () => all('regime_dsr_funcionario', 'funcionario_id,ciclo_inicio,regime', q => q.order('ciclo_inicio').order('funcionario_id'));
+export const setDsrRegime = (employeeIds, cycleStart, regime) =>
+  db.rpc('definir_regime_dsr', { p_funcionarios: employeeIds, p_ciclo: cycleStart, p_regime: regime }).then(check);
 // Setor do login (perfil_equipes; RLS mostra só as linhas do próprio usuário).
 export const mySectors = async () => check(await db.from('perfil_equipes').select('equipe')).map(row => row.equipe);
 export const importRows = rows => db.rpc('importar_csv', { p_linhas: rows }).then(check);

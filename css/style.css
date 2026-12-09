@@ -1069,6 +1069,12 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 .group-modo-op > span { flex: 1; min-width: 0; text-align: left; }
 .group-modo-op b { display: block; font-size: 13px; }
 .group-modo-op small { display: block; margin-top: 2px; color: var(--mut); font-size: 12px; font-weight: 600; }
+/* Regra de DSR de cada modalidade (2 folgas por semana × regime compensatório). */
+.gen-regra { min-width: 0; margin: 14px 0 14px; padding: 0; border: 0; }
+.gen-regra legend { padding: 0; margin-bottom: 6px; color: var(--navy); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.gen-regra legend small { margin-left: 6px; color: var(--mut); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.gen-regra .group-modo { margin-bottom: 4px; }
+.gen-regra .cov-hint { margin: 0; }
 .group-grid th.who small.vazia { color: var(--warn); }
 .group-grid tr.cov td.low .cov-n { background: var(--warn-bg); color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); }
 @media (max-width: 640px) { .group-modo { grid-template-columns: 1fr; } }

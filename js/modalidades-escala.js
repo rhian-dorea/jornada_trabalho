@@ -3,12 +3,12 @@
 //  - automatica: equipe dos filtros + modelo de operação + padrão de cobertura (mínima, exata ou máxima) +
 //    distribuição das folgas;
 //  - grupo: funcionários escolhidos + desenho do revezamento (Padrão de grupo) + distribuição das folgas do grupo.
-// As duas usam as mesmas regras obrigatórias (scheduler.js: gerador, DSR exato do ciclo, conferência) e o mesmo
-// otimizador (otimizador-escala.js). Funções puras (sem DOM nem banco).
-import { buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, parseOps } from './scheduler.js?v=modalidades';
-import { getDsrPolicy, periodRanges, activeCycleTarget } from './schedule-policy.js?v=analise-ciclo';
-import { normalizarCobertura, coberturaPorDia, verificarViabilidade } from './cobertura.js?v=modalidades';
-import { otimizarEscala } from './otimizador-escala.js?v=grupo-separar';
+// As duas usam as mesmas regras obrigatórias (scheduler.js: gerador, DSR da semana ou do ciclo conforme a regra de
+// DSR escolhida, conferência) e o mesmo otimizador (otimizador-escala.js). Funções puras (sem DOM nem banco).
+import { buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, parseOps } from './scheduler.js?v=regime-dsr';
+import { getDsrPolicy, periodRanges, generationTarget } from './schedule-policy.js?v=regime-dsr';
+import { normalizarCobertura, coberturaPorDia, verificarViabilidade } from './cobertura.js?v=regime-dsr';
+import { otimizarEscala } from './otimizador-escala.js?v=regime-dsr';
 import { normalizarPadrao, analisarPadrao } from './padrao-grupo.js?v=modalidades';
 
 export const MODALIDADES = Object.freeze({ automatica: 'Escala automática', grupo: 'Padrão de grupo' });
@@ -66,7 +66,7 @@ function melhorTentativa(montar, seed, n) {
 export function gerarAutomatica({ employees, start, end, ops = '1111110', cobertura, prefs = {}, fixed = () => null, history = () => '',
   holidayOff = true, policy = getDsrPolicy(), from = '', seed = 0, tentativas = tentativasPara(employees.length) }) {
   const p = { ...PREFERENCIAS_AUTOMATICA, ...prefs }, cob = normalizarCobertura(cobertura), op = parseOps(ops);
-  const days = buildPeriodDays(start, end), target = activeCycleTarget(start, end, policy);
+  const days = buildPeriodDays(start, end), target = generationTarget(start, end, policy);
   const required = coberturaPorDia(cob, days, { ops: op, from, holidayOff });
   const feas = verificarViabilidade({ employees, days, cobertura: cob, ops: op, fixed, history, holidayOff, policy, target, from,
     consecutivas: p.consecutivas, maxSeguidas: p.maxSeguidas });
@@ -133,7 +133,7 @@ export function atribuirLinhas(padrao, employees, linhas = {}, { separar = false
 export function gerarPorGrupo({ employees, padrao, inicio = 0, linhas = {}, separar: separarPedido = false, porEquipe = false, minimo = null, start, end, prefs = {}, fixed = () => null, history = () => '',
   holidayOff = true, policy = getDsrPolicy(), from = '', seed = 0, tentativas = tentativasPara(employees.length) }) {
   const pd = normalizarPadrao(padrao), p = { ...PREFERENCIAS_GRUPO, ...prefs }, ops = '1111111';
-  const days = buildPeriodDays(start, end), target = activeCycleTarget(start, end, policy), tam = pd.semanas * 7;
+  const days = buildPeriodDays(start, end), target = generationTarget(start, end, policy), tam = pd.semanas * 7;
   // Mínimo de pessoas trabalhando: quantidade mínima por dia da semana (feriado com "folga geral" não tem pedido).
   const cob = normalizarCobertura({ modo: Array.isArray(minimo) && minimo.some(v => +v > 0) ? 'minimo' : 'off', dias: minimo || [] });
   const required = coberturaPorDia(cob, days, { ops, from, holidayOff });

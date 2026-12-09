@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=grupo-separar">
+<link rel="stylesheet" href="./css/style.css?v=regime-dsr">
 </head>
 <body>
 <header>
@@ -60,6 +60,13 @@
           <div id="gChips" class="ms-chips" aria-label="Filtros ativos" hidden></div>
           <p id="gFilterNote" class="gen-filter-note" role="status" hidden></p>
         </div>
+        <fieldset class="gen-regra" aria-describedby="gRegimeHint"><legend>Regra de DSR <small>vale para os funcionários desta modalidade</small></legend>
+          <div class="group-modo">
+            <label class="group-modo-op"><input type="radio" name="gRegime" value="semanal" checked><span><b>2 folgas por semana</b><small>Cada pessoa fecha o ciclo com 1 folga para cada sábado e cada domingo do ciclo (ex.: 4 sábados + 4 domingos = 8), com 2 folgas em cada semana de segunda a domingo.</small></span></label>
+            <label class="group-modo-op"><input type="radio" name="gRegime" value="compensatorio"><span><b>Regime compensatório</b><small>Só com convenção ou acordo coletivo. Cada pessoa fecha o ciclo com dias × 2 ÷ 7 folgas, arredondado para cima; a semana pode ter menos de 2, sem passar de 6 dias seguidos de trabalho.</small></span></label>
+          </div>
+          <p class="cov-hint" id="gRegimeHint" aria-live="polite"></p>
+        </fieldset>
         <div class="gen-steps">
           <section class="gen-step" aria-labelledby="gStep2"><h3 id="gStep2"><span class="gen-step-n">2</span> Operação</h3>
             <div class="gen-controls gen-controls-1"><div><label for="gModel">Modelo de operação</label><select id="gModel"></select></div></div>
@@ -115,12 +122,19 @@
           <div id="gpChips" class="ms-chips" aria-label="Filtros ativos do grupo" hidden></div>
           <p id="gpFilterNote" class="gen-filter-note" role="status" hidden></p>
         </div>
+        <fieldset class="gen-regra" aria-describedby="gpRegimeHint"><legend>Regra de DSR <small>vale para os funcionários desta modalidade</small></legend>
+          <div class="group-modo">
+            <label class="group-modo-op"><input type="radio" name="gpRegime" value="semanal" checked><span><b>2 folgas por semana</b><small>Cada pessoa fecha o ciclo com 1 folga para cada sábado e cada domingo do ciclo (ex.: 4 sábados + 4 domingos = 8), com 2 folgas em cada semana de segunda a domingo.</small></span></label>
+            <label class="group-modo-op"><input type="radio" name="gpRegime" value="compensatorio"><span><b>Regime compensatório</b><small>Só com convenção ou acordo coletivo. Cada pessoa fecha o ciclo com dias × 2 ÷ 7 folgas, arredondado para cima; a semana pode ter menos de 2, sem passar de 6 dias seguidos de trabalho.</small></span></label>
+          </div>
+          <p class="cov-hint" id="gpRegimeHint" aria-live="polite"></p>
+        </fieldset>
         <section class="gen-step gen-step-wide" aria-labelledby="grT"><h3 id="grT"><span class="gen-step-n">2</span> <span id="grTitle">Desenho do revezamento</span></h3>
           <div class="group-modo" role="radiogroup" aria-label="Como montar o grupo">
             <label class="group-modo-op"><input type="radio" name="gpModo" value="linha" checked><span><b>Por pessoa</b><small>Cada linha é o revezamento de uma pessoa; quem repete a linha começa depois.</small></span></label>
             <label class="group-modo-op"><input type="radio" name="gpModo" value="equipe"><span><b>Por equipe</b><small>Você escolhe quantas equipes, quem é de cada uma e os dias de trabalho da equipe.</small></span></label>
           </div>
-          <p class="hours-hint" id="grHint">Desenhe as linhas do revezamento (Pessoa 1, Pessoa 2...) e as semanas que se repetem. Ao gerar, o sistema distribui as folgas entre os funcionários do grupo seguindo o desenho e cumpre as regras obrigatórias (DSR do ciclo, 1 DSR em domingo, no máximo 6 dias seguidos, mulher sem 2 domingos seguidos, férias, feriados e o mês anterior). O que precisar mudar no desenho aparece marcado na prévia.</p>
+          <p class="hours-hint" id="grHint">Desenhe as linhas do revezamento (Pessoa 1, Pessoa 2...) e as semanas que se repetem. Ao gerar, o sistema distribui as folgas entre os funcionários do grupo seguindo o desenho e cumpre as regras obrigatórias (DSR da semana ou do ciclo, conforme a regra de DSR, 1 DSR em domingo, no máximo 6 dias seguidos, mulher sem 2 domingos seguidos, férias, feriados e o mês anterior). O que precisar mudar no desenho aparece marcado na prévia.</p>
           <div class="group-saved"><div><label for="grSaved">Desenho</label><select id="grSaved"></select></div><div><label for="grName">Nome do desenho</label><input id="grName" maxlength="60" placeholder="Ex.: Plantão fim de semana" autocomplete="off"></div><button type="button" id="grSave">Salvar desenho</button><button type="button" id="grDelete" class="danger-text" hidden>Excluir</button></div>
           <div class="group-size"><div><label for="grPeople" id="grPeopleLabel">Linhas (pessoas) no desenho</label><select id="grPeople"></select></div><div><label for="grWeeks">Semanas que se repetem</label><select id="grWeeks"></select></div><div><label for="grStart">No 1º dia do ciclo, usar a</label><select id="grStart"></select></div><div class="group-tools"><button type="button" id="grAllWeek">Todos Seg–Sex</button><button type="button" id="grStagger" title="A Pessoa 1 fica como está; as outras recebem o mesmo desenho com as folgas deslocadas na semana">Escalonar folgas</button></div></div>
           <div id="grGrid" class="group-grid" role="group" aria-label="Dias de trabalho de cada linha do desenho"></div>
@@ -251,6 +265,6 @@
 <div class="ov" id="ovLogin"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div class="login-actions"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div class="login-actions"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script type="module" src="./js/app.js?v=grupo-separar"></script>
+<script type="module" src="./js/app.js?v=regime-dsr"></script>
 </body>
 </html>
