@@ -96,3 +96,12 @@ test('Gerar escala: Padrão de grupo é uma modalidade própria (aba), não mais
   for (const id of ['gTabGroup', 'gPanelGroup', 'grPeople', 'grWeeks', 'grStart', 'grGrid', 'grPick', 'grSaved', 'gpGenerate', 'gpPublish', 'gpGrid']) assert.match(html, new RegExp(`id="${id}"`));
   assert.doesNotMatch(html, /id="(ovGroup|gGroup|grApply)"/);
 });
+
+test('Padrão de grupo: desenho com várias semanas rola dentro do quadro, sem alargar a página', () => {
+  const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  // Item de grade com min-width automático cresce com a tabela e empurra o site inteiro.
+  assert.match(css, /#generatorPage > \*, \.gen-mode > \.gen-panel, \.gen-step-wide \{ min-width: 0; \}/);
+  assert.match(css, /\.group-grid \{ overflow-x: auto;/);
+  // A regra geral das tabelas (colunas de 122px) não vale no editor do desenho.
+  assert.match(css, /\.group-grid th, \.group-grid td \{ position: static; min-width: 0;/);
+});

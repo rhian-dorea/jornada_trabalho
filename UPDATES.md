@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-09 — Padrão de grupo: desenho com várias semanas sem alargar a página
+
+- Ao escolher mais de 1 semana em "Semanas que se repetem", a tabela do desenho alargava o site inteiro e aparecia a barra de rolagem da página. Agora o quadro do desenho tem largura fixa: até 4 semanas cabem inteiras numa tela de computador, e com mais semanas (ou no celular) só o desenho rola para o lado, com a coluna "Linha" parada.
+- As células do desenho deixaram de herdar a largura das colunas da página Escalas. Sem migração nova.
+
 ## 2026-12-09 — Gerar escala: modalidades separadas, 1 DSR em domingo e ajuste automático
 
 - **Nova regra obrigatória:** todo funcionário tem pelo menos 1 DSR num domingo em cada ciclo. Faz parte dos DSR do ciclo, feriado não conta, e vale para as duas modalidades e para a conferência de qualquer escala.
