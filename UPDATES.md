@@ -1,5 +1,14 @@
 # Atualizações
 
+## 2026-12-09 — Gerar escala: padrão de cobertura, distribuição das folgas e viabilidade
+
+- A tela foi organizada em 4 seções: **1** quem entra na escala (filtros; escolher funcionário um a um continua opcional), **2** período e operação, **3** padrão de cobertura e **4** distribuição das folgas.
+- **Padrão de cobertura:** pessoas trabalhando em cada dia da semana, como **quantidade mínima** ou **quantidade exata**. Há um campo para os dias úteis de uma vez. Os padrões podem ser salvos com nome neste navegador. Substitui o antigo "Mínimo de pessoas por dia".
+- **Distribuição das folgas:** folgas em dias seguidos (preferir juntas, tanto faz ou não permitir), máximo de folgas seguidas, prioridade de folga no sábado e/ou domingo, folgas espalhadas pelo ciclo, sábados e domingos equilibrados entre os funcionários, dias de folga alternados e preservar as folgas já gravadas no período. Substitui o antigo "Preferir as 2 folgas juntas".
+- **Viabilidade antes de gerar:** dias sem gente suficiente (inclusive por férias), falta ou sobra de dias de trabalho no período e na semana, domingos das mulheres, pedido em dia sem operação e folgas seguidas forçadas. Cada conflito vem com sugestão. As regras obrigatórias nunca são afrouxadas: a prévia mostra a melhor escala possível e marca o que ficou fora.
+- **Prévia:** pedido × alcançado em cada dia, linha "De folga no dia", coluna "Sáb · Dom" por pessoa, resumo de cobertura e preferências não atendidas na conferência. Botões **Gerar outra opção** e **Confirmar e publicar** (avisa os dias fora do padrão antes de gravar).
+- Novos módulos `cobertura.js`, `otimizador-escala.js` e `padroes-salvos.js`, com 19 testes, incluindo casos impossíveis. Sem migração nova.
+
 ## 2026-12-08 — Escalas: janela de lançamento do dia redesenhada
 
 - A troca direta por clique na célula foi desfeita: o clique volta a abrir a janela do dia.

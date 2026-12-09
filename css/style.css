@@ -1218,3 +1218,50 @@ td.v { cursor: not-allowed; }
 [data-theme="dark"] #ovDay.single-employee .seg-opt.seg-t.on { background-color: var(--tb); }
 [data-theme="dark"] #ovDay.single-employee .seg-opt.seg-d.on { background-color: var(--fb); }
 [data-theme="dark"] .seg-opt.seg-t.on i, [data-theme="dark"] .seg-opt.seg-d.on i { color: #11263a; }
+
+/* Gerar escala: seções numeradas (período, padrão de cobertura, distribuição das folgas), viabilidade e prévia. */
+.gen-step-n { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--navy2); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0; vertical-align: 1px; }
+.gen-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.gen-step { min-width: 0; padding: 14px; border: 1px solid var(--bd); border-radius: 14px; background: var(--card); }
+.gen-step h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0 0 12px; color: var(--navy); font-size: 14px; font-weight: 800; }
+.gen-step h3 small { flex-basis: 100%; margin: 3px 0 0 26px; color: var(--mut); font-size: 11.5px; font-weight: 600; }
+.gen-step label { margin-top: 0; }
+.gen-step .gen-controls { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.gen-step .gen-ops { margin-top: 12px; }
+.cov-controls, .pref-controls { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; }
+.pref-controls { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.pref-controls > div:last-child { grid-column: 1 / -1; }
+.cov-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.cov-day { display: grid; gap: 4px; margin: 0; text-align: center; }
+.cov-day span { color: var(--mut); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.cov-day input { min-width: 0; padding: 8px 2px; text-align: center; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cov-day input { -moz-appearance: textfield; appearance: textfield; }
+.cov-day input::-webkit-inner-spin-button, .cov-day input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.cov-day.no-op span { color: var(--dg); text-decoration: line-through; }
+.cov-day.no-op input { border-style: dashed; }
+#gCovPanel.off .cov-days { opacity: .5; }
+.cov-hint { margin: 10px 0 0; color: var(--mut); font-size: 12px; line-height: 1.45; }
+.cov-saved { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; align-items: end; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--bd); }
+.cov-saved button { justify-self: start; }
+.danger-link { border-color: transparent; background: transparent; color: var(--dg); }
+.danger-link:hover { border-color: var(--dg); background: var(--dgb); }
+.pref-checks { display: grid; gap: 8px; }
+.gen-feas:empty { display: none; }
+.gen-feas { display: grid; gap: 8px; margin-top: 14px; }
+.feas { padding: 12px 14px; border: 1px solid var(--bd); border-radius: 12px; font-size: 13px; line-height: 1.45; }
+.feas p { margin: 4px 0 8px; color: inherit; font-size: 12.5px; }
+.feas ul { display: grid; gap: 7px; margin: 0; padding-left: 18px; }
+.feas li small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; }
+.feas.ok { border-color: color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 9%, var(--card)); color: var(--ok); }
+.feas.bad { border-color: color-mix(in srgb, var(--dg) 30%, transparent); border-left: 5px solid var(--dg); background: var(--dgb); color: var(--dg); }
+.feas.info { background: var(--soft); color: var(--mut); }
+.gen-grid .cov-req { display: block; margin-top: 2px; color: var(--mut); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gen-grid .cov-req.falta { color: var(--dg); }
+.gen-grid .cov-req.sobra { color: var(--warn); }
+.gen-grid tr.cov td.over .cov-n { background: var(--warn-bg); color: var(--warn); }
+.gen-grid tfoot th, .gen-grid tfoot td { border-top: 2px solid var(--bd); background: var(--soft); color: var(--mut); font-weight: 800; font-variant-numeric: tabular-nums; }
+.gen-grid tfoot .nm { position: sticky; left: 0; z-index: 1; background: var(--soft); }
+.gen-grid td.fds { min-width: 46px; color: var(--mut); }
+@media (max-width: 1250px) { .gen-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gen-steps > .gen-step:first-child { grid-column: 1 / -1; } .gen-steps > .gen-step:first-child .gen-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .gen-steps { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .gen-steps > .gen-step:first-child .gen-controls, .cov-controls, .pref-controls, .cov-saved { grid-template-columns: 1fr; } .cov-days { gap: 4px; } .cov-day input { font-size: 14px; } }

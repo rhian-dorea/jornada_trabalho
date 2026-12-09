@@ -53,8 +53,19 @@ function combos(list, size) {
   return out;
 }
 
+// Sorteio reproduzível (mulberry32): a mesma semente gera a mesma escala; "Gerar outra opção" muda a semente.
+export function seededRandom(seed = 1) {
+  let a = (seed >>> 0) || 1;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+export function shuffled(list, seed) {
+  const out = list.slice(), rnd = seededRandom(seed);
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+
 // Estado anterior à grade: dias seguidos de trabalho e domingos seguidos trabalhados.
-function seed(id, start, history) {
+export function seed(id, start, history) {
   let run = 0, sundays = 0;
   while (run < 7 && history(id, addDays(start, -(run + 1))) === 'T') run++;
   while (sundays < 8 && history(id, addDays(start, -1 - 7 * sundays)) === 'T') sundays++;
@@ -65,9 +76,13 @@ function seed(id, start, history) {
  * Gera a escala de um mês.
  * employees: [{id, sexo|sex}] · ops: '1111110' ou array · fixed(id, key) → 'T'|'F'|'H'|null
  * history(id, date) → 'T'|'F'|'H'|'' para datas anteriores à grade.
+ * required: pessoas pedidas em cada dia da grade (padrão de cobertura, cobertura.js) ou null.
+ * consecutivas: 'juntas' (preferir as 2 folgas juntas), 'indiferente' ou 'proibir' (evitar DSR em dias seguidos).
+ * seed: muda a ordem das pessoas e o desempate (0 = escala de sempre; "Gerar outra opção" usa 1, 2, 3...).
  */
 export function generateSchedule(options) {
-  const { employees, ops = '1111110', preferTogether = true, holidayOff = true, minPerDay = 0,
+  const { employees, ops = '1111110', preferTogether = true, holidayOff = true, minPerDay = 0, required = null,
+    consecutivas = preferTogether ? 'juntas' : 'indiferente', seed: semente = 0,
     fixed = () => null, history = () => '', policy = getDsrPolicy() } = options;
   const { start, end } = rangeOf(options);
   const days = buildPeriodDays(start, end), op = parseOps(ops), sundayLimit = policy.comercio ? 3 : 4;
@@ -86,8 +101,11 @@ export function generateSchedule(options) {
     const restFixed = (pi, i) => fx[pi][i] === 'F' || fx[pi][i] === 'H' || fx[pi][i] === 'V' || (fx[pi][i] === null && fixH[pi][i]);
     // Carga = pessoas sem trabalhar no dia; começa pelas folgas já fixadas.
     const load = wk.map((_, i) => employees.filter((_, pi) => restFixed(pi, i)).length);
-    employees.forEach((e, pi) => {
-      const s = state[pi], fem = (e.sexo ?? e.sex) === 'F';
+    const order = semente ? shuffled(employees.map((_, pi) => pi), semente + w) : employees.map((_, pi) => pi);
+    order.forEach(pi => {
+      const e = employees[pi], s = state[pi], fem = (e.sexo ?? e.sex) === 'F';
+      // Folga no dia anterior à semana (para não emendar DSR quando as folgas seguidas não são permitidas).
+      const prevOff = (w ? codes[pi][w * 7 - 1] : history(e.id, addDays(wk[0].date, -1))) === 'F';
       const nonOp = wk.filter((d, i) => !op[i] && !fixH[pi][i]).length;
       // Semana com férias: sem mínimo de DSR (os dias livres dela continuam com a distribuição normal de trabalho).
       const R = fx[pi].includes('V') ? 0 : allOld ? Math.min(2, Math.max(1, nonOp)) : 2;
@@ -115,9 +133,13 @@ export function generateSchedule(options) {
         for (const i of c) {
           score += op[i] ? load[i] * 10 : -1000;
           if (minPerDay > 0 && op[i] && employees.length - (load[i] + 1) < minPerDay) score += 300;
-          score += ((i + pi + w * 3) % 7) * 0.1;
+          score += ((i + pi + w * 3 + semente) % 7) * 0.1;
+          // Padrão de cobertura: folga no dia em que sobra mais gente além do pedido; abaixo do pedido pesa muito.
+          const r = required?.[w * 7 + i];
+          if (r != null && op[i]) { const after = employees.length - load[i] - 1; score += r * 10 + (after < r ? 300 * (r - after) : 0); }
         }
-        if (c.length === 2 && preferTogether && c[1] - c[0] !== 1) score += 15;
+        if (consecutivas === 'proibir') { if (c.some((x, k) => k && x - c[k - 1] === 1) || (c.includes(0) && prevOff)) score += 500; }
+        else if (c.length === 2 && consecutivas === 'juntas' && c[1] - c[0] !== 1) score += 15;
         if (c.length > need) score += 40;
         if (!fem && c.includes(6) && op[6]) score -= s.gap * 4;
         if (longest <= 6) { if (score < bestScore) { bestScore = score; best = c; } }
@@ -139,7 +161,7 @@ export function generateSchedule(options) {
       if (isWork(sunday)) { s.gap++; s.lastW = true; } else { s.gap = 0; s.lastW = false; }
     });
   }
-  return { employees, days, codes, ops: op, holidayOff, minPerDay, start, end };
+  return { employees, days, codes, ops: op, holidayOff, minPerDay, start, end, seed: semente };
 }
 
 // Acrescenta folgas até cumprir metas por período (ex.: meta da empresa 5 DSR de 16 a 31/12),

@@ -2,14 +2,17 @@
 import { journeys, saveScheduleBatch, importEmployees, mySectors } from './data.js?v=ferias';
 import { deFerias } from './ferias.js?v=ferias';
 import { MODELS, parseOps, buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule,
-  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ferias';
+  toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=cobertura';
+import { DIAS_SEMANA, MODOS_COBERTURA, PRIORIDADES, CONSECUTIVAS, normalizarCobertura, aplicarDiasUteis, coberturaPorDia, verificarViabilidade,
+  conferirCobertura, conferirPreferencias, resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from './cobertura.js?v=cobertura';
+import { otimizarEscala } from './otimizador-escala.js?v=cobertura';
 import { getDsrPolicy, periodRanges, cycleFor, activeCycleTarget, CHANGE_DATE } from './schedule-policy.js?v=analise-ciclo';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, SEM } from './filtros-funcionarios.js?v=filtro-multi';
 import { GRUPO_LIMITES, DIAS, novoPadrao, redimensionar, alternarDia, escalonar, analisarPadrao, nomeDia, validarEscolha,
-  ajustesDoPadrao, lerPadroes, salvarPadrao, excluirPadrao } from './padrao-grupo.js?v=padrao-grupo';
+  ajustesDoPadrao, lerPadroes, salvarPadrao, excluirPadrao } from './padrao-grupo.js?v=cobertura';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,7 +24,7 @@ const REC = { trabalho: 'T', folga: 'F', feriado: 'H' };
 
 export function initGenerator(ctx) {
   // ctx: { state(): {emps, role, schedule}, refresh(), toast(msg, ok), explain(error) }
-  const G = { man: new Map(), rec: {}, variants: [], active: 0, ops: parseOps('1111110'), roster: null, busy: false };
+  const G = { man: new Map(), rec: {}, variants: [], active: 0, ops: parseOps('1111110'), roster: null, busy: false, seed: 0 };
 
   $('#gModel').innerHTML = MODELS.map(m => `<option value="${m.value}">${esc(m.label)}</option>`).join('') + '<option value="custom">Personalizado (marque os dias)</option>';
   $('#gModel').value = '1111110';
@@ -51,11 +54,43 @@ export function initGenerator(ctx) {
     Object.assign($('#gFrom'), { min: first, max: last, value: today > first ? (today > last ? last : today) : first });
   }
   const publishFrom = () => $('#gFrom').value || '';
-  drawOps(); fillCycles(); resetFrom();
 
   function drawOps() {
     $('#gOpsBox').innerHTML = DWN.map((d, i) => `<label class="gen-check"><input type="checkbox" data-op="${i}"${G.ops[i] ? ' checked' : ''}> ${d}</label>`).join('');
+    drawCoverage();
   }
+
+  // Padrão de cobertura (cobertura.js): modo e pessoas por dia da semana; dias sem operação ficam marcados.
+  $('#gCovMode').innerHTML = Object.entries(MODOS_COBERTURA).map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
+  $('#gConsec').innerHTML = Object.entries(CONSECUTIVAS).map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
+  $('#gPrio').innerHTML = Object.entries(PRIORIDADES).map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
+  function drawCoverage(cob = readCoverage()) {
+    const off = cob.modo === 'off';
+    $('#gCovDays').innerHTML = DIAS_SEMANA.map((d, i) => `<label class="cov-day${G.ops[i] ? '' : ' no-op'}"${G.ops[i] ? '' : ' title="Dia fora dos dias de operação"'}><span>${d}</span>`
+      + `<input type="number" min="0" max="500" inputmode="numeric" data-cov="${i}" value="${cob.dias[i]}"${off ? ' disabled' : ''} aria-label="Pessoas trabalhando ${esc(d)}"></label>`).join('');
+    $('#gCovWeek').disabled = off;
+    $('#gCovPanel').classList.toggle('off', off);
+    $('#gCovHint').textContent = off ? 'Sem padrão: o gerador só segue as regras de jornada e descanso e espalha as folgas.'
+      : cob.modo === 'exato' ? 'Exata: o gerador busca exatamente essa quantidade trabalhando em cada dia (nem menos, nem mais).'
+      : 'Mínima: o gerador garante pelo menos essa quantidade trabalhando em cada dia; o que sobrar é espalhado.';
+  }
+  function readCoverage() {
+    const inputs = [...document.querySelectorAll('#gCovDays input')];
+    return normalizarCobertura({ nome: $('#gCovName').value, modo: $('#gCovMode').value, dias: inputs.length ? inputs.map(x => x.value) : G.covDias });
+  }
+  function fillSavedCoverage(selected = $('#gCovSaved').value) {
+    const list = lerCoberturas();
+    $('#gCovSaved').innerHTML = '<option value="">Novo padrão</option>' + list.map(p => `<option value="${esc(p.nome)}">${esc(p.nome)} · ${esc(MODOS_COBERTURA[p.modo])} · ${p.dias.join('/')}</option>`).join('');
+    $('#gCovSaved').value = list.some(p => p.nome === selected) ? selected : '';
+    $('#gCovDelete').hidden = !$('#gCovSaved').value;
+  }
+  // Preferências de distribuição das folgas.
+  const readPrefs = () => ({
+    consecutivas: $('#gConsec').value, maxSeguidas: Math.max(0, Math.min(7, Math.trunc(+$('#gMaxRun').value) || 0)), prioridade: $('#gPrio').value,
+    equilibrarDias: $('#gBalDays').checked, equilibrarFds: $('#gBalWeekend').checked, alternar: $('#gAlternate').checked, preservar: $('#gPreserve').checked
+  });
+  G.covDias = [0, 0, 0, 0, 0, 0, 0];
+  drawOps(); fillCycles(); resetFrom(); fillSavedCoverage();
   const message = (text, error = false) => { $('#gMsg').textContent = text; $('#gMsg').classList.toggle('error', error); };
   // Aviso logo acima da grade, perto de onde a troca é feita: 'erro' (ajuste bloqueado) ou 'aviso' (6 dias seguidos).
   const notice = (text = '', level = 'aviso') => {
@@ -99,20 +134,26 @@ export function initGenerator(ctx) {
   }
 
   // Dias fora do mês e dias anteriores a "publicar a partir de" usam o que já está gravado, se houver.
-  const fixed = days => {
+  // "Preservar folgas já gravadas": DSR e feriado já lançados no período ficam como estão (não viram trabalho).
+  const fixed = (days, preservar = false) => {
     const from = publishFrom(), kept = new Set(days.filter(d => !d.inPeriod || d.key < from).map(d => d.key));
+    const saved = (id, key) => { const r = G.rec[id]?.[key]; return preservar && (r === 'F' || r === 'H') ? r : null; };
     // Férias vêm antes de tudo: o dia fica 'V' (não vira trabalho nem DSR e não é publicado).
-    return (id, key) => deFerias(id, key) ? 'V' : G.man.get(`${id}|${key}`) || (kept.has(key) ? G.rec[id]?.[key] || null : null);
+    return (id, key) => deFerias(id, key) ? 'V' : G.man.get(`${id}|${key}`) || (kept.has(key) ? G.rec[id]?.[key] || null : saved(id, key));
   };
   const history = (id, date) => G.rec[id]?.[dateKey(date)] || '';
 
-  async function generate() {
+  // outra = true: "Gerar outra opção" (outra semente: muda a ordem e o desempate, mantendo as regras).
+  async function generate({ outra = false } = {}) {
     if (G.busy) return;
     const cycle = currentCycle();
     if (!cycle) { message('Escolha o ciclo.', true); return; }
     const employees = teamEmployees();
     if (!employees.length) { message('Nenhum funcionário ativo com esses filtros.', true); renderEmpty(); return; }
+    if (outra) G.seed++;
     G.busy = true; message('Gerando…');
+    // Deixa a mensagem aparecer antes do cálculo (equipes grandes levam 1 a 2 segundos).
+    await new Promise(r => setTimeout(r, 0));
     try {
       const days = buildPeriodDays(cycle.start, cycle.end);
       const first = days[0].date;
@@ -120,30 +161,39 @@ export function initGenerator(ctx) {
       const rows = await journeys(dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() - 35)), days.at(-1).key);
       G.rec = {};
       for (const r of rows) (G.rec[r.funcionario_id] ??= {})[r.data] = REC[r.situacao] || '';
-      const opts = { employees, start: cycle.start, end: cycle.end, ops: G.ops, preferTogether: $('#gTogether').checked,
-        holidayOff: $('#gHoliday').checked, minPerDay: Number($('#gMin').value) || 0, fixed: fixed(days), history };
+      const cob = readCoverage(), prefs = readPrefs(), from = publishFrom(), holidayOff = $('#gHoliday').checked;
+      const required = coberturaPorDia(cob, days, { ops: G.ops, from, holidayOff });
+      const opts = { employees, start: cycle.start, end: cycle.end, ops: G.ops, consecutivas: prefs.consecutivas, required, seed: G.seed,
+        holidayOff, minPerDay: 0, fixed: fixed(days, prefs.preservar), history };
       const p = getDsrPolicy();
       // DSR exato no ciclo (padrão): cada pessoa fecha com ⌈dias × 2 ÷ 7⌉, movendo folgas nas semanas de borda.
       const target = activeCycleTarget(cycle.start, cycle.end, p);
       const fit = (r, protect = []) => target ? fitCycleTarget(r, target, { fixed: opts.fixed, history, protect }) : r;
-      G.target = target;
+      // Viabilidade antes de gerar: o que não couber é informado e marcado; as regras obrigatórias não são afrouxadas.
+      G.feas = verificarViabilidade({ employees, days, cobertura: cob, ops: G.ops, fixed: opts.fixed, history, holidayOff, policy: p, target, from,
+        consecutivas: prefs.consecutivas, maxSeguidas: prefs.maxSeguidas });
+      // Otimização: troca DSR e trabalho de cada pessoa para atender a cobertura e as preferências (mesmo número de DSR).
+      const enforced = periodRanges(cycle.start, cycle.end, 'enforced', p);
+      const tune = (r, protect = []) => otimizarEscala(r, { required, modo: cob.modo, fixed: opts.fixed, history, policy: p, from,
+        protect: [...enforced, ...protect], seed: G.seed, ...prefs });
+      G.target = target; G.cov = cob; G.prefs = prefs; G.required = required;
       // Meta da empresa de dez/2026 (5 DSR em 16–31/12): só aparece no ciclo que a contém inteira.
       const goals = periodRanges(cycle.start, cycle.end, 'company').filter(r => r.from.getFullYear() === 2026 && r.from.getMonth() === 11 && r.from.getDate() === 16);
       // Abas "Só a lei" × "Meta da empresa" só quando a meta de dezembro está ligada (aviso ou obrigatória).
       // Com meta_dez_2026 = off, aparece uma escala só: a da lei (2 DSR por semana e o alvo do ciclo).
       if (goals.length && p.regime === 'semanal' && p.metaDez !== 'off') {
-        const law = fit({ ...generateSchedule(opts), added: 0 }), meta = fit(applyPeriodGoal(law, goals, opts.fixed), goals);
+        const law = tune(fit({ ...generateSchedule(opts), added: 0 })), meta = tune(fit(applyPeriodGoal(law, goals, opts.fixed), goals), goals);
         G.variants = [{ name: 'Só a lei (4 DSR em 16–31)', short: 'so-a-lei', result: law },
           { name: 'Meta da empresa (5 DSR em 16–31)', short: 'meta-empresa', result: meta }];
         if (G.active > 1 || !G.variants[G.active] || !G.compared) G.active = p.metaDez === 'obrigatoria' ? 1 : 0;
         G.compared = true;
       } else {
-        G.variants = [{ name: 'Escala', short: 'escala', result: fit(buildSchedule(opts)) }];
+        G.variants = [{ name: 'Escala', short: 'escala', result: tune(fit(buildSchedule(opts))) }];
         G.active = 0; G.compared = false;
       }
       G.opts = opts;
       render();
-      message('');
+      message(G.seed ? `Opção ${G.seed + 1} gerada.` : '');
     } catch (error) { message(ctx.explain(error), true); }
     finally { G.busy = false; }
   }
@@ -153,15 +203,37 @@ export function initGenerator(ctx) {
   }
 
   function renderEmpty() {
-    G.variants = []; notice();
-    for (const id of ['#gGrid', '#gSummary', '#gCompare', '#gAlerts']) $(id).innerHTML = '';
-    $('#gVariants').hidden = true; $('#gExport').disabled = true; $('#gPublish').disabled = true;
+    G.variants = []; G.feas = null; notice();
+    for (const id of ['#gGrid', '#gSummary', '#gCompare', '#gAlerts', '#gFeas']) $(id).innerHTML = '';
+    $('#gVariants').hidden = true; $('#gExport').disabled = true; $('#gPublish').disabled = true; $('#gAgain').disabled = true;
+  }
+
+  // Painel de viabilidade (antes da prévia): conflitos, dias sem gente suficiente e sugestões de ajuste.
+  function renderFeas() {
+    const f = G.feas, box = $('#gFeas');
+    if (!f) { box.innerHTML = ''; return; }
+    const impossiveis = f.conflitos.filter(x => x.nivel === 'impossivel'), infos = f.conflitos.filter(x => x.nivel !== 'impossivel');
+    if (!f.conflitos.length) {
+      box.innerHTML = G.cov?.modo !== 'off' ? `<div class="feas ok" role="status"><b>Padrão viável.</b> A equipe tem ${f.capacidade} dias de trabalho no período para ${f.demanda} pedidos no padrão (${esc(MODOS_COBERTURA[G.cov.modo].toLowerCase())}).</div>` : '';
+      return;
+    }
+    const item = x => `<li><span>${esc(x.texto)}</span>${x.sugestao ? `<small>Sugestão: ${esc(x.sugestao)}</small>` : ''}</li>`;
+    box.innerHTML = (impossiveis.length ? `<div class="feas bad" role="alert"><b>Não dá para atender tudo o que foi pedido sem quebrar as regras obrigatórias.</b>`
+      + `<p>A prévia abaixo é a melhor escala possível dentro das regras; o que ficou fora do pedido está marcado nela e na conferência. Nenhuma regra obrigatória foi afrouxada.</p><ul>${impossiveis.map(item).join('')}</ul></div>` : '')
+      + (infos.length ? `<div class="feas info"><ul>${infos.map(item).join('')}</ul></div>` : '');
   }
 
   function render() {
     const variant = G.variants[G.active];
     if (!variant) { renderEmpty(); return; }
     const { result } = variant, v = check(result), { days, codes, employees } = result;
+    renderFeas();
+    $('#gAgain').disabled = false;
+    // Cobertura alcançada × pedida e preferências de folga não atendidas (não conformidades).
+    const cov = conferirCobertura(result, G.required, G.cov?.modo), folgas = resumoFolgas(result, publishFrom());
+    const prefIssues = conferirPreferencias(result, { ...G.prefs, from: publishFrom(), history, fixed: G.opts?.fixed });
+    const prefCount = prefIssues.reduce((n, list) => n + list.length, 0);
+    G.nonConform = { cobertura: cov ? cov.falta.length + cov.sobra.length : 0, preferencias: prefCount };
     $('#gVariants').hidden = G.variants.length < 2;
     $('#gVariants').innerHTML = G.variants.map((x, i) => {
       const errors = check(x.result).errors;
@@ -180,7 +252,9 @@ export function initGenerator(ctx) {
       + `<span class="pill ${withErr ? 'bad' : 'ok'}"><b>${withErr}</b> com erro</span>`
       + `<span class="pill ${withWarn ? 'warn' : ''}"><b>${withWarn}</b> só com aviso</span>`
       + (zeroDays.length ? `<span class="pill bad" title="${esc(zeroDays.map(i => ddmm(days[i].date)).join(', '))}"><b>${zeroDays.length}</b> ${zeroDays.length === 1 ? 'dia' : 'dias'} sem ninguém trabalhando</span>` : '')
-      + `<span class="pill ${v.lowDays.some(Boolean) ? 'warn' : 'ok'}"><b>${v.lowDays.filter(Boolean).length}</b> dias abaixo do mínimo</span>`
+      + (cov ? `<span class="pill ${cov.falta.length || cov.sobra.length ? 'bad' : 'ok'}" title="${esc(cov.falta.length ? cov.falta.length + ' dia(s) abaixo do pedido' : '')}${esc(cov.sobra.length ? (cov.falta.length ? ' · ' : '') + cov.sobra.length + ' dia(s) acima do pedido' : '')}"><b>Cobertura ${cov.modo === 'exato' ? 'exata' : 'mínima'}:</b> ${cov.atendidos} de ${cov.total} dias atendidos</span>` : '')
+      + (prefCount ? `<span class="pill warn"><b>${prefCount}</b> preferência(s) de folga não atendida(s)</span>` : '')
+      + (G.seed ? `<span class="pill"><b>Opção ${G.seed + 1}</b></span>` : '')
       + `<span class="pill ${G.target ? 'ok' : ''}" title="Fórmula da Portaria MTE 2.041/2026, art. 4º, § 4º, aplicada aos dias do ciclo. ${G.target ? 'Configurado como alvo exato do ciclo (política da empresa).' : 'Só referência: sem acordo coletivo vale 2 DSR em cada semana.'}"><b>Fórmula:</b> ${cycleDays} dias × 2 ÷ 7 = ${br(formula)} → <b>${Math.ceil(formula)}</b> DSR ${G.target ? '(alvo do ciclo, cada pessoa)' : '(referência)'}</span>`
       + `<span class="pill" title="Média do que o gerador distribuiu: total de DSR no ciclo dividido pelo número de pessoas. Varia por pessoa (8, 9 ou 10) conforme a última semana do ciclo cai dentro ou fora dele."><b>Média distribuída:</b> ${br(avg, 1)} DSR por pessoa (${totalDsr} DSR ÷ ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'})</span>`
       + (G.man.size ? `<span class="pill"><b>${G.man.size}</b> ajustes manuais</span>` : '');
@@ -190,15 +264,20 @@ export function initGenerator(ctx) {
     // "Trabalhando no dia" fica no topo, logo abaixo dos dias, e acompanha a rolagem da grade.
     // Conta só quem está na grade (os filtros escolhidos), como antes; cada número vai num selo para não
     // se misturar com a data do cabeçalho (ex.: dia 16 com 5 pessoas não pode parecer "165").
-    const cov = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia<small>de ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'} na grade</small></th><td></td>${v.coverage.map((n, i) => {
+    const covRow = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia<small>de ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'} na grade</small></th><td></td>${v.coverage.map((n, i) => {
       if (!days[i].inPeriod) return '';
-      const tip = ddmm(days[i].date) + ': ' + (n === 0 ? 'ninguém trabalhando neste dia' : n + ' de ' + employees.length + ' trabalhando') + (days[i].holiday ? ' (feriado: ' + days[i].holiday.nome + ')' : '') + (v.lowDays[i] ? ' · abaixo do mínimo de pessoas' : '');
-      return `<td class="${n === 0 ? 'zero' : v.lowDays[i] ? 'low' : ''}" title="${esc(tip)}"><b class="cov-n">${n === 0 ? '<span aria-hidden="true">⚠ </span>0' : n}</b></td>`;
-    }).join('')}<td></td><td></td></tr>`;
-    const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inPeriod ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo (informativo: a regra é 2 por semana)">DSR ciclo</th><th scope="col">Alertas</th></tr>`;
+      const c = cov?.porIndice.get(i), status = c?.status || '';
+      const tip = ddmm(days[i].date) + ': ' + (n === 0 ? 'ninguém trabalhando neste dia' : n + ' de ' + employees.length + ' trabalhando') + (days[i].holiday ? ' (feriado: ' + days[i].holiday.nome + ')' : '')
+        + (c ? ` · pedido: ${cov.modo === 'exato' ? 'exatamente' : 'pelo menos'} ${c.pedido}${status === 'falta' ? ` (faltam ${c.pedido - n})` : status === 'sobra' ? ` (sobram ${n - c.pedido})` : ' (atendido)'}` : '');
+      return `<td class="${n === 0 ? 'zero' : status === 'falta' ? 'low' : status === 'sobra' ? 'over' : ''}" title="${esc(tip)}"><b class="cov-n">${n === 0 ? '<span aria-hidden="true">⚠ </span>0' : n}</b>${c ? `<small class="cov-req ${status}">${cov.modo === 'exato' ? '=' : '≥'}${c.pedido}</small>` : ''}</td>`;
+    }).join('')}<td></td><td></td><td></td></tr>`;
+    // Rodapé: de folga em cada dia (DSR e feriado), para comparar com quem trabalha.
+    const offRow = `<tr class="off-row"><th scope="row" class="nm">De folga no dia<small>DSR e feriado</small></th><td></td>${days.map((d, i) => !d.inPeriod ? ''
+      : `<td>${codes.reduce((sum, row) => sum + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
+    const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.inPeriod ? '' : 'out '}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo (informativo: a regra é 2 por semana)">DSR ciclo</th><th scope="col" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb · Dom</th><th scope="col">Alertas</th></tr>`;
     const from = publishFrom();
     const body = employees.map((e, pi) => {
-      const list = v.issues[pi], errors = list.filter(x => x.level === 'erro').length;
+      const list = v.issues[pi].concat(prefIssues[pi]), errors = list.filter(x => x.level === 'erro').length;
       const cells = codes[pi].map((c, i) => {
         if (!days[i].inPeriod) return '';
         const d = days[i], man = G.man.has(`${e.id}|${d.key}`), editable = d.inPeriod && d.key >= from && c !== 'V', h = holidayFor(d.date, e.municipio);
@@ -207,12 +286,14 @@ export function initGenerator(ctx) {
       const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
       // Linha de uma altura só: nome e detalhes na mesma linha (cortados com …); o texto inteiro aparece no mouse.
       const info = [e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ');
-      return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+      return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx">${e.sexo}</td>${cells}<td class="num">${v.dsrCount[pi]}</td><td class="num fds" title="${folgas[pi].sabados} sábado(s) e ${folgas[pi].domingos} domingo(s) de folga">${folgas[pi].sabados} · ${folgas[pi].domingos}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
     }).join('');
-    $('#gGrid').innerHTML = `<table><thead>${head}${cov}</thead><tbody>${body}</tbody></table>`;
+    $('#gGrid').innerHTML = `<table><thead>${head}${covRow}</thead><tbody>${body}</tbody><tfoot>${offRow}</tfoot></table>`;
+    const covLines = cov ? cov.dias.filter(x => x.status !== 'ok').map(x => `<li class="${x.status === 'falta' ? 'erro' : 'aviso'}"><b>${ddmm(x.date)} (${DWN[x.dow]})</b>: ${x.trabalhando} trabalhando; o padrão pede ${cov.modo === 'exato' ? 'exatamente' : 'pelo menos'} ${x.pedido} (${x.status === 'falta' ? 'faltam ' + (x.pedido - x.trabalhando) : 'sobram ' + (x.trabalhando - x.pedido)}).</li>`) : [];
     const lines = zeroDays.map(i => `<li class="erro"><b>${ddmm(days[i].date)} (${DWN[days[i].dow]})</b>: ninguém trabalhando neste dia.</li>`)
+      .concat(covLines)
       .concat(v.general.map(x => `<li class="${x.level}">${esc(x.text)}</li>`))
-      .concat(v.issues.flatMap((list, pi) => list.map(x => `<li class="${x.level}"><b>${esc(employees[pi].nome)}</b>: ${esc(x.text)}</li>`)));
+      .concat(v.issues.flatMap((list, pi) => list.concat(prefIssues[pi]).map(x => `<li class="${x.level}"><b>${esc(employees[pi].nome)}</b>: ${esc(x.text)}</li>`)));
     $('#gAlerts').innerHTML = `<h3>Conferência</h3>` + (lines.length ? `<ul>${lines.slice(0, 300).join('')}${lines.length > 300 ? `<li>… e mais ${lines.length - 300}</li>` : ''}</ul>`
       : '<p class="ok">Nenhum alerta: a escala cumpre as regras conferidas.</p>');
     $('#gExport').disabled = false;
@@ -371,8 +452,11 @@ export function initGenerator(ctx) {
     const differs = x => { const old = G.rec[x.funcionario_id]?.[x.data]; return old && old !== REC[x.situacao]; };
     const conflicts = items.filter(differs).length;
     const [y, m, d] = from.split('-');
+    const nc = G.nonConform || {};
     if (!confirm(`Publicar "${variant.name}" para ${variant.result.employees.length} pessoa(s), de ${d}/${m}/${y} até o fim do ciclo (${fmtDate(variant.result.end)})?` +
       (conflicts ? `\n\n${conflicts} lançamento(s) já gravado(s) serão substituídos.` : '') +
+      (nc.cobertura ? `\n\nAtenção: ${nc.cobertura} dia(s) fora do padrão de cobertura pedido.` : '') +
+      (nc.preferencias ? `\n${nc.cobertura ? '' : '\n'}Atenção: ${nc.preferencias} preferência(s) de folga não atendida(s).` : '') +
       '\n\nDias anteriores a essa data não são alterados.')) return;
     const chunks = chunkByEmployee(items, 40), total = { inseridos: 0, alterados: 0, mantidos: 0 };
     G.busy = true;
@@ -467,8 +551,28 @@ export function initGenerator(ctx) {
 
   // Eventos
   $('#gModel').addEventListener('change', () => { const v = $('#gModel').value; if (v !== 'custom') { G.ops = parseOps(v); drawOps(); } });
-  $('#gOpsBox').addEventListener('change', ev => { const i = ev.target.dataset.op; if (i == null) return; G.ops[+i] = ev.target.checked ? 1 : 0; $('#gModel').value = 'custom'; });
-  $('#gGenerate').onclick = generate;
+  $('#gOpsBox').addEventListener('change', ev => { const i = ev.target.dataset.op; if (i == null) return; G.ops[+i] = ev.target.checked ? 1 : 0; $('#gModel').value = 'custom'; drawCoverage(); });
+  $('#gGenerate').onclick = () => { G.seed = 0; generate(); };
+  $('#gAgain').onclick = () => generate({ outra: true });
+  $('#gCovMode').addEventListener('change', () => drawCoverage());
+  $('#gCovWeek').addEventListener('input', () => {
+    if ($('#gCovWeek').value === '') return;
+    drawCoverage(aplicarDiasUteis(readCoverage(), $('#gCovWeek').value));
+  });
+  $('#gCovSaved').addEventListener('change', () => {
+    const saved = lerCoberturas().find(p => p.nome === $('#gCovSaved').value);
+    if (saved) { $('#gCovMode').value = saved.modo; $('#gCovName').value = saved.nome; drawCoverage(saved); }
+    else $('#gCovName').value = '';
+    $('#gCovWeek').value = ''; $('#gCovDelete').hidden = !saved;
+  });
+  $('#gCovSave').onclick = () => {
+    try { const cob = readCoverage(); salvarCobertura(cob); fillSavedCoverage(cob.nome); ctx.toast(`Padrão de cobertura "${cob.nome}" salvo neste navegador.`, true); }
+    catch (error) { ctx.toast(error.message); $('#gCovName').focus(); }
+  };
+  $('#gCovDelete').onclick = () => {
+    const nome = $('#gCovSaved').value; if (!nome || !confirm(`Excluir o padrão de cobertura "${nome}" deste navegador?`)) return;
+    excluirCobertura(nome); $('#gCovName').value = ''; fillSavedCoverage('');
+  };
   $('#gClear').onclick = () => { G.man.clear(); if (G.variants.length) generate(); };
   $('#gGroup').onclick = openGroup;
   $('#gClearFilters').onclick = () => filters.clear();
