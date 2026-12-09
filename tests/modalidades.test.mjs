@@ -1,24 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=analise-ciclo';
-import { buildPeriodDays, generateSchedule, validateSchedule, isWork, faltaDomingoDsr, ciclosDaGrade } from '../js/scheduler.js?v=modalidades';
-import { conferirCobertura, verificarViabilidade } from '../js/cobertura.js?v=modalidades';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, desviosDoDesenho } from '../js/modalidades-escala.js?v=modalidades';
+import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=regime-dsr';
+import { buildPeriodDays, generateSchedule, validateSchedule, isWork, faltaDomingoDsr, ciclosDaGrade } from '../js/scheduler.js?v=regime-dsr';
+import { conferirCobertura, verificarViabilidade } from '../js/cobertura.js?v=regime-dsr';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, desviosDoDesenho } from '../js/modalidades-escala.js?v=regime-dsr';
 import { filtrarFuncionarios } from '../js/filtros-funcionarios.js?v=modalidades';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const withPolicy = (policy, fn) => () => { setDsrPolicy({ metaDez: 'off', ...policy }); try { fn(); } finally { setDsrPolicy({}); } };
-// Ciclo de 16/01 a 15/02/2027: 31 dias, 9 DSR, 5 domingos (17, 24, 31/01, 7 e 14/02). Dados fictícios.
+// Ciclo de 16/01 a 15/02/2027: 31 dias, 5 sábados e 5 domingos (17, 24, 31/01, 7 e 14/02): 10 DSR com 2 folgas por
+// semana e 9 (dias × 2 ÷ 7) no regime compensatório. Dados fictícios.
 const start = new Date(2027, 0, 16), end = new Date(2027, 1, 15);
+// Ciclo de 16/02 a 15/03/2027 (ter a seg): 4 + 4 = 8 nas duas regras, e nenhum fim de semana numa semana de borda.
+const FEV = { start: new Date(2027, 1, 16), end: new Date(2027, 2, 15) };
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: 'e' + i, nome: 'Pessoa ' + i, sexo: i < women ? 'F' : 'M' }));
 const ativa = g => g.lista[g.ativa].result;
 const check = (g, ops = g.ops) => validateSchedule({ ...ativa(g), ops, cycleTarget: g.target });
 const dsr = r => r.codes.map(row => r.days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
+const dsrSemanas = r => r.codes.map(row => Array.from({ length: r.days.length / 7 }, (_, w) => row.slice(w * 7, w * 7 + 7).filter(c => c === 'F').length));
+// Cada pessoa fecha o ciclo com o alvo da regra: 2 folgas por semana → sábados + domingos do ciclo; regime
+// compensatório → dias × 2 ÷ 7, para cima.
+const dsrOk = (g, r = ativa(g)) => dsr(r).every(n => n === g.target);
 const domingosDsr = r => r.codes.map(row => r.days.filter((d, i) => d.inPeriod && d.dow === 6 && row[i] === 'F').length);
 const maiorSequencia = r => Math.max(...r.codes.map(row => { let run = 0, max = 0; for (const c of row) { run = isWork(c) ? run + 1 : 0; max = Math.max(max, run); } return max; }));
 // Trabalhando em cada dia da semana (só semanas inteiras do ciclo).
-const porDia = (r, dow) => r.days.flatMap((d, i) => d.inPeriod && d.dow === dow && i >= 7 ? [r.codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0)] : []);
+const inteira = (r, i) => r.days.slice(i - i % 7, i - i % 7 + 7).every(d => d.inPeriod);
+const porDia = (r, dow) => r.days.flatMap((d, i) => d.dow === dow && inteira(r, i) ? [r.codes.reduce((s, row) => s + (isWork(row[i]) ? 1 : 0), 0)] : []);
 const DESENHO = { nome: 'Revezamento', pessoas: 3, semanas: 1, dias: ['1111100', '0111110', '1101111'] };
 const grupo = (employees, extra = {}) => gerarPorGrupo({ employees, padrao: DESENHO, start, end, ...extra });
 
@@ -41,7 +49,7 @@ test('regra do domingo na conferência: ciclo sem DSR em domingo é erro; feriad
   assert.equal(faltaDomingoDsr(linha(d => d.dow === 6 ? 'V' : 'T'), ciclo.domingos), false);
 }));
 
-test('gerador: todo funcionário fecha o ciclo com o DSR exato, 1 DSR em domingo e nunca 7 dias seguidos (todas as modalidades)', () => {
+test('gerador: 2 folgas em cada semana ou o DSR do regime compensatório no ciclo, 1 DSR em domingo e nunca 7 dias seguidos (todas as modalidades)', () => {
   for (const regime of ['semanal', 'ciclo']) withPolicy({ regime }, () => {
     const cenarios = [
       gerarAutomatica({ employees: team(9, 3), start, end, ops: '1111111', cobertura: { modo: 'minimo', dias: [6, 6, 6, 6, 6, 4, 6] } }),
@@ -54,7 +62,9 @@ test('gerador: todo funcionário fecha o ciclo com o DSR exato, 1 DSR em domingo
     for (const g of cenarios) {
       const r = ativa(g), v = check(g);
       assert.equal(v.errors, 0, `${regime}/${g.modalidade}: ${v.issues.flat().filter(x => x.level === 'erro').map(x => x.text).join('; ')}`);
-      assert.ok(dsr(r).every(n => n === g.target), `${regime}/${g.modalidade}: DSR ${dsr(r)}`);
+      assert.equal(g.target, regime === 'ciclo' ? 9 : 10);   // fórmula no regime compensatório; 5 sábados + 5 domingos
+      assert.ok(dsrOk(g), `${regime}/${g.modalidade}: DSR ${dsr(r)} · semanas ${dsrSemanas(r).join(' | ')}`);
+      if (regime === 'semanal') assert.ok(dsrSemanas(r).every(p => p.every(n => n >= 2)), `${g.modalidade}: semanas ${dsrSemanas(r).join(' | ')}`);
       assert.ok(domingosDsr(r).every(n => n >= 1), `${regime}/${g.modalidade}: domingos ${domingosDsr(r)}`);
       assert.ok(maiorSequencia(r) <= 6);
     }
@@ -88,21 +98,22 @@ test('quantidade máxima: nunca passa do máximo; quando a equipe precisa trabal
   assert.equal(cov.sobra.length, 0);
   assert.ok(cov.dias.every(x => x.trabalhando <= x.pedido));
   assert.equal(check(ok).errors, 0);
-  // 8 pessoas × 22 dias de trabalho = 176; máximo de 4 por dia = 124 no ciclo.
+  // 2 folgas por semana: 5 sábados + 5 domingos = 10 DSR; 8 pessoas × 21 dias de trabalho = 168; máximo de 4 por dia
+  // = 124 no ciclo.
   const ruim = gerarAutomatica({ employees: team(8), start, end, ops: '1111111', cobertura: { modo: 'maximo', dias: [4, 4, 4, 4, 4, 4, 4] } });
   const c = ruim.feas.conflitos.find(x => x.tipo === 'sobra');
   assert.equal(ruim.feas.ok, false);
   assert.equal(c.categoria, 'regra');
-  assert.match(c.texto, /176 dias de trabalho.*máximo permite 124: sobram 52/);
-  assert.match(c.possivel, /176/);
+  assert.match(c.texto, /168 dias de trabalho.*máximo permite 124: sobram 44/);
+  assert.match(c.possivel, /168/);
   assert.equal(check(ruim).errors, 0);                  // as regras continuam cumpridas
-  // Semanas que cruzam o ciclo: com 2 DSR nas 4 semanas inteiras, cada pessoa tem só 1 DSR do ciclo para 16/01, 17/01
-  // e 15/02 (8 no total); máximo de 4 no sábado e no domingo e 7 na segunda pede 9 folgas nesses dias.
+  // Semanas que cruzam o ciclo (16/01, 17/01 e 15/02): com 2 DSR nas 4 semanas inteiras, cada pessoa tem 2 DSR do ciclo
+  // para esses dias (16 no total); máximo de 4 no sábado e no domingo e 7 na segunda pede 9 folgas neles: cabe.
   const borda = gerarAutomatica({ employees: team(8, 2), start, end, ops: '1111111', cobertura: { modo: 'maximo', dias: [7, 7, 7, 7, 7, 4, 4] } });
-  const b = borda.feas.conflitos.find(x => x.tipo === 'borda');
-  assert.equal(b.categoria, 'regra');
-  assert.deepEqual(b.dias, ['16/01 (Sáb)', '17/01 (Dom)', '15/02 (Seg)']);
-  assert.match(b.texto, /1 DSR do ciclo para esses dias \(8 folgas no total\).*pelo menos 9 folgas/);
+  assert.ok(!borda.feas.conflitos.some(x => x.categoria === 'regra'), JSON.stringify(borda.feas.conflitos));
+  const cb = conferirCobertura(ativa(borda), borda.required, 'maximo');
+  assert.equal(cb.sobra.length, 0, cb.dias.filter(x => x.status !== 'ok').map(x => x.key + ':' + x.trabalhando).join(' '));
+  assert.ok(dsrOk(borda));
   assert.equal(check(borda).errors, 0);
 }));
 
@@ -160,7 +171,7 @@ const folgasJuntas = (g, r = ativa(g)) => {
 test('Padrão de grupo, "não folgar no mesmo dia": quem segue a mesma linha folga em dias diferentes, com as regras cumpridas', withPolicy({ regime: 'semanal' }, () => {
   const emps = team(6, 2);
   // 6 funcionários em 3 linhas de 1 semana: sem a opção, os 2 de cada linha folgam juntos.
-  const sem = grupo(emps), com = grupo(emps, { separar: true });
+  const sem = grupo(emps, FEV), com = grupo(emps, { ...FEV, separar: true });
   assert.ok(sem.atribuicao.every(a => a.desloc === 0));
   assert.ok(folgasJuntas(sem) >= 20, String(folgasJuntas(sem)));
   // Com a opção, o 2º de cada linha recebe a linha deslocada (Sáb+Dom → Qui+Sex; Seg+Dom → Sex+Sáb; Qua → Ter).
@@ -171,7 +182,7 @@ test('Padrão de grupo, "não folgar no mesmo dia": quem segue a mesma linha fol
     assert.equal(validateSchedule({ ...v.result, ops: com.ops, cycleTarget: com.target }).errors, 0);
     assert.ok(folgasJuntas(com, v.result) <= 2, String(folgasJuntas(com, v.result)));   // só o que a regra obrigar
   }
-  assert.ok(dsr(ativa(com)).every(n => n === com.target));
+  assert.ok(dsrOk(com));
   assert.ok(domingosDsr(ativa(com)).every(n => n >= 1));
   assert.ok(!com.feas.conflitos.some(c => c.tipo === 'separar'));
   // Desenho com várias semanas: o deslocamento por semana inteira (mantém o dia da semana) vem primeiro.
@@ -202,23 +213,23 @@ test('Padrão de grupo com mínimo de pessoas por dia: nenhum dia abaixo do mín
   const emps = team(6, 2);
   for (const regime of ['semanal', 'ciclo']) withPolicy({ regime }, () => {
     // Sem mínimo, o desenho deixa dias com 1 pessoa ou ninguém (as duas linhas de folga no domingo coincidem).
-    const sem = grupo(emps);
+    const sem = grupo(emps, FEV);
     assert.equal(sem.required, null);
     assert.ok(menorDia(sem) <= 1, `${regime}: ${menorDia(sem)}`);
     for (const min of [3, 4]) {
-      const g = grupo(emps, { minimo: Array(7).fill(min) });
+      const g = grupo(emps, { ...FEV, minimo: Array(7).fill(min) });
       assert.equal(g.cobertura.modo, 'minimo');
       assert.equal(faltas(g), 0, `${regime} mínimo ${min}`);
       assert.ok(menorDia(g) >= min);
       assert.equal(check(g).errors, 0);
-      assert.ok(dsr(ativa(g)).every(n => n === g.target));
+      assert.ok(dsrOk(g));
       assert.ok(domingosDsr(ativa(g)).every(n => n >= 1));
       assert.ok(!g.feas.conflitos.some(c => c.categoria === 'regra' || c.tipo === 'excesso'));
       // Com a opção de separar, o mínimo continua garantido.
-      assert.equal(faltas(grupo(emps, { minimo: Array(7).fill(min), separar: true })), 0, `${regime} mínimo ${min} separando`);
+      assert.equal(faltas(grupo(emps, { ...FEV, minimo: Array(7).fill(min), separar: true })), 0, `${regime} mínimo ${min} separando`);
     }
     // Mínimo 0 em todos os dias = sem mínimo (comportamento antigo).
-    assert.deepEqual(ativa(grupo(emps, { minimo: [0, 0, 0, 0, 0, 0, 0] })).codes, ativa(sem).codes);
+    assert.deepEqual(ativa(grupo(emps, { ...FEV, minimo: [0, 0, 0, 0, 0, 0, 0] })).codes, ativa(sem).codes);
   })();
 });
 
@@ -260,7 +271,7 @@ test('Padrão de grupo por equipe: todos da equipe seguem os mesmos dias, cada u
     assert.deepEqual(g.equipes, [[0, 1, 2], [3, 4, 5], [6, 7, 8]]);
     assert.equal(check(g).errors, 0);
     assert.equal(faltas(g), 0, regime);
-    assert.ok(dsr(r).every(n => n === g.target));
+    assert.ok(dsrOk(g, r));
     assert.ok(domingosDsr(r).every(n => n >= 1));
   })();
   // Sem escolha manual: divididos na ordem (1º na Equipe 1, 2º na Equipe 2...), sem deslocamento.

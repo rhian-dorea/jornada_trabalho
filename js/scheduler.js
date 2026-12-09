@@ -5,7 +5,7 @@
 // não tem mínimo de 2 DSR e, no ciclo, a contagem de DSR recomeça na volta das férias.
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { dsrDepoisDasFerias } from './ferias.js?v=ferias';
-import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
+import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=regime-dsr';
 
 export const MODELS = Object.freeze([
   { value: '1111100', label: 'Seg–Sex (folga sáb + dom)' },
@@ -15,8 +15,18 @@ export const MODELS = Object.freeze([
 export const SITUACAO = Object.freeze({ T: 'trabalho', HT: 'trabalho', F: 'folga', H: 'feriado' });
 export const isWork = code => code === 'T' || code === 'HT';
 // Férias (V): no ciclo com férias o mínimo de DSR conta só os dias depois da volta (ferias.js).
-// vacationTarget(alvo, [um booleano por dia do ciclo: true = férias]).
-export const vacationTarget = dsrDepoisDasFerias;
+// vacationTarget(alvo, [um booleano por dia do ciclo: true = férias], fimDeSemana?): com férias no ciclo, só contam os
+// dias depois da volta. Regime compensatório: ⌈dias × 2 ÷ 7⌉ (dsrDepoisDasFerias). 2 folgas por semana
+// (fimDeSemana = [um booleano por dia do ciclo: true = sábado ou domingo]): os sábados e domingos depois da volta.
+export function vacationTarget(alvo, ferias, fimDeSemana = null) {
+  if (!fimDeSemana) return dsrDepoisDasFerias(alvo, ferias);
+  const ultimo = ferias.lastIndexOf(true);
+  return !alvo || ultimo < 0 ? alvo : fimDeSemana.slice(ultimo + 1).filter(Boolean).length;
+}
+// Alvo de uma pessoa na grade (dias com inPeriod = ciclo), com as férias dela e a regra de DSR da política.
+export const targetOfRow = (alvo, days, row, policy = getDsrPolicy()) => vacationTarget(alvo,
+  days.flatMap((d, i) => d.inPeriod ? [row[i] === 'V'] : []),
+  policy.regime === 'semanal' ? days.flatMap(d => d.inPeriod ? [d.dow >= 5] : []) : null);
 
 const pad = n => String(n).padStart(2, '0');
 export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -216,9 +226,10 @@ export function applyPeriodGoal(result, ranges, fixed = () => null) {
 }
 
 /**
- * Ajusta cada pessoa para fechar o ciclo com exatamente `target` DSR (política da empresa, ⌈dias × 2 ÷ 7⌉).
+ * Ajusta cada pessoa para fechar o ciclo com exatamente `target` DSR (alvo do Gerar escala: sábados + domingos do ciclo
+ * na regra de 2 folgas por semana; ⌈dias × 2 ÷ 7⌉ no regime compensatório).
  * Regra semanal: nunca tira DSR de uma semana (2 por semana): só MOVE folgas entre a parte de dentro e a de
- * fora do ciclo nas semanas que atravessam a borda (ex.: 11–17/01 → a folga de 14/01 vai para 16/01).
+ * fora do ciclo nas semanas que atravessam a borda (ex.: 11–17/01 → as folgas de 11–15/01 vão para 16 e 17/01).
  * Regime por ciclo (empresa): sem mínimo por semana, a folga a mais pode sair de qualquer semana.
  * Se faltar DSR e não houver o que mover, acrescenta uma folga (folga a mais é sempre permitida).
  * Não mexe em dias fixados, feriados, dias anteriores a 16/12/2026 nem faz trabalhar em dia sem operação;
@@ -235,7 +246,7 @@ export function fitCycleTarget(result, baseTarget, { fixed = () => null, history
   const load = days.map((_, i) => codes.filter(row => !isWork(row[i])).length);
   employees.forEach((e, pi) => {
     const row = codes[pi], startRun = seed(e.id, days[0].date, history).run;
-    const target = vacationTarget(baseTarget, days.flatMap((d, i) => d.inPeriod ? [row[i] === 'V'] : []));
+    const target = targetOfRow(baseTarget, days, row, policy);
     const free = i => !fixed(e.id, days[i].key) && !holidayFor(days[i].date, e.municipio) && days[i].date >= CHANGE_DATE;
     const count = () => days.reduce((n, d, i) => n + (d.inPeriod && row[i] === 'F' ? 1 : 0), 0);
     const runOk = () => { let r = startRun; for (const c of row) { r = isWork(c) ? r + 1 : 0; if (r > 6) return false; } return true; };
@@ -264,6 +275,26 @@ export function fitCycleTarget(result, baseTarget, { fixed = () => null, history
           ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && days[i].dow !== 6 && op[days[i].dow] && keepsGoals(i)));
         for (const i of surplus.reverse()) { row[i] = 'T'; if (runOk()) { ok = true; load[i]--; break; } row[i] = 'F'; }
       }
+      // (3) A folga só sai do ciclo se a semana vizinha também folgar mais perto da borda (senão ficariam 7 dias seguidos
+      // de trabalho): muda o dia de uma folga dessa semana, que continua com o mesmo número de folgas, e leva a folga
+      // da semana de borda para fora. Ex.: folgas em 06 e 07/01 → 07 e 10/01, e a de 12/01 vai para 16/01.
+      if (!ok) ok = boundary.some(ix => {
+        const w = Math.floor(ix[0] / 7);
+        const from = ix.filter(i => days[i].inPeriod && row[i] === 'F' && free(i) && op[days[i].dow] && days[i].dow !== 6 && keepsGoals(i));
+        const to = ix.filter(i => !days[i].inPeriod && row[i] === 'T' && free(i));
+        if (!from.length || !to.length) return false;
+        for (const nb of [weeks[w - 1], weeks[w + 1]]) {
+          if (!nb || !nb.every(i => days[i].inPeriod)) continue;
+          const sai = nb.filter(i => row[i] === 'F' && free(i) && op[days[i].dow] && days[i].dow !== 6 && keepsGoals(i));
+          const entra = nb.filter(i => row[i] === 'T' && free(i));
+          for (const p of sai) for (const q of entra) {
+            row[p] = 'T'; row[q] = 'F';
+            if (trySwap(from, to)) return true;
+            row[p] = 'F'; row[q] = 'T';
+          }
+        }
+        return false;
+      });
       if (!ok) break;
       moved++;
     }
@@ -391,19 +422,21 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   const lowDays = days.map((d, i) => minPerDay > 0 && d.inPeriod && op[d.dow] === 1 && !(d.holiday && holidayOff) && coverage[i] < minPerDay);
   // Total de DSR no período (ciclo): informativo; o que bloqueia é a regra semanal.
   const dsrCount = codes.map(row => days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
-  // DSR exato no ciclo (política da empresa): aviso para quem não fechou no alvo.
-  // DSR exato no ciclo: aviso só para quem ficou fora do alvo por ajuste manual. Quem passa do alvo
-  // apenas porque os dias sem operação do ciclo (ex.: 5 sábados e 5 domingos no Seg–Sex) já somam mais
+  // Alvo do ciclo (Gerar escala): aviso só para quem ficou fora do alvo por ajuste manual. Quem passa do alvo
+  // apenas porque os dias sem operação do ciclo (ex.: 5 domingos e 5 segundas no Ter–Sáb) já somam mais
   // não tem problema nenhum: fica "ok" e a conferência mostra uma nota informativa.
   const offDays = days.filter(d => d.inPeriod && !op[d.dow] && !d.holiday).length;
   let aboveByOffDays = 0;
   const periodDays = days.filter(d => d.inPeriod).length;
+  const semanal = policy.regime === 'semanal';
+  const sabados = days.filter(d => d.inPeriod && d.dow === 5).length, domingos = days.filter(d => d.inPeriod && d.dow === 6).length;
+  const regraAlvo = semanal ? `1 por sábado e domingo do ciclo: ${sabados} + ${domingos}` : 'fórmula dias × 2 ÷ 7';
   if (cycleTarget) dsrCount.forEach((n, pi) => {
-    const flags = days.flatMap((d, i) => d.inPeriod ? [codes[pi][i] === 'V'] : []), vac = flags.includes(true), target = vacationTarget(cycleTarget, flags);
+    const vac = days.some((d, i) => d.inPeriod && codes[pi][i] === 'V'), target = targetOfRow(cycleTarget, days, codes[pi], policy);
     if (n === target || (vac && n > target)) return;   // com férias, DSR a mais antes das férias não é aviso
     if (n < target && policy.regime === 'ciclo') return;   // já é erro do ciclo
     if (n > target && offDays >= n) { aboveByOffDays++; return; }
-    issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo da empresa é ${target} (fórmula dias × 2 ÷ 7${vac ? ', contando só os dias depois da volta das férias' : ''})` });
+    issues[pi].push({ level: 'aviso', text: `ciclo com ${n} DSR; o alvo é ${target} (${vac ? (semanal ? 'sábados e domingos' : 'dias') + ' depois da volta das férias' : regraAlvo})` });
   });
   const general = [];
   if (aboveByOffDays) {
@@ -411,7 +444,8 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
     const names = ['segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'].filter((_, i) => !op[i]);
     const stopped = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
     const cycleDays = days.filter(d => d.inPeriod).length, formula = (cycleDays * 2 / 7).toFixed(2).replace('.', ',');
-    general.push({ level: 'info', text: `${aboveByOffDays} pessoa(s) ficaram com ${offDays} DSR no ciclo. A fórmula deu ${cycleDays} dias × 2 ÷ 7 = ${formula} → ${cycleTarget}, mas está OK: a operação não funciona aos ${stopped}, e esses ${offDays} dias do ciclo já são folga. Nenhum deles vira trabalho.` });
+    const conta = semanal ? `A regra de 2 folgas por semana deu ${sabados} sábados + ${domingos} domingos = ${cycleTarget}` : `A fórmula deu ${cycleDays} dias × 2 ÷ 7 = ${formula} → ${cycleTarget}`;
+    general.push({ level: 'info', text: `${aboveByOffDays} pessoa(s) ficaram com ${offDays} DSR no ciclo. ${conta}, mas está OK: a operação não funciona aos ${stopped}, e esses ${offDays} dias do ciclo já são folga. Nenhum deles vira trabalho.` });
   }
   // Até 8h24 (42h em 5 dias) é a jornada adotada com base na liminar do STF: informada no topo, não é problema da escala.
   if (policy.jornadaMin > 504) general.push({ level: 'aviso', text: `Jornada acima de 8h24 por dia (${Math.floor(policy.jornadaMin / 60)}h${pad(policy.jornadaMin % 60)}): 5 dias passam de 42h por semana. Revise a jornada em config_escala.` });

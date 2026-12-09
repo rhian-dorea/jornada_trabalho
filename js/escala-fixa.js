@@ -10,11 +10,11 @@
 // sem marcação. Dias passados não são apagados: o histórico é preservado.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias, validarPadrao, descreverPadrao,
   ciclosFuturos, projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza,
-  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ferias';
-import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ferias';
+  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=regime-dsr';
+import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=regime-dsr';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=modalidades';
-import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=analise-ciclo';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=regime-dsr';
+import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=regime-dsr';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);

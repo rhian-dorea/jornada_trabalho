@@ -25,13 +25,15 @@ Semanas do ciclo 1:  14–20/12 (conta 16–20) · 21–27/12 · 28/12–03/01 �
 ```
 
 - A regra legal continua semanal. Uma semana dividida entre dois ciclos é conferida inteira: ao gerar o ciclo seguinte, o que já foi publicado de 11 a 15/01 é mantido e as folgas que faltam caem em 16 e 17/01.
-- **DSR exato no ciclo (padrão, `dsr_ciclo: exato`):** o gerador fecha cada pessoa com ⌈dias do ciclo × 2 ÷ 7⌉ DSR (31 dias → **9**; 28 dias → **8**). Sem acordo coletivo, essa fórmula não é exigência da Portaria (ela vale para mês-calendário no regime compensatório): é política da empresa.
-  - Quem ficaria com **10** tem a folga da semana que atravessa o fim do ciclo (ex.: 14/01) levada para o lado de fora (16 ou 17/01). A semana 11–17/01 continua com 2 DSR, e essa folga conta no ciclo seguinte. Nenhum DSR é perdido.
-  - Quem ficaria com **8** (ex.: seg–sex, com 19, 20, 26, 27/12 e 2, 3, 9, 10/01) ganha uma folga a mais no dia com menos gente de folga.
-  - Se ajustes manuais impedirem o alvo, a conferência mostra um aviso para a pessoa. Com `dsr_ciclo: livre`, vale só a regra semanal e o total varia de 8 a 10.
+- **Regra de DSR escolhida em Gerar escala** (Escala automática e Padrão de grupo; gravada por funcionário e ciclo pela migração 027):
+  - **2 folgas por semana** (sem ACT/CCT): 2 DSR em cada semana de segunda a domingo, e o gerador fecha cada pessoa com **1 folga para cada sábado e cada domingo do ciclo**: 4 sábados + 4 domingos = **8** (16/12/2026 a 15/01/2027); 5 + 5 = **10** (16/01 a 15/02/2027); 4 sábados + 5 domingos = **9** (16/05 a 15/06/2027). Com férias no ciclo, contam só os sábados e domingos depois da volta.
+    - Cada fim de semana fica num ciclo só, e as 2 folgas da semana que cruza a virada do ciclo ficam no ciclo em que caem o sábado e o domingo dela. Ex.: a semana de 11 a 17/01/2027 tem o fim de semana em 16 e 17/01 (ciclo seguinte). Então o ciclo de 16/12 não tem folga de 11 a 15/01, e as 2 folgas dessa semana caem em **16 e 17/01 para todos**. Em operação de segunda a domingo, ninguém trabalha nesse fim de semana; em Seg–Sáb, ninguém trabalha no sábado 16/01.
+    - Esse total é o alvo do Gerar escala (aviso na conferência para quem ficar fora dele por ajuste manual), não um mínimo legal: o calendário e o banco conferem as 2 folgas de cada semana.
+  - **Regime compensatório** (só com convenção ou acordo coletivo): cada pessoa fecha o ciclo com ⌈dias do ciclo × 2 ÷ 7⌉ DSR, arredondado para cima (31 dias → **9**; 30 → **9**; 28 → **8**), em quaisquer dias do ciclo. A semana pode ter menos de 2; sete dias seguidos continuam proibidos. A Portaria (art. 4º, § 4º) fala em mês-calendário; aqui a conta é feita sobre o ciclo gerado (com o ciclo começando no dia 1, os dois coincidem).
+  - A antiga configuração `dsr_ciclo` (alvo de 9 também no regime semanal) deixou de existir: a fórmula só vale no regime compensatório.
 - A meta da empresa de dezembro (5 DSR de 16 a 31/12) cabe inteira no ciclo 1 e continua como aviso (ou obrigatória, se configurada).
 
-## Por ciclo (`regime_dsr = ciclo`, migração 024)
+## Regime compensatório pelo ciclo (`regime_dsr = ciclo` ou regra gravada em Gerar escala; migrações 024 e 027)
 
 | Ciclo | Mínimo |
 | --- | ---: |

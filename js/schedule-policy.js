@@ -1,16 +1,16 @@
-// Importe este módulo sempre como './schedule-policy.js?v=analise-ciclo': o regime ativo é estado do módulo.
+// Importe este módulo sempre como './schedule-policy.js?v=regime-dsr': o regime ativo é estado do módulo.
 export const CHANGE_DATE = new Date(2026, 11, 16);
 export const STAGE_40H = new Date(2027, 11, 16);
 export const uses5x2 = date => date >= CHANGE_DATE;
 
 // Sem ACT/CCT: 'semanal' (Portaria MTE 2.041/2026, art. 4º, § 1º).
 // 'compensatorio' só com convenção ou acordo coletivo (art. 4º, §§ 3º e 4º).
-// 'ciclo' (política da empresa, migração 024): sem mínimo por semana; cada ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR
-// em quaisquer dias dele (31 dias → 9). Continua proibido trabalhar 7 dias seguidos.
+// 'ciclo' (migração 024; na tela "Regime compensatório"): sem mínimo por semana; cada ciclo precisa de
+// ⌈dias × 2 ÷ 7⌉ DSR em quaisquer dias dele (31 dias → 9). Continua proibido trabalhar 7 dias seguidos.
+// A fórmula arredondada só existe nesse regime: no 'semanal' valem só as 2 DSR de cada semana.
 // metaDez: meta interna 1+1+5 de dezembro/2026 — 'obrigatoria', 'aviso' ou 'off'.
 // cycleStartDay: dia em que começa o ciclo da escala (16 → ciclo de 16 a 15 do mês seguinte; 1 → mês do calendário).
-// cycleDsr: 'exato' = cada pessoa fecha o ciclo com ⌈dias × 2 ÷ 7⌉ DSR (política da empresa); 'livre' = só a regra semanal.
-export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16, cycleDsr: 'exato' });
+export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
 
 export function normalizePolicy(value = {}) {
   const minutes = Number(value.jornadaMin), cycle = Number(value.cycleStartDay);
@@ -19,14 +19,42 @@ export function normalizePolicy(value = {}) {
     metaDez: ['obrigatoria', 'aviso', 'off'].includes(value.metaDez) ? value.metaDez : DEFAULT_POLICY.metaDez,
     comercio: value.comercio === true || value.comercio === 'true',
     jornadaMin: Number.isInteger(minutes) && minutes >= 240 && minutes <= 600 ? minutes : DEFAULT_POLICY.jornadaMin,
-    cycleStartDay: Number.isInteger(cycle) && cycle >= 1 && cycle <= 28 ? cycle : DEFAULT_POLICY.cycleStartDay,
-    cycleDsr: value.cycleDsr === 'livre' ? 'livre' : 'exato'
+    cycleStartDay: Number.isInteger(cycle) && cycle >= 1 && cycle <= 28 ? cycle : DEFAULT_POLICY.cycleStartDay
   };
 }
 
 let policy = { ...DEFAULT_POLICY };
 export const getDsrPolicy = () => policy;
 export function setDsrPolicy(value = {}) { policy = normalizePolicy(value); return policy; }
+
+// Regime de DSR escolhido em "Gerar escala" para cada funcionário e ciclo (migração 027, tabela
+// public.regime_dsr_funcionario): 'semanal' = 2 folgas em cada semana; 'compensatorio' = ⌈dias do ciclo × 2 ÷ 7⌉
+// no ciclo, sem mínimo por semana (internamente, o regime 'ciclo'). Sem registro, vale o regime de config_escala.
+export const REGIMES_DSR = Object.freeze({
+  semanal: '2 folgas por semana',
+  compensatorio: 'Regime compensatório'
+});
+const regimeInterno = escolha => escolha === 'compensatorio' ? 'ciclo' : 'semanal';
+/** Escolha da tela ('semanal' | 'compensatorio') que corresponde ao regime de uma política. */
+export const escolhaDoRegime = (current = policy) => ['ciclo', 'compensatorio'].includes(current.regime) ? 'compensatorio' : 'semanal';
+/** Política da geração: a configuração da empresa com o regime escolhido na tela. */
+export const policyDoRegime = (escolha, base = policy) => ({ ...base, regime: regimeInterno(escolha) });
+
+const keyOfDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+let regimes = new Map();
+/** rows: [{ funcionario_id, ciclo_inicio: 'AAAA-MM-DD', regime: 'semanal'|'compensatorio' }]. */
+export function setRegimesFuncionarios(rows = []) {
+  regimes = new Map();
+  for (const r of rows) if (r?.funcionario_id && r.ciclo_inicio && REGIMES_DSR[r.regime]) regimes.set(`${r.funcionario_id}|${String(r.ciclo_inicio).slice(0, 10)}`, r.regime);
+  return regimes.size;
+}
+/** Regime gravado para o funcionário no ciclo que contém a data ('semanal' | 'compensatorio' | null). */
+export const regimeGravado = (id, date, current = policy) => regimes.get(`${id}|${keyOfDate(cycleFor(date, current.cycleStartDay).start)}`) || null;
+/** Política que vale para o funcionário na data: o regime gravado no ciclo dele ou, sem registro, o da empresa. */
+export function policyFor(id, date, current = policy) {
+  const r = id && date ? regimeGravado(id, date, current) : null;
+  return r ? policyDoRegime(r, current) : current;
+}
 
 const isDecember2026 = date => date.getFullYear() === 2026 && date.getMonth() === 11;
 
@@ -105,12 +133,31 @@ export function periodRanges(start, end, kind = 'enforced', current = policy) {
   return out;
 }
 
-// DSR do ciclo pela fórmula da Portaria aplicada aos dias do ciclo: ⌈dias × 2 ÷ 7⌉ (31 dias → 9).
+// Regime compensatório: DSR do ciclo pela fórmula da Portaria (art. 4º, § 4º) aplicada aos dias do ciclo:
+// ⌈dias × 2 ÷ 7⌉ (31 dias → 9; 28 → 8).
 export const cycleDsrTarget = (start, end) =>
   Math.ceil((Math.round((end - start) / 86400000) + 1) * 2 / 7);
-// Alvo do ciclo em uso: com dsr_ciclo = exato ou no regime por ciclo, em ciclos da nova escala (a partir de 16/12/2026).
+// 2 folgas por semana: 1 folga para cada sábado e cada domingo do ciclo (4 sábados + 4 domingos = 8; 5 + 4 = 9).
+// Cada fim de semana fica num ciclo só, então cada semana de segunda a domingo continua com as suas 2 folgas: na semana
+// que cruza a virada do ciclo, as folgas ficam no ciclo em que caem o sábado e o domingo dela.
+export function weekendDays(start, end) {
+  let sabados = 0, domingos = 0;
+  for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+    if (d.getDay() === 6) sabados++;
+    else if (d.getDay() === 0) domingos++;
+  }
+  return { sabados, domingos };
+}
+export const weekendDsrTarget = (start, end) => { const { sabados, domingos } = weekendDays(start, end); return sabados + domingos; };
+// Mínimo legal do ciclo (calendário e banco): só no regime compensatório (interno 'ciclo'), em ciclos da nova escala
+// (a partir de 16/12/2026). Na regra de 2 folgas por semana a lei pede 2 em cada semana, e o total do ciclo não bloqueia.
 export const activeCycleTarget = (start, end, current = policy) =>
-  (current.cycleDsr === 'exato' || current.regime === 'ciclo') && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : null;
+  current.regime === 'ciclo' && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : null;
+// Alvo do Gerar escala: cada pessoa fecha o ciclo com exatamente esse número de DSR, em ciclos da nova escala.
+// Regime compensatório: ⌈dias × 2 ÷ 7⌉. 2 folgas por semana: sábados + domingos do ciclo.
+export const generationTarget = (start, end, current = policy) => start < CHANGE_DATE ? null
+  : current.regime === 'ciclo' ? cycleDsrTarget(start, end)
+  : current.regime === 'semanal' ? weekendDsrTarget(start, end) : null;
 
 // Regime por ciclo: mínimo de DSR do ciclo que contém a data (0 fora do regime ou antes de 16/12/2026).
 export function cycleRequirement(date, current = policy) {

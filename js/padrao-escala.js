@@ -1,8 +1,8 @@
 // Padrão de escala por funcionário (migração 023): dias da semana em que a pessoa trabalha.
 // Módulo puro (sem banco nem DOM): valida o padrão e o projeta nos ciclos seguintes,
 // preenchendo só os dias sem lançamento e respeitando as regras da escala.
-import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=modalidades';
-import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=analise-ciclo';
+import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=regime-dsr';
+import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=regime-dsr';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
 // Índice 0 = segunda ... 6 = domingo (mesma convenção do gerador).

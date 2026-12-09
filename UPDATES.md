@@ -1,5 +1,15 @@
 # Atualizações
 
+## 2026-12-09 — Gerar escala: 2 folgas por semana ou regime compensatório
+
+- Nas duas modalidades do **Gerar escala** (Escala automática e Padrão de grupo) há a escolha **Regra de DSR**:
+  - **2 folgas por semana**: 2 em cada semana, e cada pessoa fecha o ciclo com 1 folga para cada sábado e cada domingo do ciclo (4 + 4 = 8; 4 + 5 = 9; 5 + 5 = 10). Na semana que cruza a virada do ciclo, as folgas ficam no ciclo do sábado e do domingo dela (ex.: 16 e 17/01/2027).
+  - **Regime compensatório**: dias do ciclo × 2 ÷ 7, arredondado para cima (31 dias → 9; 28 → 8), em quaisquer dias do ciclo. A semana pode ter menos de 2, sem passar de 6 dias seguidos.
+- O cálculo arredondado só é usado no regime compensatório. Antes, o regime semanal também fechava todos pela fórmula (9 no ciclo de 16/12, que tem 4 sábados e 4 domingos); agora fecha pela contagem de sábados e domingos (8).
+- A regra escolhida fica gravada para cada funcionário publicado naquele ciclo. O banco e o calendário conferem cada um pela sua regra.
+- O ajuste do total do ciclo agora também muda o dia de uma folga da semana vizinha quando é preciso para levar a folga da semana de borda para fora do ciclo sem criar 7 dias seguidos de trabalho.
+- **Migração nova: `sql/027_regime_dsr_funcionario.sql`** (passo a passo em `docs/CONFIGURACAO_SUPABASE.md`). Sem ela, o site só publica com a regra da configuração.
+
 ## 2026-12-09 — Padrão de grupo: montar por equipe
 
 - Novo modo **Por equipe** no passo 2 do Padrão de grupo, ao lado do **Por pessoa** (o revezamento por linhas de antes). Você escolhe quantas equipes, os dias de trabalho de cada uma e, no passo 3, quem é de cada equipe.
