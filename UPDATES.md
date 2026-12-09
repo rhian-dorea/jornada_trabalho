@@ -1,5 +1,25 @@
 # Atualizações
 
+## 2026-12-09 — Padrão de grupo: montar por equipe
+
+- Novo modo **Por equipe** no passo 2 do Padrão de grupo, ao lado do **Por pessoa** (o revezamento por linhas de antes). Você escolhe quantas equipes, os dias de trabalho de cada uma e, no passo 3, quem é de cada equipe.
+- Todos da equipe folgam juntos. Antes, quando uma regra obrigatória mudava o dia de alguém (por exemplo, a mulher que não pode trabalhar 2 domingos seguidos, ou a 9ª DSR do ciclo), cada pessoa recebia o ajuste num dia diferente e a equipe se separava. Agora a equipe inteira muda junto, sempre que o mínimo e as regras deixam.
+- No desenho, a linha **Pessoas trabalhando** mostra quantos funcionários das equipes trabalham em cada dia e fica em destaque quando não chega ao mínimo. Há aviso para equipe sem ninguém.
+- A opção "não deixar folgas no mesmo dia" vale só no modo Por pessoa. Sem migração nova.
+
+## 2026-12-09 — Padrão de grupo: mínimo de pessoas trabalhando por dia
+
+- Novo campo no passo 4 do Padrão de grupo: **mínimo de pessoas trabalhando** em cada dia da semana, com "Todos os dias" para preencher de uma vez. O padrão é 1. Antes, o grupo seguia só o desenho, e um dia podia ficar com 1 pessoa ou ninguém trabalhando (por exemplo, quando as duas linhas que folgam domingo caíam juntas).
+- Nenhum dia fica abaixo do mínimo. O desenho muda onde for preciso, e esses dias aparecem marcados na prévia, com "Cobertura mínima: X de Y dias atendidos". Se o mínimo for impossível para a equipe, a viabilidade explica e a escala é ajustada automaticamente, sem afrouxar regra.
+- Escolha da melhor tentativa (as duas modalidades): primeiro nenhuma regra quebrada, depois menos dias fora do mínimo ou da cobertura, e só então o menor custo. Antes, uma tentativa com menos mudanças no desenho podia ganhar de outra que atendia o mínimo. Sem migração nova.
+
+## 2026-12-09 — Padrão de grupo: não deixar folgas no mesmo dia para quem segue a mesma linha
+
+- Nova opção no passo 3 do Padrão de grupo. Quando 2 ou mais funcionários seguem a mesma linha do desenho, cada um recebe a linha deslocada para que as folgas caiam em dias diferentes. Por exemplo, na linha com Sáb+Dom de folga, o 2º funcionário folga Qui+Sex e o 3º Ter+Qua. A forma do desenho continua a mesma.
+- Embaixo da linha de cada funcionário aparece o deslocamento ("começa 1 semana depois" ou "linha deslocada 2 dia(s)").
+- Ao cumprir as regras obrigatórias, a escala também evita juntar de novo essas folgas. Quando a linha não tem dias para todos, a viabilidade avisa. A prévia mostra quantos dias ficaram com 2 ou mais da mesma linha de folga.
+- Desligada, nada muda. Sem migração nova.
+
 ## 2026-12-09 — Padrão de grupo: desenho com várias semanas sem alargar a página
 
 - Ao escolher mais de 1 semana em "Semanas que se repetem", a tabela do desenho alargava o site inteiro e aparecia a barra de rolagem da página. Agora o quadro do desenho tem largura fixa: até 4 semanas cabem inteiras numa tela de computador, e com mais semanas (ou no celular) só o desenho rola para o lado, com a coluna "Linha" parada.

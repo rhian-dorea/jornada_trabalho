@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=grupo-largura">
+<link rel="stylesheet" href="./css/style.css?v=grupo-separar">
 </head>
 <body>
 <header>
@@ -115,21 +115,32 @@
           <div id="gpChips" class="ms-chips" aria-label="Filtros ativos do grupo" hidden></div>
           <p id="gpFilterNote" class="gen-filter-note" role="status" hidden></p>
         </div>
-        <section class="gen-step gen-step-wide" aria-labelledby="grT"><h3 id="grT"><span class="gen-step-n">2</span> Desenho do revezamento</h3>
-          <p class="hours-hint">Desenhe as linhas do revezamento (Pessoa 1, Pessoa 2...) e as semanas que se repetem. Ao gerar, o sistema distribui as folgas entre os funcionários do grupo seguindo o desenho e cumpre as regras obrigatórias (DSR do ciclo, 1 DSR em domingo, no máximo 6 dias seguidos, mulher sem 2 domingos seguidos, férias, feriados e o mês anterior). O que precisar mudar no desenho aparece marcado na prévia.</p>
+        <section class="gen-step gen-step-wide" aria-labelledby="grT"><h3 id="grT"><span class="gen-step-n">2</span> <span id="grTitle">Desenho do revezamento</span></h3>
+          <div class="group-modo" role="radiogroup" aria-label="Como montar o grupo">
+            <label class="group-modo-op"><input type="radio" name="gpModo" value="linha" checked><span><b>Por pessoa</b><small>Cada linha é o revezamento de uma pessoa; quem repete a linha começa depois.</small></span></label>
+            <label class="group-modo-op"><input type="radio" name="gpModo" value="equipe"><span><b>Por equipe</b><small>Você escolhe quantas equipes, quem é de cada uma e os dias de trabalho da equipe.</small></span></label>
+          </div>
+          <p class="hours-hint" id="grHint">Desenhe as linhas do revezamento (Pessoa 1, Pessoa 2...) e as semanas que se repetem. Ao gerar, o sistema distribui as folgas entre os funcionários do grupo seguindo o desenho e cumpre as regras obrigatórias (DSR do ciclo, 1 DSR em domingo, no máximo 6 dias seguidos, mulher sem 2 domingos seguidos, férias, feriados e o mês anterior). O que precisar mudar no desenho aparece marcado na prévia.</p>
           <div class="group-saved"><div><label for="grSaved">Desenho</label><select id="grSaved"></select></div><div><label for="grName">Nome do desenho</label><input id="grName" maxlength="60" placeholder="Ex.: Plantão fim de semana" autocomplete="off"></div><button type="button" id="grSave">Salvar desenho</button><button type="button" id="grDelete" class="danger-text" hidden>Excluir</button></div>
-          <div class="group-size"><div><label for="grPeople">Linhas (pessoas) no desenho</label><select id="grPeople"></select></div><div><label for="grWeeks">Semanas que se repetem</label><select id="grWeeks"></select></div><div><label for="grStart">No 1º dia do ciclo, usar a</label><select id="grStart"></select></div><div class="group-tools"><button type="button" id="grAllWeek">Todos Seg–Sex</button><button type="button" id="grStagger" title="A Pessoa 1 fica como está; as outras recebem o mesmo desenho com as folgas deslocadas na semana">Escalonar folgas</button></div></div>
+          <div class="group-size"><div><label for="grPeople" id="grPeopleLabel">Linhas (pessoas) no desenho</label><select id="grPeople"></select></div><div><label for="grWeeks">Semanas que se repetem</label><select id="grWeeks"></select></div><div><label for="grStart">No 1º dia do ciclo, usar a</label><select id="grStart"></select></div><div class="group-tools"><button type="button" id="grAllWeek">Todos Seg–Sex</button><button type="button" id="grStagger" title="A Pessoa 1 fica como está; as outras recebem o mesmo desenho com as folgas deslocadas na semana">Escalonar folgas</button></div></div>
           <div id="grGrid" class="group-grid" role="group" aria-label="Dias de trabalho de cada linha do desenho"></div>
-          <p class="hours-hint">Clique num dia para alternar <b>T</b> (trabalho) e <b>D</b> (DSR). A linha "Trabalhando" mostra quantas linhas do desenho trabalham em cada dia.</p>
+          <p class="hours-hint" id="grGridHint">Clique num dia para alternar <b>T</b> (trabalho) e <b>D</b> (DSR). A linha "Trabalhando" mostra quantas linhas do desenho trabalham em cada dia.</p>
           <div id="grMsgs" class="hours-msgs" aria-live="polite"></div>
         </section>
         <div class="gen-steps gen-steps-2">
-          <section class="gen-step" aria-labelledby="gpStep3"><h3 id="gpStep3"><span class="gen-step-n">3</span> Quem segue cada linha</h3>
+          <section class="gen-step" aria-labelledby="gpStep3"><h3 id="gpStep3"><span class="gen-step-n">3</span> <span id="gpStep3Title">Quem segue cada linha</span></h3>
             <p class="hours-hint" id="grPoolInfo"></p>
-            <p class="cov-hint">Automática: o 1º funcionário segue a Pessoa 1, o 2º a Pessoa 2... Quando há mais funcionários que linhas, quem repete uma linha começa uma semana depois, para as folgas não caírem todas juntas.</p>
+            <p class="cov-hint" id="grAutoHint">Automática: o 1º funcionário segue a Pessoa 1, o 2º a Pessoa 2... Quando há mais funcionários que linhas, quem repete uma linha começa uma semana depois, para as folgas não caírem todas juntas.</p>
+            <div id="gpSepararBox"><label class="gen-check gen-check-strong"><input type="checkbox" id="gpSeparar" aria-describedby="gpSepararHint"> Não deixar folgas no mesmo dia para quem segue a mesma linha</label>
+            <p class="cov-hint" id="gpSepararHint">Quando 2 ou mais funcionários seguem a mesma linha, cada um recebe a linha deslocada para que as folgas caiam em dias diferentes. A forma do desenho continua a mesma; só muda onde ela começa para cada um. Se a linha não tiver dias livres para todos, a viabilidade avisa.</p></div>
             <div id="grPick" class="group-pick"></div>
           </section>
-          <section class="gen-step" aria-labelledby="gpStep4"><h3 id="gpStep4"><span class="gen-step-n">4</span> Distribuição das folgas do grupo</h3>
+          <section class="gen-step" aria-labelledby="gpStep4"><h3 id="gpStep4"><span class="gen-step-n">4</span> Mínimo por dia e distribuição das folgas</h3>
+            <div class="gp-min">
+              <div class="gp-min-head"><b class="gp-min-title" id="gpMinTitle">Mínimo de pessoas trabalhando por dia</b><div><label for="gpMinAll">Todos os dias</label><input id="gpMinAll" type="number" min="0" max="500" inputmode="numeric" placeholder="mesmo nº" aria-describedby="gpMinHint"></div></div>
+              <div id="gpMinDays" class="cov-days" role="group" aria-labelledby="gpMinTitle"></div>
+              <p class="cov-hint" id="gpMinHint">Nenhum dia fica com menos gente trabalhando que o mínimo: o desenho muda onde for preciso, e esses dias aparecem marcados na prévia. 0 = sem mínimo nesse dia. Feriado com "Feriado = folga geral" não tem mínimo.</p>
+            </div>
             <div class="pref-controls pref-controls-2">
               <div><label for="gpConsec">Folgas em dias seguidos</label><select id="gpConsec"></select></div>
               <div><label for="gpMaxRun">Máximo de folgas seguidas</label><input id="gpMaxRun" type="number" min="0" max="7" value="0" inputmode="numeric" title="0 = sem limite"></div>
@@ -138,7 +149,7 @@
               <label class="gen-check"><input type="checkbox" id="gpBalWeekend"> Equilibrar sábados e domingos de folga entre os funcionários</label>
               <label class="gen-check"><input type="checkbox" id="gpPreserve"> Preservar folgas já gravadas no período</label>
             </div>
-            <p class="cov-hint">Ordem de prioridade: regras obrigatórias → dias já lançados e ajustes → desenho → estas preferências.</p>
+            <p class="cov-hint">Ordem de prioridade: regras obrigatórias → mínimo de pessoas por dia → dias já lançados e ajustes → desenho → estas preferências.</p>
           </section>
         </div>
         <div class="gen-actions"><button class="p" id="gpGenerate">Gerar escala</button><button id="gpAgain" disabled title="Outra distribuição com o mesmo desenho e as mesmas regras">Gerar outra opção</button><span id="gpMsg" role="status"></span></div>
@@ -240,6 +251,6 @@
 <div class="ov" id="ovLogin"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div class="login-actions"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div class="login-actions"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script type="module" src="./js/app.js?v=modalidades"></script>
+<script type="module" src="./js/app.js?v=grupo-separar"></script>
 </body>
 </html>
