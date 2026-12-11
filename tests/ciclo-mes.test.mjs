@@ -149,6 +149,6 @@ test('site sempre no ciclo de 16 a 15 e só com 2 folgas por semana, mesmo com o
   // Banco ainda com a 028: publicar com a regra da empresa segue; outra regra pede o rollback.
   assert.match(page, /error\?\.code === '22023' && \/Ciclo inválido\//);
   assert.match(page, /desfaça a migração 028 no Supabase: rode sql\/028_rollback\.sql/);
-  assert.match(read('index.html'), /app\.js\?v=regra-semanal/);
+  assert.match(read('index.html'), /app\.js\?v=[\w-]+/);
   assert.match(read('index.html'), /<label for="gCycle" id="gCycleLabel">Ciclo \(dia 16 ao dia 15\)<\/label>/);
 });

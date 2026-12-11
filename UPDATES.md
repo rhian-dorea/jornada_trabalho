@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-11 — Gerar escala: colunas DSR ciclo, Sáb · Dom e Alertas
+
+- Na prévia do Gerar escala (Escala automática e Padrão de grupo), as colunas de resumo no fim da grade ganharam largura fixa, fundo cinza-claro e uma borda que as separa dos dias. Os títulos ficam em duas linhas ("DSR ciclo", "Sáb Dom").
+- Sáb · Dom aparece na mesma cor e no mesmo tamanho do DSR ciclo (antes ficava cinza-claro).
+- Alertas virou uma etiqueta colorida: verde "✓ ok", laranja "⚠ n" (só avisos) e vermelha "⛔ n" (erros que impedem publicar). Passe o mouse para ver os alertas.
+
 ## 2026-12-11 — Primeiro ciclo começa em 13/12/2026
 
 - O primeiro ciclo da nova escala passa a ser de **13/12/2026 (domingo) a 15/01/2027**. O ciclo anterior fica de 16/11 a 12/12/2026, e os seguintes continuam do dia 16 ao dia 15.

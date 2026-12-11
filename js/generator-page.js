@@ -298,17 +298,19 @@ export function initGenerator(ctx) {
       renderCompare();
       // "Trabalhando no dia" fica no topo, logo abaixo dos dias; conta só quem está na grade (os desta modalidade).
       const sinal = SINAL_COBERTURA[modo] || '';
+      // Colunas de resumo (DSR ciclo, Sáb · Dom e Alertas) vazias nas linhas de contagem por dia.
+      const resumoVazio = '<td class="sum sum-first"></td><td class="sum"></td><td class="sum"></td>';
       const covRow = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia<small>de ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'} na grade</small></th><td></td>${v.coverage.map((n, i) => {
         if (!days[i].inPeriod) return '';
         const c = cov?.porIndice.get(i), status = c?.status || '';
         const tip = ddmm(days[i].date) + ': ' + (n === 0 ? 'ninguém trabalhando neste dia' : n + ' de ' + employees.length + ' trabalhando') + (days[i].holiday ? ' (feriado: ' + days[i].holiday.nome + ')' : '')
           + (c ? ` · pedido: ${PEDIDO_MODO[cov.modo]} ${c.pedido}${status === 'falta' ? ` (faltam ${c.pedido - n})` : status === 'sobra' ? ` (sobram ${n - c.pedido})` : n > c.pedido ? ` (${n - c.pedido} acima do mínimo)` : ' (atendido)'}` : '');
         return `<td class="${n === 0 ? 'zero' : status === 'falta' ? 'low' : status === 'sobra' ? 'over' : ''}" title="${esc(tip)}"><b class="cov-n">${n === 0 ? '<span aria-hidden="true">⚠ </span>0' : n}</b>${c ? `<small class="cov-req ${status}">${sinal}${c.pedido}</small>` : ''}</td>`;
-      }).join('')}<td></td><td></td><td></td></tr>`;
+      }).join('')}${resumoVazio}</tr>`;
       // Rodapé: de folga em cada dia (DSR e feriado), para comparar com quem trabalha.
       const offRow = `<tr class="off-row"><th scope="row" class="nm">De folga no dia<small>DSR e feriado</small></th><td></td>${days.map((d, i) => !d.inPeriod ? ''
-        : `<td>${codes.reduce((sum, row) => sum + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
-      const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo${transicao ? ' de 14/12 em diante (até 15/12 vale a regra antiga)' : ''}">DSR ciclo</th><th scope="col" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb · Dom</th><th scope="col">Alertas</th></tr>`;
+        : `<td>${codes.reduce((sum, row) => sum + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0)}</td>`).join('')}${resumoVazio}</tr>`;
+      const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" class="sum sum-first" title="Total de DSR no ciclo${transicao ? ` de ${ddmm(CHANGE_DATE)} em diante (antes vale a regra antiga)` : ''}">DSR<br>ciclo</th><th scope="col" class="sum" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb<br>Dom</th><th scope="col" class="sum">Alertas</th></tr>`;
       const from = publishFrom();
       const body = employees.map((e, pi) => {
         const list = v.issues[pi].concat(prefIssues[pi]), errors = list.filter(x => x.level === 'erro').length;
@@ -319,7 +321,7 @@ export function initGenerator(ctx) {
         }).join('');
         const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
         const info = [e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ');
-        return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx">${e.sexo}</td>${cells}<td class="num">${dsrCol[pi]}</td><td class="num fds" title="${folgas[pi].sabados} sábado(s) e ${folgas[pi].domingos} domingo(s) de folga">${folgas[pi].sabados} · ${folgas[pi].domingos}</td><td class="al ${state}" title="${esc(list.map(x => x.text).join('\n'))}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : 'ok'}</td></tr>`;
+        return `<tr><th scope="row" class="nm" title="${esc(e.nome + (info ? ' · ' + info : ''))}"><b>${esc(e.nome)}</b><small>${esc(info)}</small></th><td class="sx">${e.sexo}</td>${cells}<td class="num sum sum-first">${dsrCol[pi]}</td><td class="num fds sum" title="${folgas[pi].sabados} sábado(s) e ${folgas[pi].domingos} domingo(s) de folga">${folgas[pi].sabados} · ${folgas[pi].domingos}</td><td class="al sum" title="${esc(list.length ? list.map(x => x.text).join('\n') : 'Sem alertas')}"><span class="al-tag ${state}">${list.length ? (errors ? '⛔ ' : '⚠ ') + list.length : '✓ ok'}</span></td></tr>`;
       }).join('');
       el('Grid').innerHTML = `<table><thead>${head}${covRow}</thead><tbody>${body}</tbody><tfoot>${offRow}</tfoot></table>`;
       const covLines = cov ? cov.dias.filter(x => x.status !== 'ok').map(x => `<li class="${x.status === 'falta' ? 'erro' : 'aviso'}"><b>${ddmm(x.date)} (${DWN[x.dow]})</b>: ${x.trabalhando} trabalhando; o padrão pede ${PEDIDO_MODO[cov.modo]} ${x.pedido} (${x.status === 'falta' ? 'faltam ' + (x.pedido - x.trabalhando) : 'sobram ' + (x.trabalhando - x.pedido)}).</li>`) : [];
