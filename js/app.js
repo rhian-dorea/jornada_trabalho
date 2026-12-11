@@ -14,6 +14,7 @@ import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, 
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
 import { initPatternPage } from './padrao-page.js?v=ciclo-mes';
 import { initFixedDays, canFixDays } from './escala-fixa.js?v=ciclo-mes';
+import { regrasQuebradas } from './regras-quebradas.js?v=regras-quebradas';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
 // frame-ancestors, e a CSP em <meta> não vale para isso). Dentro de um frame, esconde tudo e não inicia.
@@ -333,11 +334,13 @@ function render(){
   renderManagerFilter();renderScopeFilter('role');renderScopeFilter('city');renderEmpFilter();renderExtractMenu();renderDsrFilter();
   if(ativos().length&&!viewEmps().length){
     $('#ttl').textContent=MN[m]+' '+y;
+    $('#ruleBreaks').innerHTML='';
     $('#view').innerHTML='<div class="empty-state"><strong>Nenhum funcionário para os filtros escolhidos</strong><p>Mude a busca, a função, a cidade, a seleção de funcionários ou de gestores, ou clique em Limpar filtros.</p></div>';
     $('#alerts').innerHTML='';return;
   }
   if(!ativos().length){
     $('#ttl').textContent=MN[m]+' '+y;
+    $('#ruleBreaks').innerHTML='';
     $('#view').innerHTML=S.emps.length?'<div class="empty-state"><strong>Nenhum funcionário ativo</strong><p>Funcionários desativados não aparecem na escala. Para voltar, reative em Funcionários (filtro Desativados).</p></div>'
       :'<div class="empty-state"><strong>Equipe ainda não cadastrada</strong><p>Abra Funcionários para adicionar a primeira pessoa à escala.</p></div>';
     $('#alerts').innerHTML='';return;
@@ -424,16 +427,34 @@ function render(){
   }
   for(const [id,value] of [['tM','m'],['tT','t'],['tW','w']]){$('#'+id).className=mode===value?'on':'';$('#'+id).setAttribute('aria-pressed',String(mode===value))}
   $('.lg').hidden=mode==='t';
-  /* Somente irregularidades reais permanecem visíveis; a validação continua no banco. */
-  const A=[];
-  viewEmps().forEach(e=>{for(let d=from;+d<=+to;d=add(d,1)){
-    if(!W(e.id,d))continue;
-    const issues=assessWork(e,d,W,S.settings.regras);
-    if(issues.restrictions.length)A.push('<b>'+esc(e.name)+'</b> em '+fd(d)+': ⛔ '+esc(issues.restrictions.map(r=>r.short).join(' · '))+'. Revise a escala.');
-    else if(issues.warnings.length)A.push('<b>'+esc(e.name)+'</b> em '+fd(d)+': ⚠ '+esc(issues.warnings.map(r=>r.short).join(' · '))+'.');
-  }});
-  $('#alerts').innerHTML=A.length?'<div class="d"><strong>Escalas para revisar</strong> · '+A.slice(0,5).join(' · ')+(A.length>5?' · +'+(A.length-5)+' outra(s)':'')+'</div>':'';
+  // Aviso no topo: quem está quebrando regra no mês exibido; os detalhes ficam na tabela embaixo da escala.
+  const rb=renderRuleBreaks(),nomes=[...new Map(rb.rows.map(x=>[x.e.id,x.e.name])).values()];
+  $('#alerts').innerHTML=rb.rows.length?'<div class="d"><strong>Regras quebradas em '+esc(rb.period)+'</strong> · '
+    +[rb.comErro.size?rb.comErro.size+' funcionário(s) com erro':'',rb.comAviso.size?rb.comAviso.size+' só com aviso':''].filter(Boolean).join(' · ')
+    +': '+nomes.slice(0,5).map(n=>'<b>'+esc(n)+'</b>').join(', ')+(nomes.length>5?' e +'+(nomes.length-5)+' outro(s)':'')
+    +' · <a href="#ruleBreaks">ver a tabela embaixo da escala</a></div>':'';
 }
+// Tabela "Regras quebradas" (embaixo da escala): uma linha por funcionário e regra no ciclo exibido (o mês), com os
+// funcionários dos filtros. Confere 7 dias seguidos, mulher em 2 domingos seguidos, 1 DSR em domingo no mês, 2 DSR
+// por semana ou o mínimo do regime compensatório (erros) e domingos seguidos dos homens (aviso).
+function renderRuleBreaks(){
+  const cycle=extractCycle(),period=cycleName(cycle),rows=[];
+  viewEmps().forEach(e=>regrasQuebradas(e,cycle,{statusAt:st,isWorking:W,restrictionsAt:restReasonsOn,rules:S.settings.regras,dsr:cycleAnalysis(e,cycle).dsr}).forEach(x=>rows.push({e,...x})));
+  rows.sort((a,b)=>(a.nivel==='erro'?0:1)-(b.nivel==='erro'?0:1)||a.e.name.localeCompare(b.e.name,'pt-BR'));
+  const comErro=new Set(rows.filter(x=>x.nivel==='erro').map(x=>x.e.id)),comAviso=new Set(rows.filter(x=>!comErro.has(x.e.id)).map(x=>x.e.id));
+  const total=comErro.size+comAviso.size;
+  const head='<div class="month-summary-head"><div><span class="eyebrow">Conferência das regras</span><h3>Regras quebradas · '+esc(period)+'</h3></div><span class="month-summary-count'+(comErro.size?' rb-count-bad':'')+'">'+total+' funcionário'+(total===1?'':'s')+'</span></div>';
+  const note='<p class="month-summary-note">Confere 7 dias seguidos de trabalho, mulher em 2 domingos seguidos, 1 DSR em domingo no mês (a partir de 16/12/2026), 2 DSR por semana ou o mínimo do regime compensatório e, como aviso, domingos seguidos dos homens. Semana ou mês ainda sem lançamento completo não entra na conta de DSR. Clique na data para abrir o dia.</p>';
+  const body=rows.map(x=>'<tr class="rb-'+x.nivel+'"><th scope="row"><span class="summary-name">'+esc(x.e.name)+'</span><small>'+esc([x.e.role,x.e.equipe].filter(Boolean).join(' · '))+'</small></th>'
+    +'<td><span class="rb-tag rb-'+x.nivel+'">'+(x.nivel==='erro'?'⛔ Erro':'⚠ Aviso')+'</span></td><td>'+esc(x.regra)+'</td>'
+    +'<td>'+(x.datas.length?x.datas.map(d=>'<button type="button" class="rb-date" data-rb-e="'+esc(x.e.id)+'" data-rb-d="'+key(d)+'" title="Abrir '+esc(x.e.name)+' em '+fd(d)+'">'+fd(d).slice(0,5)+'</button>').join(''):'—')+'</td>'
+    +'<td>'+esc(x.sugestao)+'</td></tr>').join('');
+  $('#ruleBreaks').innerHTML=head+note+(rows.length
+    ?'<div class="month-summary-scroll" role="region" aria-label="Regras quebradas" tabindex="0"><table class="rule-breaks-table"><thead><tr><th scope="col">Funcionário</th><th scope="col">Situação</th><th scope="col">Regra quebrada</th><th scope="col">Datas</th><th scope="col">Como corrigir</th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    :'<p class="month-summary-empty rb-ok">✓ Ninguém quebrando as regras em '+esc(period)+' (funcionários dos filtros).</p>');
+  return {rows,comErro,comAviso,period};
+}
+$('#ruleBreaks').addEventListener('click',ev=>{const b=ev.target.closest('[data-rb-d]');if(b)openDay(b.dataset.rbD,b.dataset.rbE)});
 
 function bounds(){
   let first,last;
