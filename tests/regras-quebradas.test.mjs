@@ -104,22 +104,14 @@ test('regime compensatório: DSR do ciclo abaixo do mínimo (31 × 2 ÷ 7 → 9)
   assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDate() === 31 ? 'F' : fimDeSemana(d))).some(x => /DSR no ciclo/.test(x.regra)));
 }));
 
-test('página de escalas: aviso e tabela "Regras quebradas" embaixo da escala', () => {
-  const html = read('index.html'), app = read('js/app.js'), css = read('css/style.css');
-  // Logo depois da escala (#view): o aviso (#alerts), a tabela e a análise individual (#monthSummary); nada no topo.
-  assert.match(html, /<div id="view"><\/div>\s*<section class="alerts" id="alerts"[^>]*><\/section>\s*<section id="ruleBreaks" class="month-summary rule-breaks"[^>]*><\/section>\s*<section id="monthSummary"/);
-  assert.ok(html.indexOf('id="alerts"') > html.indexOf('id="view"'), 'aviso embaixo da escala');
-  assert.match(css, /\.schedule-panel \.alerts:not\(:empty\) \+ \.rule-breaks \{ margin-top: 10px; \}/);
-  assert.match(html, /app\.js\?v=[\w-]+/);
-  assert.match(html, /style\.css\?v=[\w-]+/);
-  assert.match(app, /import \{ regrasQuebradas \} from '\.\/regras-quebradas\.js\?v=[\w-]+';/);
-  assert.match(app, /function renderRuleBreaks\(\)\{/);
-  assert.match(app, /<h3>Regras quebradas · '\+esc\(period\)\+'<\/h3>/);
-  assert.match(app, /<th scope="col">Funcionário<\/th><th scope="col">Situação<\/th><th scope="col">Regra quebrada<\/th><th scope="col">Datas<\/th><th scope="col">Como corrigir<\/th>/);
-  // Clicar na data abre o dia do funcionário.
-  assert.match(app, /\$\('#ruleBreaks'\)\.addEventListener\('click',ev=>\{const b=ev\.target\.closest\('\[data-rb-d\]'\);if\(b\)openDay\(b\.dataset\.rbD,b\.dataset\.rbE\)\}\);/);
-  // O aviso aponta para a tabela logo abaixo dele.
-  assert.match(app, /<strong>Regras quebradas em '\+esc\(rb\.period\)\+'<\/strong>/);
-  assert.match(app, /<a href="#ruleBreaks">ver os detalhes na tabela abaixo<\/a>/);
-  assert.match(css, /\.rb-tag\.rb-erro \{ background: var\(--dgb\); color: var\(--dg\); \}/);
+test('página de escalas: sem o aviso e sem a tabela "Regras quebradas"; nomes sem vermelho na Tabela', () => {
+  const html = read('index.html'), app = read('js/app.js');
+  // A empresa não usa mais o aviso nem a tabela: depois da escala (#view) vem direto o resumo do período.
+  assert.match(html, /<div id="view"><\/div>\s*<section id="monthSummary"/);
+  assert.ok(!html.includes('id="alerts"') && !html.includes('id="ruleBreaks"'));
+  assert.doesNotMatch(app, /regrasQuebradas|renderRuleBreaks|#ruleBreaks|#alerts|Regras quebradas em/);
+  // Tabela: o nome não fica vermelho com DSR pendente (sem a classe dsr-pending) e a ordem é a da lista.
+  assert.doesNotMatch(app, /dsr-pending|pendingFirst|Falta ajustar o DSR do ciclo/);
+  assert.match(app, /const tEmps=viewEmps\(\);/);
+  assert.match(app, /h\+='<td class="dsr-col" title="'\+esc\(an\.dsr\.granted\+' DSR no ciclo'\)\+'">'/);
 });
