@@ -17,13 +17,13 @@ test('primeiro ciclo: segunda 14/12/2026 a 15/01/2027; o anterior termina no dom
   assert.ok(k(c.start) > k(antes.end));
 });
 
-test('filtro de semana: opções no seletor de DSR, contagem só de D, destaque na Tabela', () => {
+test('filtro de semana: opções no seletor de DSR, contagem dos D da Tabela, destaque na Tabela', () => {
   const html = read('index.html'), app = read('js/app.js'), css = read('css/style.css');
   for (const [value, label] of [['week-ne', 'Semana sem 2 DSR (menos ou mais)'], ['week-lt', 'Semana com menos de 2 DSR'], ['week-gt', 'Semana com mais de 2 DSR']])
     assert.ok(html.includes(`<option value="${value}" data-label="${label}">${label}</option>`), value);
   assert.match(app, /const WEEK_FILTERS=\{'week-ne':n=>n!==2,'week-lt':n=>n<2,'week-gt':n=>n>2\};/);
   assert.match(app, /dsr\.weeks\.filter\(w=>!w\.vacation\)/);
-  assert.match(app, /if\(st\(e\.id,d\)==='F'\)n\+\+/);
+  assert.match(app, /if\(SHEET_CODE\[info\(e,d\)\.c\.split\(' '\)\[0\]\]==='D'\)n\+\+/);   // D lançado ou automático
   assert.match(app, /if\(WEEK_FILTERS\[dsrFilter\]\)return list\.filter\(e=>weekDsr\(e\)\.some\(w=>WEEK_FILTERS\[dsrFilter\]\(w\.n\)\)\);/);
   assert.match(app, /\(off\?' wk-off':''\)/);
   assert.match(app, /com '\+off\.n\+' DSR \(a regra é 2\)/);

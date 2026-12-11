@@ -95,14 +95,17 @@ function info(e,d){
   const reasons=restReasonsOn(e,d),alert=criticalRest(reasons)?' rule-alert':'';
   if(c==='H'||!c&&holidayOf(e,d)&&reasons.length)return{c:'h'+alert,t:'◆ Feriado — não soma DSR',detail:reasons.map(r=>r.short).join(' · ')};
   if(c==='F')return{c:'f'+alert,t:'D · DSR',detail:reasons.map(r=>r.short).join(' · ')};
+  // Dia sem lançamento em que a regra obriga o descanso (2 DSR na semana, domingo, 7 dias seguidos...): aparece como
+  // D de DSR automático (contorno tracejado). Ele já conta como DSR nas regras; no banco continua sem lançamento até
+  // alguém lançar o DSR.
   const blocked=restrictionsOn(e,d);
-  if(blocked.length)return{c:'blocked',t:'⛔ Descanso obrigatório',detail:blocked.map(r=>r.short).join(' · ')};
+  if(blocked.length)return{c:'f auto',t:'D · DSR automático',detail:'Descanso obrigatório: '+blocked.map(r=>r.short).join(' · ')+' · ainda sem lançamento'};
   return{c:'z',t:'—',detail:''};
 }
 const SHEET_WD=['D','S','T','Q','Q','S','S'];
 // D = DSR (folga) e F = Férias, na tela e nas extrações.
-const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'D',v:'F',h:'FE',blocked:'⛔',z:''};
-const CELL_SHORT={t:'Trabalho',f:'DSR',v:'Férias',h:'Feriado',bad:'Descanso',blocked:'Descanso',exception:'Aviso',z:''};
+const SHEET_CODE={t:'T',exception:'T',bad:'T',f:'D',v:'F',h:'FE',z:''};
+const CELL_SHORT={t:'Trabalho',f:'DSR',v:'Férias',h:'Feriado',bad:'Descanso',exception:'Aviso',z:''};
 // Jornada de horário (021): a vigente em cada dia; sem cadastro, o padrão. Nova vigência não muda dias anteriores.
 const hoursIn=(e,from,to)=>vigenciasNoPeriodo(S.hours,e.id,key(from),key(to));
 const hoursColumnsIn=(from,to)=>e=>colunasJornada(hoursIn(e,from,to));
@@ -145,7 +148,8 @@ const viewEmps=()=>{
 // ou o fim do ciclo é contada inteira (os dados carregados vão de segunda a domingo).
 const WEEK_FILTERS={'week-ne':n=>n!==2,'week-lt':n=>n<2,'week-gt':n=>n>2};
 const weekDsr=e=>cycleAnalysis(e,extractCycle()).dsr.weeks.filter(w=>!w.vacation).map(w=>{
-  let n=0;for(let d=w.start;+d<=+w.end;d=add(d,1))if(st(e.id,d)==='F')n++;
+  // Conta o D lançado e o D automático (descanso obrigatório sem lançamento), como aparecem na Tabela.
+  let n=0;for(let d=w.start;+d<=+w.end;d=add(d,1))if(SHEET_CODE[info(e,d).c.split(' ')[0]]==='D')n++;
   return {start:w.start,end:w.end,n};
 });
 // Mínimo de DSR do ciclo da pessoa: com férias no ciclo, a contagem recomeça na volta
@@ -300,8 +304,8 @@ function filterInfo(){
 }
 const extractStamp=()=>'Extraído em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' · '+$('#user').textContent;
 const cycleEmps=cycle=>{const days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);return pendingFirst(viewEmps())};
-// Na planilha, o descanso obrigatório (⛔ na tela) sai com o motivo por extenso.
-const extractCode=(e,d)=>{const o=info(e,d),c=o.c.split(' ')[0];return c==='blocked'?o.detail||'Descanso obrigatório':SHEET_CODE[c]??''};
+// Na planilha, as mesmas letras da tela (o DSR automático sai como D).
+const extractCode=(e,d)=>SHEET_CODE[info(e,d).c.split(' ')[0]]??'';
 const EXTRACTIONS={
   cycle(){
     const cycle=extractCycle();
@@ -391,7 +395,7 @@ function render(){
     const wkCss=d=>((semanaDe(d)-sem0)%2?' wk-b':'')+(d.getDay()===1&&+d!==+days[0]?' wk-start':'');
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
     const tEmps=pendingFirst(viewEmps());
-    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
+    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento) <span>· passe o mouse para ver o detalhe</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th><th scope="col" class="jr-col" title="Jornada diária (sem o almoço)">Jornada</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
