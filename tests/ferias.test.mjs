@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diasDeFerias, voltaMinima, ultimoDia, validarFerias, indexarFerias, feriasNoDia, semDiasDeFerias, descreverFerias,
   definirFerias, deFerias, voltaPadrao, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from '../js/ferias.js?v=ferias';
-import { setDsrPolicy } from '../js/schedule-policy.js?v=ciclo-mes';
+import { setDsrPolicy } from '../js/schedule-policy.js?v=ciclo-14';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { buildSchedule, fitCycleTarget, validateSchedule, toJourneyItems, vacationTarget, isWork } from '../js/scheduler.js?v=ciclo-mes';

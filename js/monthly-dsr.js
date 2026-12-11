@@ -1,4 +1,4 @@
-import { weekDates, uses5x2, weekRequirement, cycleRequirement, enforcedPeriods, periodRanges, periodRule, policyFor, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
+import { weekDates, uses5x2, weekRequirement, cycleRequirement, enforcedPeriods, periodRanges, periodRule, policyFor, inicioDaRegra } from './schedule-policy.js?v=ciclo-14';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 import { holidayOf } from './holidays.js?v=20261205-1';
 import { dsrDepoisDasFerias } from './ferias.js?v=ferias';

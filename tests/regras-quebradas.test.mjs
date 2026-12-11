@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, getDsrPolicy, policyDoRegime, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-mes';
+import { setDsrPolicy, getDsrPolicy, policyDoRegime, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-14';
 import { periodDsr } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 import { regrasQuebradas } from '../js/regras-quebradas.js?v=regras-quebradas';

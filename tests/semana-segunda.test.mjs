@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { weekDates, weekRequirement } from '../js/schedule-policy.js?v=ciclo-mes';
+import { weekDates, weekRequirement } from '../js/schedule-policy.js?v=ciclo-14';
 import { buildPeriodDays } from '../js/scheduler.js?v=visao-mensal';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');

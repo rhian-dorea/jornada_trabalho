@@ -1,5 +1,5 @@
 // Conferência das regras na página de escalas: quem está quebrando alguma regra no ciclo exibido (do dia 16 ao dia 15).
-// Importe sempre como './regras-quebradas.js?v=maximo-2'. Os módulos com estado (schedule-policy, holidays)
+// Importe sempre como './regras-quebradas.js?v=ciclo-14'. Os módulos com estado (schedule-policy, holidays)
 // são importados com as mesmas versões do app.js.
 //
 // Regras conferidas (cada uma vira uma linha da tabela "Regras quebradas", por funcionário):
@@ -13,8 +13,8 @@
 //  - erro: semana de segunda a domingo com mais de 2 DSR lançados (a regra é 2 folgas por semana, nem mais);
 //  - erro: DSR do ciclo abaixo do mínimo (regime compensatório), só quando o ciclo inteiro já tem lançamento;
 //  - aviso: homem com 4 domingos seguidos trabalhados (comércio: 3), Portaria MTE 2.041/2026, art. 5º.
-import { assessWork } from './rules.js?v=ciclo-mes';
-import { CHANGE_DATE, inicioDaRegra, getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
+import { assessWork } from './rules.js?v=ciclo-14';
+import { CHANGE_DATE, inicioDaRegra, getDsrPolicy } from './schedule-policy.js?v=ciclo-14';
 import { holidayOf } from './holidays.js?v=20261205-1';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 
