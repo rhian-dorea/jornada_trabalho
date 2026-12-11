@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-11 — Mês do calendário mesmo antes da migração 028
+
+- O site passa a usar sempre o mês do calendário (do dia 1º ao último dia), sem depender da chave `dia_inicio_ciclo` do banco. Antes, enquanto a 028 não era aplicada, o banco ainda devolvia 16 e o site continuava no ciclo de 16 a 15.
+- Calendário: a visão mensal mostra o mês, sem a legenda "Ciclo 16/11 a 15/12" nem as etiquetas "Início de ciclo" e "Fim de ciclo"; a Tabela e a extração .xlsx mostram o nome do mês ("Dezembro 2026").
+- A migração 028 continua necessária para o banco: sem ela, o regime compensatório ainda é conferido no ciclo de 16 a 15, e publicar com uma regra de DSR diferente da configuração pede a 028.
+
 ## 2026-12-11 — Ciclo da escala no mês do calendário
 
 - O ciclo da escala passa a ser o mês, do dia 1º ao último dia (antes, do dia 16 ao dia 15 do mês seguinte). Vale para o Gerar escala, o calendário, a exportação, os Dias fixos e o banco.

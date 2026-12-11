@@ -85,6 +85,11 @@ export function initGenerator(ctx) {
     if (cycleFor(new Date(y, m - 1, d)).end < CHANGE_DATE) return '';
     try { await setDsrRegime(ids, cicloInicio, regime); return ''; }
     catch (error) {
+      // Banco ainda no ciclo de 16 a 15 (sem a migração 028): não aceita o 1º dia do mês como início de ciclo.
+      if (error?.code === '22023' && /Ciclo inválido/.test(error?.message || '')) {
+        return escolhaDoRegime(getDsrPolicy()) === regime ? ''
+          : `Para publicar com a regra "${REGIMES_DSR[regime]}" no mês do calendário, rode a migração sql/028_ciclo_mes_calendario.sql no Supabase (passo a passo em docs/CONFIGURACAO_SUPABASE.md). Sem ela, o banco confere todos os funcionários pela regra "${REGIMES_DSR[escolhaDoRegime(getDsrPolicy())]}".`;
+      }
       if (!['PGRST202', 'PGRST205', '42883', '42P01'].includes(error?.code)) throw error;
       return escolhaDoRegime(getDsrPolicy()) === regime ? ''
         : `Para publicar com a regra "${REGIMES_DSR[regime]}", rode a migração sql/027_regime_dsr_funcionario.sql no Supabase (passo a passo em docs/CONFIGURACAO_SUPABASE.md). Sem ela, o banco confere todos os funcionários pela regra "${REGIMES_DSR[escolhaDoRegime(getDsrPolicy())]}".`;

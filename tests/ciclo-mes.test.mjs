@@ -11,6 +11,7 @@ import { buildPeriodDays, ciclosDaGrade, validateSchedule } from '../js/schedule
 import { validateCycleDsrWork, periodDsr } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { gerarAutomatica } from '../js/modalidades-escala.js?v=ciclo-mes';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
+import { scheduleConfigFrom } from '../js/settings.js?v=visao-mes';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const date = (y, m, d) => new Date(y, m - 1, d);
@@ -112,4 +113,21 @@ test('tela e banco: o mês na lista de ciclos, a dica de dezembro e a migração
   assert.match(sql, /p_ciclo < public\.inicio_ciclo_dsr\(date '2026-12-16'\)/);
   assert.match(rollback, /"dia_inicio_ciclo":16/);
   assert.match(read('sql/admin/verificar_migracoes.sql'), /028_ciclo_mes_calendario/);
+});
+
+test('site no mês do calendário mesmo com o banco ainda em 16 (antes da 028); visão mensal do dia 1º ao último', () => {
+  const antes = scheduleConfigFrom({ regras: { regime_dsr: 'semanal', meta_dez_2026: 'aviso', dia_inicio_ciclo: 16 }, feriados: [] });
+  assert.equal(antes.policy.cycleStartDay, 1);
+  assert.equal(scheduleConfigFrom({ regras: { dia_inicio_ciclo: 1 } }).policy.cycleStartDay, 1);
+  assert.equal(scheduleConfigFrom(null).policy.cycleStartDay, 1);
+  const app = read('js/app.js'), page = read('js/generator-page.js');
+  // Nome do ciclo é o mês; sem legenda nem etiquetas de início e fim de ciclo na visão mensal.
+  assert.match(app, /const cycleName=c=>c\.start\.getDate\(\)===1\?MN\[c\.start\.getMonth\(\)\]\+' '\+c\.start\.getFullYear\(\)/);
+  assert.match(app, /let h=mesCiclo\?'':'<div class="cycle-legend"/);
+  assert.match(app, /\(mesCiclo\?'':\+d===\+cyc\.start\?'<span class="cyc-label">Início de ciclo/);
+  assert.match(app, /\$\('#exLabel'\)\.textContent=cycleName\(extractCycle\(\)\)/);
+  // Banco ainda sem a 028: publicar com a regra da empresa segue; outra regra pede a migração.
+  assert.match(page, /error\?\.code === '22023' && \/Ciclo inválido\//);
+  assert.match(page, /rode a migração sql\/028_ciclo_mes_calendario\.sql/);
+  assert.match(read('index.html'), /app\.js\?v=visao-mes/);
 });

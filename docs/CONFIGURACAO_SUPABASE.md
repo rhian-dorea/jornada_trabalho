@@ -100,7 +100,7 @@ Sem a 027, o site só publica com a regra da configuração (com `regime_dsr = s
 3. Rode de novo `verificar_migracoes.sql` (coluna `028_ciclo_mes_calendario` = `true`) e atualize o site (Ctrl+F5). Em **Gerar escala**, a lista mostra os meses (Dezembro de 2026 aparece como transição).
 4. Regras de DSR já gravadas pela 027 com ciclo no dia 16 ficam na tabela, mas deixam de valer: grave de novo ao publicar o mês.
 
-Para voltar ao ciclo de 16 a 15, `sql/028_rollback.sql` grava `dia_inicio_ciclo = 16` e restaura as funções da 027 (não mexe na escala publicada). Teste em banco descartável: `tests/ciclo_mes_calendario.sql`, com as migrações 001–028.
+O site usa sempre o mês do calendário, mesmo antes da 028 (não lê `dia_inicio_ciclo`). Sem a 028, o banco ainda confere o regime compensatório no ciclo de 16 a 15 e não aceita gravar a regra de DSR por mês: só dá para publicar com a regra da configuração. O `sql/028_rollback.sql` grava `dia_inicio_ciclo = 16` e restaura as funções da 027 no banco (não mexe na escala publicada); o site continua no mês. Teste em banco descartável: `tests/ciclo_mes_calendario.sql`, com as migrações 001–028.
 
 ## Correção de erro `column "empresa_id" does not exist`
 
