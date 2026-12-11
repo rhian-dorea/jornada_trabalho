@@ -9,7 +9,7 @@ import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateWeeklyDsrMax, va
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-14';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
 import { initGenerator } from './generator-page.js?v=semana-14';
-import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
+import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, periodSummarySheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=resumo-periodo';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
 import { initPatternPage } from './padrao-page.js?v=semana-14';
@@ -109,11 +109,6 @@ const CELL_SHORT={t:'Trabalho',f:'DSR',v:'Férias',h:'Feriado',bad:'Descanso',ex
 // Jornada de horário (021): a vigente em cada dia; sem cadastro, o padrão. Nova vigência não muda dias anteriores.
 const hoursIn=(e,from,to)=>vigenciasNoPeriodo(S.hours,e.id,key(from),key(to));
 const hoursColumnsIn=(from,to)=>e=>colunasJornada(hoursIn(e,from,to));
-function journeyCell(e,days){
-  const spans=hoursIn(e,days[0],days.at(-1)),cols=colunasJornada(spans),over=spans.some(x=>x.carga>JORNADA_REGRAS.limite5x2);
-  const title='Jornada '+cols.jornada+' · almoço '+cols.inicioAlmoco+'–'+cols.fimAlmoco+' · '+cols.entrada+' às '+cols.saida+' · '+cols.vigencia;
-  return '<td class="jr-col'+(over?' over':'')+(spans.every(x=>x.padrao)?' std':'')+'" title="'+esc(title+(over?' · '+AVISO_LIMITE_5X2:''))+'">'+esc(cols.jornada)+'</td>';
-}
 // Login da diretoria (034): só a página Escalas, só consulta e extrai planilhas; sem o filtro de DSR.
 const isDiretoria=()=>role==='diretoria';
 // Filtro por gestor na página de escalas (gerente, diretoria e geral): vazio = todos; '' = funcionários sem gestor.
@@ -185,16 +180,22 @@ function daySummary(items){
 // Resumo do período embaixo da escala (substitui a antiga Análise individual): por funcionário, os dias de trabalho,
 // DSR, feriado e férias do período exibido (as mesmas letras da Tabela) e a jornada de horário: carga, entrada,
 // almoço e saída. Com mais de uma vigência no período, os horários aparecem em sequência (antes → depois).
-function renderMonthSummary(){
-  const policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
+// Resumo do período: dias de Trabalho, DSR, Feriado e Férias (as mesmas letras da Tabela) e a jornada de horário de
+// cada funcionário da visão. Usado na tabela embaixo da escala e na aba "Resumo do período" da extração.
+function periodEntries(cycle){
+  const dates=[];
   for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))dates.push(d);
-  const period=policy.cycleStartDay===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
-  const entries=viewEmps().map(e=>{
+  return viewEmps().map(e=>{
     const n={T:0,D:0,FE:0,F:0};
     for(const d of dates){const code=SHEET_CODE[info(e,d).c.split(' ')[0]];if(code in n)n[code]++}
     const spans=hoursIn(e,cycle.start,cycle.end);
     return {e,n,cols:colunasJornada(spans),padrao:spans.every(x=>x.padrao),over:spans.some(x=>x.carga>JORNADA_REGRAS.limite5x2)};
   });
+}
+function renderMonthSummary(){
+  const policy=getDsrPolicy(),cycle=cycleStartingIn(D);
+  const period=policy.cycleStartDay===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
+  const entries=periodEntries(cycle);
   const ferias=entries.some(x=>x.n.F);
   const title='<div class="month-summary-head"><div><span class="eyebrow">Resumo do período</span><h3>Dias e jornada de horário · '+esc(period)+'</h3></div><span class="month-summary-count">'+entries.length+' funcionário'+(entries.length===1?'':'s')+'</span></div>';
   const note='<p class="month-summary-note">Contagem dos dias lançados no período: Trabalho (T), DSR (D) e Feriado não trabalhado (FE)'+(ferias?' e Férias (F)':'')+'. Jornada é a carga diária sem o almoço; o horário é o cadastrado na página Jornada (sem cadastro, o padrão).</p>';
@@ -313,7 +314,8 @@ const EXTRACTIONS={
     const cycle=extractCycle();
     return{file:'escala_ciclo_'+isoDate(cycle.start)+'_a_'+isoDate(cycle.end),title:'Escala do ciclo '+cycleLabel(cycle),
       info:['Legenda: T Trabalho · D DSR (folga) · F Férias · FE Feriado não trabalhado · texto em vermelho = descanso obrigatório e o motivo (ex.: 7º dia seguido, 2 domingos seguidos) · vazio = sem lançamento'],
-      sheets:[cycleScheduleSheet({cycle,employees:cycleEmps(cycle),codeAt:extractCode,dsrOf:e=>cycleAnalysis(e,cycle).dsr,hoursOf:hoursColumnsIn(cycle.start,cycle.end)})]};
+      sheets:[cycleScheduleSheet({cycle,employees:cycleEmps(cycle),codeAt:extractCode,dsrOf:e=>cycleAnalysis(e,cycle).dsr,hoursOf:hoursColumnsIn(cycle.start,cycle.end)}),
+        periodSummarySheet({cycle,entries:periodEntries(cycle)})]};
   },
   dsr(){
     const cycle=extractCycle();
@@ -396,23 +398,31 @@ function render(){
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
     const tEmps=viewEmps();
     let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento) <span>· passe o mouse para ver o detalhe</span></p>'
-      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th><th scope="col" class="jr-col" title="Jornada diária (sem o almoço)">Jornada</th>';
+      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
-    h+='<th scope="col" class="dsr-col" title="DSR no '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+(cycleTarget?' / meta do ciclo':'')+'">DSR '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+'</th></tr></thead><tbody>';
-    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+4)+'">Nenhum funcionário neste ciclo.</td></tr>';
+    h+='<th scope="col" class="dsr-col" title="DSR no '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+(cycleTarget?' / meta do ciclo':'')+'">DSR '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+'</th></tr>';
+    // Linha "Trabalhando": quantos dos funcionários mostrados (com os filtros) têm Trabalho lançado em cada dia.
+    h+='<tr class="count-row"><th scope="row" class="nm" title="Funcionários com Trabalho lançado no dia, contando só os mostrados (filtros aplicados)">Trabalhando</th><td class="sx-col"></td>'
+      +days.map(d=>{const n=tEmps.filter(e=>W(e.id,d)).length,holiday=holidayOn(d);
+        return '<td class="cnt'+colCss(d)+(holiday?' holiday-col':'')+(n?'':' zero')+'" title="'+esc(WD[d.getDay()]+', '+fd(d)+' · '+n+' de '+tEmps.length+' trabalhando')+'">'+n+'</td>'}).join('')
+      +'<td class="dsr-col"></td></tr></thead><tbody>';
+    if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+3)+'">Nenhum funcionário neste ciclo.</td></tr>';
     // Com o filtro de semana, os dias da semana fora da regra (DSR diferente de 2) ficam destacados.
     const weekCheck=WEEK_FILTERS[dsrFilter];
     tEmps.forEach(e=>{
       const an=cycleAnalysis(e,cycle),offWeeks=weekCheck?weekDsr(e).filter(w=>weekCheck(w.n)):[];
       const offWeek=d=>offWeeks.find(w=>d>=w.start&&d<=w.end);
       // Sem destaque de quem está com DSR pendente (nome em vermelho): a Tabela mostra só a escala.
-      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>'+journeyCell(e,days);
+      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>';
       days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'',off=offWeek(d);
         h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+(off?' wk-off':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:'')+(off?' · semana de '+fd(off.start).slice(0,5)+' a '+fd(off.end).slice(0,5)+' com '+off.n+' DSR (a regra é 2)':''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
       h+='<td class="dsr-col" title="'+esc(an.dsr.granted+' DSR no ciclo')+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
+    // A linha "Trabalhando" fica presa logo abaixo das datas ao rolar a tabela.
+    const sheet=$('#view .cycle-sheet'),head=sheet?.tHead?.rows[0];
+    if(head)sheet.style.setProperty('--sheet-head',head.offsetHeight+'px');
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
