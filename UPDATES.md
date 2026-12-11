@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-11 — Gerar escala: semana de 14 a 20/12
+
+- Os dias já trabalhados até 13/12 (escala 6×1) podem obrigar o DSR logo na 1ª semana do ciclo: no máximo 6 dias seguidos de trabalho, e a mulher não trabalha 2 domingos seguidos. Por isso essa semana pode sair diferente do padrão ou dos filtros.
+- O Gerar escala agora avisa quem está nessa situação e por quê. Exemplo: "trabalhou de 09/12 a 13/12, DSR até 15/12".
+- No Padrão de grupo, esse DSR obrigatório cai no dia mais perto das folgas do desenho, e não mais em qualquer dia da semana.
+
 ## 2026-12-11 — Opção FE (Feriado) na janela do dia
 
 - Quando o dia é feriado para o funcionário, a janela do dia mostra **FE · Feriado** no lugar de DSR. Assim dá para marcar o feriado de novo depois de limpar, sem o dia ficar em branco. A tecla D também marca FE nesse dia.

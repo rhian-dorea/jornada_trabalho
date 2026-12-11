@@ -187,6 +187,12 @@ export function generateSchedule(options) {
         if (c.length > need) score += 40;
         // Padrão de grupo: segue o desenho (folga onde ele tem folga), salvo quando uma regra obriga outra coisa.
         if (desenho) for (let i = 0; i < 7; i++) { const want = desenho(pi, w * 7 + i); if (want && (want === 'F') !== c.includes(i)) score += 400; }
+        // Folga fora do desenho (ex.: DSR obrigatório na 1ª semana por causa dos dias trabalhados antes do ciclo): no
+        // dia mais perto de uma folga do desenho, para mudar o mínimo da semana.
+        if (desenho) {
+          const folgas = [0, 1, 2, 3, 4, 5, 6].filter(i => desenho(pi, w * 7 + i) === 'F');
+          if (folgas.length) for (const i of c) if (desenho(pi, w * 7 + i) === 'T') score += 12 * Math.min(...folgas.map(j => Math.abs(j - i)));
+        }
         if (!fem && c.includes(6) && op[6]) score -= s.gap * 4;
         if (longest <= 6) { if (score < bestScore) { bestScore = score; best = c; } }
         else if (longest * 100 + score < fallbackScore) { fallbackScore = longest * 100 + score; fallback = c; }

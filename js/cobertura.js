@@ -3,7 +3,7 @@
 // quebrar as regras obrigatórias (viabilidade) e, DEPOIS de gerar, o que foi alcançado em cada dia.
 // Funções puras (sem DOM nem banco). Os padrões salvos ficam neste navegador, como os do Padrão de grupo.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { parseOps, isWork, vacationTarget } from './scheduler.js?v=ciclo-14';
+import { parseOps, isWork, vacationTarget, seed } from './scheduler.js?v=semana-14';
 import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-14';
 import { criarPadroesSalvos } from './padroes-salvos.js?v=modalidades';
 
@@ -97,6 +97,24 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
   let maiorSemOp = 0;
   for (let k = 0, run = 0; k < 14; k++) { run = op[k % 7] ? 0 : run + 1; maiorSemOp = Math.max(maiorSemOp, Math.min(run, 7)); }
   const nomesSemOp = lista(semOp.map(i => DIAS_PLURAL[i]));
+  // Dias já trabalhados antes da grade (ex.: escala 6×1 até 13/12/2026): podem obrigar o DSR logo na 1ª semana, fora
+  // do padrão ou do desenho escolhido (no máximo 6 dias seguidos; mulher não trabalha 2 domingos seguidos).
+  if (days.length >= 7) {
+    const inicio = days[0].date, primeiroDomingo = days.findIndex(d => d.dow === 6), antes = [];
+    employees.forEach(e => {
+      const { run, sundays } = seed(e.id, inicio, history), motivos = [];
+      if (run >= 2 && run <= 6) {
+        const ultimo = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 6 - run), desde = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() - run);
+        motivos.push(`trabalhou de ${dm(desde)} a ${dm(new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() - 1))}, DSR até ${dm(ultimo)}`);
+      } else if (run >= 7) motivos.push(`trabalhou os 7 dias antes de ${dm(inicio)}, DSR em ${dm(inicio)}`);
+      if ((e.sexo ?? e.sex) === 'F' && sundays >= 1 && primeiroDomingo >= 0)
+        motivos.push(`trabalhou no domingo ${dm(new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() - (inicio.getDay() || 7)))}, DSR no domingo ${dm(days[primeiroDomingo].date)}`);
+      if (motivos.length) antes.push(`${nome(e)} (${motivos.join('; ')})`);
+    });
+    if (antes.length)
+      add('historico', 'info', `Semana de ${dm(inicio)}: ${plural(antes.length, 'pessoa tem', 'pessoas têm')} DSR obrigatório por causa dos dias já lançados antes do ciclo e pode${antes.length === 1 ? '' : 'm'} sair do padrão nessa semana: ${antes.slice(0, 12).join('; ')}${antes.length > 12 ? `; e mais ${antes.length - 12}` : ''}.`,
+        { regras: ['máximo de 6 dias seguidos de trabalho', regraMulher], funcionarios: antes.map(t => t.slice(0, t.indexOf(' ('))), sugestao: 'É a lei: o banco recusa 7 dias seguidos de trabalho. Nas semanas seguintes o padrão volta.' });
+  }
   if (consecutivas === 'proibir' && semOp.some(i => semOp.includes((i + 1) % 7)))
     add('seguidas', 'preferencia', `Sem operação nos ${nomesSemOp}: todos ficam de folga nesses dias, e as folgas seguidas não podem ser evitadas neles.`,
       { regras: ['folgas seguidas: "Não permitir"'], funcionarios: ['todos'], sugestao: 'Marque um desses dias em "Dias de operação" ou escolha "Tanto faz" em "Folgas em dias seguidos".' });

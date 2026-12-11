@@ -9,11 +9,11 @@
 // Não mexe em dias fixados (ajustes manuais, férias, lançamentos mantidos), feriados, dias sem operação (que são
 // sempre folga), dias antes de "Publicar a partir de" nem dias anteriores a 14/12/2026. Função pura.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { isWork, parseOps, seed as historico, shuffled, ciclosDaGrade, faltaDomingoDsr } from './scheduler.js?v=ciclo-14';
+import { isWork, parseOps, seed as historico, shuffled, ciclosDaGrade, faltaDomingoDsr } from './scheduler.js?v=semana-14';
 import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-14';
 
 export const PESOS = Object.freeze({
-  regra: 1e6, proibida: 1e4, cobertura: 1000, domingos: 800, desenho: 300, semanaSeis: 250, seisSeguidos: 40,
+  regra: 1e6, proibida: 1e4, cobertura: 1000, domingos: 800, desenho: 300, semanaSeis: 250, seisSeguidos: 40, desenhoPerto: 10,
   excesso: 40, mesmoDia: 100, equipe: 400, fds: 2, alternar: 1, equilibrio: 1, prioridade: 2, juntas: 2
 });
 const DIAS_PRIORIDADE = { sabado: [5], domingo: [6], fimdesemana: [5, 6] };
@@ -103,6 +103,12 @@ export function otimizarEscala(result, o = {}) {
       if (!conta[i] || row[i] === 'V' || row[i] === 'H') continue;
       const want = desenho(pi, i);
       if (want && (want === 'F') !== (row[i] === 'F')) cost += P.desenho;
+      // DSR fora do desenho (ex.: obrigatório na 1ª semana pelos dias trabalhados antes do ciclo): perto de uma folga
+      // do desenho na mesma semana, para mudar o mínimo da semana.
+      if (want === 'T' && row[i] === 'F') {
+        const w0 = i - (i % 7), folgas = [0, 1, 2, 3, 4, 5, 6].filter(k => w0 + k < n && desenho(pi, w0 + k) === 'F');
+        if (folgas.length) cost += P.desenhoPerto * Math.min(...folgas.map(k => Math.abs(w0 + k - i)));
+      }
     }
     for (const r of protect) {
       const got = days.filter((d, i) => d.inPeriod && d.date >= r.from && d.date <= r.to && row[i] === 'F').length;
