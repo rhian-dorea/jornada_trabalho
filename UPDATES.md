@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-11 — Escala mais rápida para abrir (migração 029)
+
+- A página de escalas às vezes não abria, com "Não foi possível carregar a escala" e "canceling statement due to statement timeout". O banco cancelava a leitura dos lançamentos porque conferia a permissão em cada lançamento, uma a uma.
+- A migração `sql/029_leitura_rapida_jornadas.sql` confere a permissão uma vez por consulta. Cada login continua vendo exatamente os mesmos funcionários. Num teste com 480 funcionários fictícios e 7 semanas de escala, a leitura caiu de 6 a 15 segundos para menos de 1 segundo.
+- Se o banco ainda demorar demais, o site agora explica o erro e pede para clicar em Atualizar.
+- Passo a passo em `docs/CONFIGURACAO_SUPABASE.md`.
+
 ## 2026-12-11 — Gerar escala: colunas DSR ciclo, Sáb · Dom e Alertas
 
 - Na prévia do Gerar escala (Escala automática e Padrão de grupo), as colunas de resumo no fim da grade ganharam largura fixa, fundo cinza-claro e uma borda que as separa dos dias. Os títulos ficam em duas linhas ("DSR ciclo", "Sáb Dom").

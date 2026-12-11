@@ -479,6 +479,8 @@ function explain(error){
   if(error.code==='40001')return 'Conflito de edição. Os dados foram atualizados; revise e tente novamente.';
   if(error.code==='42501')return 'Acesso negado ou sessão expirada. Verifique suas permissões.';
   if(error.code==='23514')return error.message;
+  // 57014: o banco cancelou a consulta por tempo ("canceling statement due to statement timeout").
+  if(error.code==='57014'||/statement timeout/i.test(error.message||''))return 'O banco demorou demais para responder e cancelou a leitura. Clique em Atualizar. Se continuar, aplique sql/029_leitura_rapida_jornadas.sql no Supabase.';
   return error.message || 'Falha de conexão. Tente novamente.';
 }
 async function refresh(){

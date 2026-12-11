@@ -1,6 +1,6 @@
 -- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
 -- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
--- Quais migrações já estão aplicadas neste banco? (013 a 028) Só lê dados. Cole no SQL Editor e clique em Run.
+-- Quais migrações já estão aplicadas neste banco? (013 a 029) Só lê dados. Cole no SQL Editor e clique em Run.
 -- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
 select
   coalesce((select public.dsr_minimo_mensal(date '2026-12-20') = 7
@@ -26,4 +26,5 @@ select
   to_regclass('public.ferias') is not null                                           as "026_ferias",
   to_regclass('public.regime_dsr_funcionario') is not null                           as "027_regime_dsr_funcionario",
   coalesce((select bool_or(prosrc like '%greatest(v_inicio, date ''2026-12-16'')%') from pg_proc
-            where proname = 'validar_dsr_mensal_trigger'), false)                    as "028_ciclo_mes_calendario";
+            where proname = 'validar_dsr_mensal_trigger'), false)                    as "028_ciclo_mes_calendario",
+  to_regprocedure('public.funcionarios_visiveis()') is not null                      as "029_leitura_rapida_jornadas";
