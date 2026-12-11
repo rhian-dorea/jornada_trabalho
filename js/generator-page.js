@@ -10,7 +10,7 @@ import { DIAS_SEMANA, MODOS_COBERTURA, SINAL_COBERTURA, PRIORIDADES, CONSECUTIVA
 import { gerarAutomatica, gerarPorGrupo, atribuirLinhas } from './modalidades-escala.js?v=ciclo-mes';
 import { getDsrPolicy, cycleFor, generationTarget, cycleDsrTarget, weekendDays, CHANGE_DATE, REGIMES_DSR, policyDoRegime, escolhaDoRegime, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { CICLO_DO_SITE } from './settings.js?v=ciclo-16';
+import { CICLO_DO_SITE, REGIME_DO_SITE } from './settings.js?v=regra-semanal';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, filtrarFuncionarios, SEM } from './filtros-funcionarios.js?v=modalidades';
@@ -34,16 +34,18 @@ export function initGenerator(ctx) {
   const G = { rec: {}, roster: null, busy: false };
 
   // ───── Período (comum) ─────
-  // Ciclos da escala (padrão: o mês do calendário). Dezembro/2026 é o mês da transição: a nova regra vale de 16/12 em diante.
+  // Ciclos da escala (dia 16 ao dia 15). O primeiro da nova escala vai de 14/12/2026 a 15/01/2027: a nova regra vale de 14/12 em diante.
   const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   function fillCycles() {
     const select = $('#gCycle'), current = select.value, today = new Date(), startDay = getDsrPolicy().cycleStartDay;
     const first = cycleFor(today < CHANGE_DATE ? today : CHANGE_DATE, startDay).start, options = [];
-    for (let i = 0, d = first; i < 14; i++, d = new Date(d.getFullYear(), d.getMonth() + 1, d.getDate())) {
+    // Um ciclo depois do outro (o primeiro da nova escala vai de 14/12/2026 a 15/01/2027).
+    for (let i = 0, d = first; i < 14; i++) {
       const { start, end } = cycleFor(d, startDay);
+      d = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
       const nome = startDay === 1 ? `${MESES[start.getMonth()]} de ${start.getFullYear()} (${fmtDate(start).slice(0, 5)} a ${fmtDate(end).slice(0, 5)})` : `${fmtDate(start)} a ${fmtDate(end)}`;
-      options.push(new Option(`${nome}${+start === +CHANGE_DATE ? ' (início da 5×2)' : start < CHANGE_DATE && end >= CHANGE_DATE ? ' (transição: 5×2 a partir de 16/12)' : ''}`, dateKey(start)));
+      options.push(new Option(`${nome}${+start === +CHANGE_DATE ? ' (início da 5×2)' : start < CHANGE_DATE && end >= CHANGE_DATE ? ` (transição: 5×2 a partir de ${fmtDate(CHANGE_DATE).slice(0, 5)})` : ''}`, dateKey(start)));
     }
     select.replaceChildren(...options);
     const fallback = dateKey(cycleFor(today < CHANGE_DATE ? CHANGE_DATE : today, startDay).start);
@@ -68,19 +70,19 @@ export function initGenerator(ctx) {
   function renderRegimeHint(px) {
     const box = $(`#${px}RegimeHint`), cycle = currentCycle();
     if (!box || !cycle) { if (box) box.textContent = ''; return; }
-    // No mês da transição (dezembro/2026), o alvo conta de 16/12 em diante; antes vale a regra antiga (6×1).
+    // No mês da transição (dezembro/2026), o alvo conta de 14/12 em diante; antes vale a regra antiga (6×1).
     const s = inicioDaRegra(cycle.start), dias = Math.round((cycle.end - s) / 86400000) + 1;
     const periodo = s > cycle.start ? `${fmtDate(cycle.start)} a ${fmtDate(cycle.end)}: até ${fmtDate(new Date(s.getFullYear(), s.getMonth(), s.getDate() - 1))} vale a regra antiga (6×1); de ${fmtDate(s)} a ${fmtDate(cycle.end)}`
       : `${fmtDate(cycle.start)} a ${fmtDate(cycle.end)}`;
     const { sabados, domingos } = weekendDays(s, cycle.end);
-    box.innerHTML = cycle.end < CHANGE_DATE ? `Ciclo ${periodo}: antes de 16/12/2026, quando ainda vale a regra antiga (6×1).`
+    box.innerHTML = cycle.end < CHANGE_DATE ? `Ciclo ${periodo}: antes de ${fmtDate(CHANGE_DATE)}, quando ainda vale a regra antiga (6×1).`
       : regimeDe(px) === 'semanal'
       ? `Ciclo ${periodo}: ${sabados} sábados + ${domingos} domingos = <b>${sabados + domingos} folgas</b> por pessoa, 2 em cada semana de segunda a domingo (Portaria MTE 2.041/2026, art. 4º, § 1º). Na semana que cruza a virada do ciclo, as folgas ficam no ciclo em que caem o sábado e o domingo dela. Com férias no ciclo, contam só os sábados e domingos depois da volta.`
       : `Ciclo ${periodo}: ${dias} dias × 2 ÷ 7 = ${(dias * 2 / 7).toFixed(2).replace('.', ',')} → <b>${cycleDsrTarget(s, cycle.end)} folgas</b> por pessoa, em quaisquer dias do ciclo (Portaria MTE 2.041/2026, art. 4º, § 4º). Com férias no ciclo, conta só a partir da volta.`;
   }
   // Grava a regra dos funcionários antes da publicação. Sem a migração 027, só publica se a regra escolhida for a
-  // mesma da configuração da empresa (o banco confere todos por ela). Ciclo que termina antes de 16/12/2026 (regra
-  // antiga, 6×1): não há regra de DSR a gravar. Dezembro/2026 (transição) grava, e vale de 16/12 em diante (028).
+  // mesma da configuração da empresa (o banco confere todos por ela). Ciclo que termina antes de 14/12/2026 (regra
+  // antiga, 6×1): não há regra de DSR a gravar. Dezembro/2026 (transição) grava, e vale de 14/12 em diante (028).
   async function gravarRegime(ids, cicloInicio, regime) {
     const [y, m, d] = cicloInicio.split('-').map(Number);
     if (cycleFor(new Date(y, m - 1, d)).end < CHANGE_DATE) return '';
@@ -100,6 +102,7 @@ export function initGenerator(ctx) {
   const canEdit = () => ['gestor', 'administrador', 'geral'].includes(ctx.state().role);
   const installed = () => ctx.state().schedule?.installed;
   const cicloDoBanco = () => ctx.state().schedule?.cicloDoBanco ?? null;
+  const regimeDoBanco = () => ctx.state().schedule?.regimeDoBanco ?? null, metaDoBanco = () => ctx.state().schedule?.metaDoBanco ?? null;
   const activeEmployees = () => ctx.state().emps.filter(e => e.ativo);
   const history = (id, date) => G.rec[id]?.[dateKey(date)] || '';
   // Lançamentos de 35 dias antes da grade até o fim: dias fora do ciclo, antes de "Publicar a partir de", sequências
@@ -114,13 +117,14 @@ export function initGenerator(ctx) {
   // A regra de DSR (2 folgas por semana × regime compensatório) é escolhida em cada modalidade, logo abaixo.
   function renderRegime() {
     const p = getDsrPolicy();
-    const meta = { aviso: 'aviso (não bloqueia)', obrigatoria: 'obrigatória', off: 'desligada' }[p.metaDez];
-    $('#genRegime').innerHTML = `<span class="pill" title="Meta interna da empresa para o ciclo de dezembro/2026. Vale só com a regra de 2 folgas por semana."><b>Meta dez/26 (1+1+5):</b> ${meta}</span>`
+    $('#genRegime').innerHTML = `<span class="pill" title="Portaria MTE 2.041/2026, art. 4º, § 1º. A empresa não usa o regime compensatório (dias × 2 ÷ 7) nem a meta de dezembro/2026."><b>Regra de DSR:</b> 2 folgas em cada semana (a partir de ${fmtDate(CHANGE_DATE)})</span>`
       + `<span class="pill" title="${p.jornadaMin > 480 ? 'Acima de 8h por dia sem acordo coletivo: base na liminar do STF (ADIs 8041/8042), que ainda pode mudar no julgamento.' : ''}"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}${p.jornadaMin === 504 ? ' · 42h/semana (liminar STF)' : ''}</span>`
       + '<span class="pill" title="Regra obrigatória em todas as modalidades: um dos DSR do ciclo cai num domingo (feriado não conta).">1 DSR em domingo por ciclo</span>'
       + (p.comercio ? '<span class="pill">Comércio: domingo a cada 3 semanas</span>' : '')
       + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>')
       // Banco com outro ciclo (migração 028 aplicada: dia 1): o regime compensatório e a regra de DSR por funcionário são conferidos no ciclo do banco.
+      // Banco com regime compensatório ou meta de dezembro obrigatória na configuração: ele bloquearia pela regra dele.
+      + (installed() && ((regimeDoBanco() && regimeDoBanco() !== REGIME_DO_SITE) || metaDoBanco() === 'obrigatoria') ? `<span class="pill bad" title="Banco: regime_dsr = ${esc(regimeDoBanco() || '')}, meta_dez_2026 = ${esc(metaDoBanco() || '')}.">Banco com outra regra de DSR na configuração: rode no Supabase update public.config_escala set regras = regras || '{"regime_dsr":"semanal","meta_dez_2026":"off"}' where id = 1;</span>` : '')
       + (installed() && cicloDoBanco() && cicloDoBanco() !== CICLO_DO_SITE ? `<span class="pill bad" title="O site usa o ciclo do dia ${CICLO_DO_SITE} ao dia ${CICLO_DO_SITE - 1}; o banco está com dia_inicio_ciclo = ${cicloDoBanco()}.">Banco com o ciclo no mês do calendário (migração 028): rode sql/028_rollback.sql no Supabase para voltar ao ciclo de 16 a 15</span>` : '');
   }
 
@@ -261,9 +265,9 @@ export function initGenerator(ctx) {
       }).join('');
       const withErr = v.issues.filter(list => list.some(x => x.level === 'erro')).length;
       const withWarn = v.issues.filter(list => list.some(x => x.level === 'aviso') && !list.some(x => x.level === 'erro')).length;
-      // Mês da transição (dezembro/2026): o alvo e a coluna "DSR ciclo" contam de 16/12 em diante.
+      // Mês da transição (dezembro/2026): o alvo e a coluna "DSR ciclo" contam de 14/12 em diante.
       const transicao = Boolean(res.target) && days.some(d => d.inPeriod && d.date < CHANGE_DATE), dsrCol = transicao ? v.dsrRegra : v.dsrCount;
-      const naRegra = d => d.inPeriod && d.date >= CHANGE_DATE, desde = transicao ? ' de 16/12 em diante' : '';
+      const naRegra = d => d.inPeriod && d.date >= CHANGE_DATE, desde = transicao ? ` de ${fmtDate(CHANGE_DATE).slice(0, 5)} em diante` : '';
       const totalDsr = dsrCol.reduce((a, b) => a + b, 0), avg = employees.length ? totalDsr / employees.length : 0;
       // Alvo do ciclo: 2 folgas por semana = sábados + domingos do ciclo; regime compensatório = fórmula da Portaria
       // (dias × 2 ÷ 7, arredondado para cima).
@@ -285,7 +289,7 @@ export function initGenerator(ctx) {
         + (prefCount ? `<span class="pill warn"><b>${prefCount}</b> preferência(s) de folga não atendida(s)</span>` : '')
         + (M.seed ? `<span class="pill"><b>Opção ${M.seed + 1}</b></span>` : '')
         + (!res.target
-          ? `<span class="pill" title="Antes de 16/12/2026 vale a regra antiga (6×1): 4 DSR no mês e no máximo 6 dias seguidos."><b>Regra antiga (6×1)</b> · ciclo antes de 16/12/2026</span>`
+          ? `<span class="pill" title="Antes de 14/12/2026 vale a regra antiga (6×1): 4 DSR no mês e no máximo 6 dias seguidos."><b>Regra antiga (6×1)</b> · ciclo antes de 14/12/2026</span>`
           : M.regime === 'compensatorio'
           ? `<span class="pill ok" title="Regime compensatório (Portaria MTE 2.041/2026, art. 4º, § 4º) aplicado aos dias do ciclo: cada pessoa fecha o ciclo com esse número de DSR, em quaisquer dias; a semana pode ter menos de 2, sem passar de 6 dias seguidos de trabalho."><b>Regime compensatório${desde}:</b> ${cycleDays} dias × 2 ÷ 7 = ${br(formula)} → <b>${res.target}</b> DSR por pessoa</span>`
           : `<span class="pill ok" title="Portaria MTE 2.041/2026, art. 4º, § 1º: 2 DSR em cada semana de segunda a domingo. Cada pessoa fecha o ciclo com 1 folga para cada sábado e cada domingo do ciclo; na semana que cruza a virada do ciclo, as folgas ficam no ciclo em que caem o sábado e o domingo dela."><b>2 folgas por semana${desde}:</b> ${sabados} sábados + ${domingos} domingos → <b>${res.target}</b> DSR por pessoa</span>`)
@@ -304,7 +308,7 @@ export function initGenerator(ctx) {
       // Rodapé: de folga em cada dia (DSR e feriado), para comparar com quem trabalha.
       const offRow = `<tr class="off-row"><th scope="row" class="nm">De folga no dia<small>DSR e feriado</small></th><td></td>${days.map((d, i) => !d.inPeriod ? ''
         : `<td>${codes.reduce((sum, row) => sum + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0)}</td>`).join('')}<td></td><td></td><td></td></tr>`;
-      const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo${transicao ? ' de 16/12 em diante (até 15/12 vale a regra antiga)' : ''}">DSR ciclo</th><th scope="col" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb · Dom</th><th scope="col">Alertas</th></tr>`;
+      const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" title="Total de DSR no ciclo${transicao ? ' de 14/12 em diante (até 15/12 vale a regra antiga)' : ''}">DSR ciclo</th><th scope="col" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb · Dom</th><th scope="col">Alertas</th></tr>`;
       const from = publishFrom();
       const body = employees.map((e, pi) => {
         const list = v.issues[pi].concat(prefIssues[pi]), errors = list.filter(x => x.level === 'erro').length;

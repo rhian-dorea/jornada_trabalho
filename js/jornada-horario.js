@@ -3,7 +3,7 @@
 // O banco (migração 021, public.horario_jornada_erro) repete as mesmas regras de bloqueio.
 
 export const JORNADA_REGRAS = Object.freeze({
-  // Padrão da nova escala 5×2 (a partir de 16/12/2026): 8h24 por dia = 42h por semana.
+  // Padrão da nova escala 5×2 (a partir de 14/12/2026): 8h24 por dia = 42h por semana.
   padrao: Object.freeze({ carga: 8 * 60 + 24, almoco: 2 * 60, entrada: 8 * 60, inicioAlmoco: 12 * 60 }),
   // Acima deste valor o salvamento é permitido, com aviso.
   limite5x2: 8 * 60 + 24,

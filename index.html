@@ -61,10 +61,9 @@
           <div id="gChips" class="ms-chips" aria-label="Filtros ativos" hidden></div>
           <p id="gFilterNote" class="gen-filter-note" role="status" hidden></p>
         </div>
-        <fieldset class="gen-regra" aria-describedby="gRegimeHint"><legend>Regra de DSR <small>vale para os funcionários desta modalidade</small></legend>
+        <fieldset class="gen-regra" aria-describedby="gRegimeHint"><legend>Regra de DSR <small>a empresa usa só 2 folgas por semana</small></legend>
           <div class="group-modo">
             <label class="group-modo-op"><input type="radio" name="gRegime" value="semanal" checked><span><b>2 folgas por semana</b><small>Cada pessoa fecha o ciclo com 1 folga para cada sábado e cada domingo do ciclo (ex.: 4 sábados + 4 domingos = 8), com 2 folgas em cada semana de segunda a domingo.</small></span></label>
-            <label class="group-modo-op"><input type="radio" name="gRegime" value="compensatorio"><span><b>Regime compensatório</b><small>Só com convenção ou acordo coletivo. Cada pessoa fecha o ciclo com dias × 2 ÷ 7 folgas, arredondado para cima; a semana pode ter menos de 2, sem passar de 6 dias seguidos de trabalho.</small></span></label>
           </div>
           <p class="cov-hint" id="gRegimeHint" aria-live="polite"></p>
         </fieldset>
@@ -123,10 +122,9 @@
           <div id="gpChips" class="ms-chips" aria-label="Filtros ativos do grupo" hidden></div>
           <p id="gpFilterNote" class="gen-filter-note" role="status" hidden></p>
         </div>
-        <fieldset class="gen-regra" aria-describedby="gpRegimeHint"><legend>Regra de DSR <small>vale para os funcionários desta modalidade</small></legend>
+        <fieldset class="gen-regra" aria-describedby="gpRegimeHint"><legend>Regra de DSR <small>a empresa usa só 2 folgas por semana</small></legend>
           <div class="group-modo">
             <label class="group-modo-op"><input type="radio" name="gpRegime" value="semanal" checked><span><b>2 folgas por semana</b><small>Cada pessoa fecha o ciclo com 1 folga para cada sábado e cada domingo do ciclo (ex.: 4 sábados + 4 domingos = 8), com 2 folgas em cada semana de segunda a domingo.</small></span></label>
-            <label class="group-modo-op"><input type="radio" name="gpRegime" value="compensatorio"><span><b>Regime compensatório</b><small>Só com convenção ou acordo coletivo. Cada pessoa fecha o ciclo com dias × 2 ÷ 7 folgas, arredondado para cima; a semana pode ter menos de 2, sem passar de 6 dias seguidos de trabalho.</small></span></label>
           </div>
           <p class="cov-hint" id="gpRegimeHint" aria-live="polite"></p>
         </fieldset>
@@ -266,6 +264,6 @@
 <div class="ov" id="ovLogin"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div class="login-actions"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div class="login-actions"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script type="module" src="./js/app.js?v=ciclo-16"></script>
+<script type="module" src="./js/app.js?v=regra-semanal"></script>
 </body>
 </html>

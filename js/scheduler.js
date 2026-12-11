@@ -77,8 +77,8 @@ export function shuffled(list, seed) {
   return out;
 }
 
-// Ciclos inteiros dentro da grade com dias a partir de 16/12/2026 (regras por ciclo): [{ start, end, idx, domingos }].
-// No ciclo de transição (dezembro/2026 no mês do calendário), start é 16/12: as regras do ciclo contam a partir dele.
+// Ciclos inteiros dentro da grade com dias a partir de 14/12/2026 (regras por ciclo): [{ start, end, idx, domingos }].
+// No ciclo de transição (dezembro/2026 no mês do calendário), start é 14/12: as regras do ciclo contam a partir dele.
 export function ciclosDaGrade(days, policy = getDsrPolicy()) {
   const out = [];
   if (!days.length) return out;
@@ -91,7 +91,7 @@ export function ciclosDaGrade(days, policy = getDsrPolicy()) {
   return out;
 }
 /**
- * Regra do domingo (obrigatória a partir de 16/12/2026): cada pessoa tem pelo menos 1 DSR num domingo em cada
+ * Regra do domingo (obrigatória a partir de 14/12/2026): cada pessoa tem pelo menos 1 DSR num domingo em cada
  * ciclo (mês). É um dos DSR do ciclo, não uma folga a mais. Feriado não conta como DSR. Quem não tem domingo
  * possível (todos de férias ou feriado) não é cobrado. row: códigos da pessoa; domingos: índices dos domingos.
  */
@@ -128,7 +128,7 @@ export function generateSchedule(options) {
     return { run: s.run, gap: s.sundays, lastW: s.sundays > 0 };
   });
   // Regra do domingo: domingos com DSR no período e o último domingo em que cada pessoa ainda pode folgar.
-  // No ciclo de transição (dezembro/2026), só os domingos a partir de 16/12.
+  // No ciclo de transição (dezembro/2026), só os domingos a partir de 14/12.
   const regraDomingo = days.some(naRegra);
   const domingosDsr = employees.map(() => 0);
   const ultimoDomingo = employees.map(e => days.reduce((k, d, i) => naRegra(d) && d.dow === 6 && !fixed(e.id, d.key) && !holidayFor(d.date, e.municipio) ? i : k, -1));
@@ -238,7 +238,7 @@ export function applyPeriodGoal(result, ranges, fixed = () => null) {
  * fora do ciclo nas semanas que atravessam a borda (ex.: 28/12–03/01 → as folgas de 28 a 31/12 vão para 02 e 03/01).
  * Regime por ciclo (empresa): sem mínimo por semana, a folga a mais pode sair de qualquer semana.
  * Se faltar DSR e não houver o que mover, acrescenta uma folga (folga a mais é sempre permitida).
- * Não mexe em dias fixados, feriados, dias anteriores a 16/12/2026 nem faz trabalhar em dia sem operação;
+ * Não mexe em dias fixados, feriados, dias anteriores a 14/12/2026 nem faz trabalhar em dia sem operação;
  * nunca cria mais de 6 dias seguidos e não tira folga de domingo.
  * protect: metas por período que não podem cair abaixo do mínimo (ex.: 5 DSR de 16 a 31/12).
  */
@@ -382,7 +382,7 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
           }
         }
       }
-      // Semana (segunda a domingo) com 6 dias de trabalho: marcação para avisar (inclusive na 6×1, antes de 16/12/2026).
+      // Semana (segunda a domingo) com 6 dias de trabalho: marcação para avisar (inclusive na 6×1, antes de 14/12/2026).
       // Se a semana já tem erro (DSR ou horas), o erro basta e o aviso não se repete.
       if (cs.filter(isWork).length === 6) {
         cs.forEach((c, i) => { if (isWork(c)) mark(pi, w * 7 + i, 'seis'); });

@@ -5,10 +5,10 @@
 // Regras conferidas (cada uma vira uma linha da tabela "Regras quebradas", por funcionário):
 //  - erro: 7 ou mais dias seguidos de trabalho (máximo de 6);
 //  - erro: mulher trabalhando 2 domingos seguidos (CLT, art. 386);
-//  - erro: nenhum DSR em domingo no ciclo, a partir de 16/12/2026 (feriado não conta). Só quando todos os domingos
+//  - erro: nenhum DSR em domingo no ciclo, a partir de 14/12/2026 (feriado não conta). Só quando todos os domingos
 //    do ciclo já têm lançamento: domingo ainda sem lançamento pode virar o DSR. Quem não tem domingo possível
 //    (férias ou feriado em todos) não é cobrado;
-//  - erro: semana de segunda a domingo com menos de 2 DSR (regime "2 folgas por semana", a partir de 16/12/2026),
+//  - erro: semana de segunda a domingo com menos de 2 DSR (regime "2 folgas por semana", a partir de 14/12/2026),
 //    só quando a semana inteira já tem lançamento;
 //  - erro: DSR do ciclo abaixo do mínimo (regime compensatório), só quando o ciclo inteiro já tem lançamento;
 //  - aviso: homem com 4 domingos seguidos trabalhados (comércio: 3), Portaria MTE 2.041/2026, art. 5º.
@@ -45,7 +45,7 @@ export function regrasQuebradas(employee, cycle, { statusAt, isWorking, restrict
   if (porTipo.domingo.length) out.push({ nivel: 'erro', regra: 'Mulher trabalhando 2 domingos seguidos (CLT, art. 386)', datas: porTipo.domingo,
     sugestao: 'Lance DSR num desses domingos ou no domingo anterior.' });
 
-  // 1 DSR em domingo no ciclo (a partir de 16/12/2026).
+  // 1 DSR em domingo no ciclo (a partir de 14/12/2026).
   if (cycle.end >= CHANGE_DATE) {
     const domingos = dias(inicioDaRegra(cycle.start), cycle.end).filter(d => d.getDay() === 0);
     const possiveis = domingos.filter(d => !holidayOf(employee, d) && statusAt(id, d) !== 'V');
