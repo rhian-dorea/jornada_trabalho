@@ -1,5 +1,16 @@
 # Atualizações
 
+## 2026-12-11 — Tabela "Dias e jornada de horário" no lugar da Análise individual
+
+- Na página de escalas, embaixo da escala e das Regras quebradas, a antiga **Análise individual** deu lugar à tabela **Dias e jornada de horário**. Ela vale para o período exibido (ciclo ou mês) e para os funcionários dos filtros.
+- As colunas são:
+  - Funcionário;
+  - Dias de trabalho, DSR e Feriado: contados com as mesmas letras da Tabela (T, D e FE);
+  - Férias, que só aparece quando alguém tem férias no período;
+  - Jornada (carga diária sem o almoço), Entrada, Almoço (início–fim) e Saída;
+  - Vigência do horário.
+- O horário é o cadastrado na página Jornada; sem cadastro, aparece o padrão. Com mais de um horário no período, aparecem os dois em sequência (antes → depois). Jornada acima do limite da 5×2 fica em vermelho.
+
 ## 2026-12-11 — Cidade no cadastro do funcionário (migração 033)
 
 - Em **Funcionários**, o formulário de cadastro e de edição ganhou o campo **Cidade (opcional)**, com sugestões das cidades já cadastradas. Dá para trocar a cidade de um funcionário ou digitar uma nova. Antes, a cidade só entrava pela importação da planilha.
