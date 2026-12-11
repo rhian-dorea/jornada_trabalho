@@ -1,6 +1,6 @@
 # Regras de lançamento na escala
 
-> **Decisão da empresa (11/12/2026):** o site usa só a regra de **2 folgas por semana** (segunda a domingo), a partir da segunda-feira **14/12/2026**. O primeiro ciclo vai de 14/12/2026 a 15/01/2027; o anterior, de 16/11 a 13/12/2026; os seguintes, do dia 16 ao dia 15. O regime compensatório (dias × 2 ÷ 7, arredondado para cima) e a meta de dezembro (1 + 1 + 5) não são usados: o Gerar escala não oferece mais essas opções e a página de escalas ignora a regra gravada por funcionário. O banco (gatilho da migração 027) continua conferindo a semana a partir de 16/12, então em 14 e 15/12 só o site cobra. As seções abaixo descrevem também as opções que continuam no código e no banco.
+> **Decisão da empresa (11/12/2026):** o site usa só a regra de **2 folgas por semana** (segunda a domingo), a partir da segunda-feira **14/12/2026**. O primeiro ciclo vai do domingo 13/12/2026 a 15/01/2027 (o domingo 13/12 ainda é da regra antiga: fecha a semana de 07 a 13/12); o anterior, de 16/11 a 12/12/2026; os seguintes, do dia 16 ao dia 15. O regime compensatório (dias × 2 ÷ 7, arredondado para cima) e a meta de dezembro (1 + 1 + 5) não são usados: o Gerar escala não oferece mais essas opções e a página de escalas ignora a regra gravada por funcionário. O banco (gatilho da migração 027) continua conferindo a semana a partir de 16/12, então em 14 e 15/12 só o site cobra. As seções abaixo descrevem também as opções que continuam no código e no banco.
 
 ## Quando Trabalho é permitido
 

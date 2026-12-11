@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-11 — Primeiro ciclo começa em 13/12/2026
+
+- O primeiro ciclo da nova escala passa a ser de **13/12/2026 (domingo) a 15/01/2027**. O ciclo anterior fica de 16/11 a 12/12/2026, e os seguintes continuam do dia 16 ao dia 15.
+- As regras novas (2 folgas por semana, 1 DSR em domingo no ciclo e escala 5×2) continuam contando da segunda **14/12/2026**: a semana vai de segunda a domingo, e o domingo 13/12 fecha a semana de 07 a 13/12, ainda da regra antiga (6×1). Por isso a folga de 13/12 não conta para o DSR em domingo nem para as 8 folgas do ciclo.
+
 ## 2026-12-11 — Só 2 folgas por semana, a partir de 14/12/2026
 
 - A regra de DSR do site passa a ser só **2 folgas em cada semana de segunda a domingo**. Ela começa na segunda-feira **14/12/2026**, junto com a escala 5×2 e o DSR em domingo (1 por ciclo); a semana de 14 a 20/12 conta inteira.
