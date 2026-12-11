@@ -143,6 +143,14 @@ Até a 031, na semana de 14 a 20/12/2026 o banco contava só os dias a partir de
 
 Para desfazer: `sql/032_rollback.sql`, que volta à função da 028.
 
+## Migração 033 — cidade no cadastro do funcionário
+
+1. Confirme com `sql/admin/verificar_migracoes.sql` que a 025 está aplicada. A 017 criou a coluna `municipio`.
+2. No **SQL Editor**, execute `sql/033_municipio_no_cadastro.sql` inteiro. Ela troca `salvar_funcionario` por uma versão com o parâmetro `p_municipio`, o último e opcional. Sem esse parâmetro, a cidade fica como está; com texto vazio, o funcionário fica sem cidade.
+3. Rode de novo `verificar_migracoes.sql`: a coluna `033_municipio_no_cadastro` fica `true`. Depois atualize o site (Ctrl+F5). Em **Funcionários → Editar**, o campo **Cidade** passa a ser gravado.
+
+Sem a 033, o cadastro continua salvando normalmente enquanto a cidade não é alterada; ao mudar a cidade, o site pede esta migração. Para desfazer, execute `sql/033_rollback.sql`. As cidades já gravadas continuam no cadastro.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.
