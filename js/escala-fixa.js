@@ -14,7 +14,7 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
 import { chunkByEmployee, dateKey } from './scheduler.js?v=visao-mensal';
-import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=ciclo-mes';
+import { getDsrPolicy, cycleFor, cycleDsrTarget, CHANGE_DATE } from './schedule-policy.js?v=ciclo-mes';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);
@@ -52,9 +52,10 @@ export function initFixedDays({ state, refresh, toast, explain }) {
 
   // Ciclo inteiro: modelo desenhado nos dias do 1º ciclo gravado (o mês do calendário). A grade mostra só esses dias.
   let modelo = null;
-  // A grade é um calendário: cada linha vai de domingo a sábado e cada data cai na coluna do seu dia.
-  const sunday = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
-  const COLS = [6, 0, 1, 2, 3, 4, 5];   // posições em DIAS_SEMANA (Seg..Dom) na ordem Dom..Sáb
+  // A grade é um calendário: cada linha é uma semana de segunda a domingo (a semana da regra de 2 folgas, Portaria
+  // MTE 2.041/2026, art. 4º, § 1º) e cada data cai na coluna do seu dia.
+  const monday = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
+  const COLS = [0, 1, 2, 3, 4, 5, 6];   // posições em DIAS_SEMANA (Seg..Dom)
   const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const tpl = () => cycles()[0];
   const tplDays = () => { const c = tpl(), out = []; for (let d = c.start; d <= c.end; d = addDays(d, 1)) out.push(d); return out; };
@@ -64,11 +65,13 @@ export function initFixedDays({ state, refresh, toast, explain }) {
   function renderCycleGrid() {
     ensureModel();
     const c = tpl(), days = tplDays(), weeks = [];
-    for (let w = sunday(c.start); w <= c.end; w = addDays(w, 7)) weeks.push(w);
+    for (let w = monday(c.start); w <= c.end; w = addDays(w, 7)) weeks.push(w);
     $('#fxCycleGrid').innerHTML = '<table><thead><tr><th scope="col">Semana</th>' + COLS.map(i => '<th scope="col">' + DIAS_SEMANA[i] + '</th>').join('') + '<th scope="col">Trabalho</th></tr></thead><tbody>' +
       weeks.map((w, k) => {
         const inside = [0, 1, 2, 3, 4, 5, 6].map(j => addDays(w, j)).filter(d => d >= c.start && d <= c.end);
         const idx = d => Math.round((d - c.start) / 86400000), n = inside.filter(d => modelo.dias[idx(d)] === '1').length;
+        // Semana inteira no ciclo e na nova regra (de 14/12/2026): precisa de 2 folgas de segunda a domingo.
+        const faltaFolga = inside.length === 7 && w >= CHANGE_DATE && inside.length - n < 2;
         return '<tr><th scope="row">Semana ' + (k + 1) + '<small>' + ddmm(inside[0]) + ' a ' + ddmm(inside.at(-1)) + '</small></th>' +
           [0, 1, 2, 3, 4, 5, 6].map(j => {
             const date = addDays(w, j), dia = DIAS_SEMANA[COLS[j]];
@@ -76,7 +79,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
             const i = idx(date), on = modelo.dias[i] === '1';
             return '<td><label class="cyc-day" title="' + dia + ' ' + ddmm(date) + '"><input type="checkbox" data-ci="' + i + '"' + (on ? ' checked' : '') +
               ' aria-label="' + dia + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'DSR') + '"><span>' + (on ? 'T' : 'D') + '<small>' + ddmm(date) + '</small></span></label></td>';
-          }).join('') + '<td class="sum">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
+          }).join('') + '<td class="sum' + (faltaFolga ? ' bad" title="A semana de segunda a domingo precisa de 2 DSR' : '') + '">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
       }).join('') + '</tbody></table>';
     const folgas = days.length - modelo.dias.split('').filter(x => x === '1').length, list = cycles();
     const minimo = getDsrPolicy().regime === 'ciclo' ? ' (mínimo do ciclo: ' + cycleDsrTarget(c.start, c.end) + ')' : '';

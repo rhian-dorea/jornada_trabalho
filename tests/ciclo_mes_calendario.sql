@@ -2,6 +2,7 @@
 -- A fixture de auth.users contém apenas id. Não executar no projeto Supabase.
 -- Confere a migração 028: ciclo no mês do calendário (dia_inicio_ciclo = 1). Dezembro/2026 é o mês da transição:
 -- no regime compensatório o mínimo do ciclo conta de 16 a 31/12 (15 dias sem feriado; 16 dias × 2 ÷ 7 → 5).
+-- Vale para o banco ANTES da 030: com a 030 o banco não usa mais o regime compensatório (tests/so_2_folgas_semana.sql).
 begin;
 insert into auth.users(id) values ('95000000-0000-4000-8000-000000000001');
 insert into public.perfis(id,nome,perfil) values ('95000000-0000-4000-8000-000000000001','Geral','geral');

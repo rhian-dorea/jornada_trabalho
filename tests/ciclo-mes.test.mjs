@@ -139,7 +139,7 @@ test('site sempre no ciclo de 16 a 15 e só com 2 folgas por semana, mesmo com o
   assert.match(page, /rode sql\/028_rollback\.sql no Supabase para voltar ao ciclo de 16 a 15/);
   assert.match(read('js/settings.js'), /export const REGIME_DO_SITE = 'semanal';/);
   assert.match(page, /\(regimeDoBanco\(\) && regimeDoBanco\(\) !== REGIME_DO_SITE\) \|\| metaDoBanco\(\) === 'obrigatoria'/);
-  assert.match(page, /"regime_dsr":"semanal","meta_dez_2026":"off"/);
+  assert.match(page, /Banco com outra regra de DSR na configuração: rode no Supabase sql\/030_so_2_folgas_por_semana\.sql/);
   assert.doesNotMatch(page, /Meta dez\/26/);
   // Com dia_inicio_ciclo = 1 (opção), o nome do ciclo é o mês, sem legenda nem etiquetas de início e fim de ciclo.
   assert.match(app, /const cycleName=c=>c\.start\.getDate\(\)===1\?MN\[c\.start\.getMonth\(\)\]\+' '\+c\.start\.getFullYear\(\)/);

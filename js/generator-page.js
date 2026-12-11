@@ -125,7 +125,7 @@ export function initGenerator(ctx) {
       + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>')
       // Banco com outro ciclo (migração 028 aplicada: dia 1): o regime compensatório e a regra de DSR por funcionário são conferidos no ciclo do banco.
       // Banco com regime compensatório ou meta de dezembro obrigatória na configuração: ele bloquearia pela regra dele.
-      + (installed() && ((regimeDoBanco() && regimeDoBanco() !== REGIME_DO_SITE) || metaDoBanco() === 'obrigatoria') ? `<span class="pill bad" title="Banco: regime_dsr = ${esc(regimeDoBanco() || '')}, meta_dez_2026 = ${esc(metaDoBanco() || '')}.">Banco com outra regra de DSR na configuração: rode no Supabase update public.config_escala set regras = regras || '{"regime_dsr":"semanal","meta_dez_2026":"off"}' where id = 1;</span>` : '')
+      + (installed() && ((regimeDoBanco() && regimeDoBanco() !== REGIME_DO_SITE) || metaDoBanco() === 'obrigatoria') ? `<span class="pill bad" title="Banco: regime_dsr = ${esc(regimeDoBanco() || '')}, meta_dez_2026 = ${esc(metaDoBanco() || '')}.">Banco com outra regra de DSR na configuração: rode no Supabase sql/030_so_2_folgas_por_semana.sql (deixa o banco só com 2 folgas por semana)</span>` : '')
       + (installed() && cicloDoBanco() && cicloDoBanco() !== CICLO_DO_SITE ? `<span class="pill bad" title="O site usa o ciclo do dia ${CICLO_DO_SITE} ao dia ${CICLO_DO_SITE - 1}; o banco está com dia_inicio_ciclo = ${cicloDoBanco()}.">Banco com o ciclo no mês do calendário (migração 028): rode sql/028_rollback.sql no Supabase para voltar ao ciclo de 16 a 15</span>` : '');
   }
 
