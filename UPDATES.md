@@ -1,5 +1,17 @@
 # Atualizações
 
+## 2026-12-11 — Tabela: linha "Trabalhando" e sem a coluna Jornada
+
+- A visão **Tabela** ganhou, logo abaixo das datas, a linha **Trabalhando**: quantos funcionários têm Trabalho lançado em cada dia. Ela conta só os funcionários mostrados, então acompanha os filtros (gestor, cidade, função, funcionário, busca e DSR).
+- A linha fica presa embaixo das datas ao rolar a tabela.
+- A coluna **Jornada** saiu da Tabela. A jornada de cada pessoa continua no Resumo do período, embaixo da escala, e na extração.
+
+## 2026-12-11 — Extração: aba Resumo do período
+
+- A extração **Escala do ciclo** continua igual e agora traz uma segunda aba, **Resumo do período**. É a tabela que fica embaixo da escala, com mais colunas.
+- Colunas: Matrícula, Funcionário, Cargo, Setor, **Cidade**, **Gestor**, Ciclo, Dias de trabalho, DSR, Feriado, Férias (quando houver), Jornada, Entrada, Almoço, Tempo de almoço, Saída e Vigência da jornada.
+- Formatação de tabela do Excel (filtro, listras e cabeçalho fixo). As contagens saem com as cores da Tabela, e a jornada acima do limite da escala 5×2 sai em vermelho.
+
 ## 2026-12-11 — Gerar escala: semana de 14 a 20/12
 
 - Os dias já trabalhados até 13/12 (escala 6×1) podem obrigar o DSR logo na 1ª semana do ciclo: no máximo 6 dias seguidos de trabalho, e a mulher não trabalha 2 domingos seguidos. Por isso essa semana pode sair diferente do padrão ou dos filtros.

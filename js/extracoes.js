@@ -53,6 +53,32 @@ export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf, hoursOf })
   return { name: 'Escala do ciclo', columns, rows, freeze: 2 };
 }
 
+/**
+ * Resumo do período (a tabela embaixo da escala): por funcionário, matrícula, cargo, setor, cidade, gestor, dias de
+ * Trabalho, DSR, Feriado não trabalhado (e Férias, se houver) e a jornada de horário: carga, entrada, almoço e saída.
+ * entries: [{ e, n: { T, D, FE, F }, cols (colunasJornada), over (carga acima do limite) }].
+ */
+export function periodSummarySheet({ cycle, entries }) {
+  const ferias = entries.some(x => x.n.F), count = (header, tone) => ({ header, width: 11, center: true, tone });
+  const almoco = c => !c.inicioAlmoco || c.inicioAlmoco === '—' ? '—' : `${c.inicioAlmoco} – ${c.fimAlmoco}`;
+  const columns = [
+    { header: 'Matrícula', width: 13 }, { header: 'Funcionário', width: 36 }, { header: 'Cargo', width: 22 },
+    { header: 'Setor', width: 30 }, { header: 'Cidade', width: 22 }, { header: 'Gestor', width: 28 }, { header: 'Ciclo', width: 25 },
+    count('Dias de trabalho', CODE_TONES.T), count('DSR', CODE_TONES.D), count('Feriado', CODE_TONES.FE), ...(ferias ? [count('Férias', CODE_TONES.F)] : []),
+    { header: 'Jornada', width: 11, center: true }, { header: 'Entrada', width: 10, center: true },
+    { header: 'Almoço', width: 15, center: true }, { header: 'Tempo de almoço', width: 11, center: true }, { header: 'Saída', width: 10, center: true },
+    { header: 'Vigência da jornada', width: 24, wrap: true }
+  ];
+  const label = cycleLabel(cycle);
+  const rows = entries.map(({ e, n, cols, over }) => [
+    e.matricula || '', e.name, e.role || '', e.equipe || '', e.municipio || '', e.gestor || '', label,
+    n.T, n.D, n.FE, ...(ferias ? [n.F] : []),
+    // Carga acima do limite da escala 5×2: a célula sai em vermelho, como na tela.
+    over ? { value: cols.jornada, tone: REST_TONE } : cols.jornada, cols.entrada, almoco(cols), cols.almoco, cols.saida, cols.vigencia
+  ]);
+  return { name: 'Resumo do período', columns, rows, freeze: 2 };
+}
+
 /** Resumo de DSR do ciclo (mesmas colunas da análise individual) e as datas que compõem cada total. */
 export function dsrSummarySheets({ cycle, entries, motiveAt, hoursOf }) {
   const label = cycleLabel(cycle);
@@ -153,8 +179,12 @@ export async function downloadExtraction({ filename, title, info = [], sheets })
     info.forEach((line, i) => { const cell = ws.getCell(2 + i, 1); cell.value = line; cell.font = { italic: true, size: 9, color: { argb: 'FF64748B' } }; });
     const empty = !sheet.rows.length;
     const names = columnNames(sheet.columns);
-    const rows = (empty ? [sheet.columns.map((_, i) => (i === 1 ? 'Nenhum registro para os filtros escolhidos.' : ''))] : sheet.rows)
+    // Célula { value, tone }: valor com cor própria (ex.: jornada acima do limite).
+    const raw = (empty ? [sheet.columns.map((_, i) => (i === 1 ? 'Nenhum registro para os filtros escolhidos.' : ''))] : sheet.rows)
       .map(row => names.map((_, i) => row[i] ?? ''));
+    const own = v => v && typeof v === 'object' && !(v instanceof Date) && 'value' in v;
+    const cellTones = raw.map(row => row.map(v => own(v) ? v.tone || null : null));
+    const rows = raw.map(row => row.map(v => own(v) ? v.value ?? '' : v));
     ws.addTable({
       name: 'Tabela' + (index + 1), ref: 'A' + headerRow, headerRow: true, totalsRow: false,
       style: { theme: 'TableStyleMedium2', showRowStripes: true },
@@ -172,7 +202,8 @@ export async function downloadExtraction({ filename, title, info = [], sheets })
         const cell = ws.getCell(headerRow + 1 + r, i + 1);
         if (c.date) cell.numFmt = 'dd/mm/yyyy';
         if (c.center || c.wrap) cell.alignment = { horizontal: c.center ? 'center' : 'left', vertical: 'middle', wrapText: Boolean(c.wrap) };
-        const tone = c.tones?.[cell.value] || (c.otherTone && cell.value ? c.otherTone : null);
+        // Cor: a da célula, a do valor (tones), a de qualquer outro texto (otherTone) ou a fixa da coluna (tone).
+        const tone = cellTones[r][i] || c.tones?.[cell.value] || (c.otherTone && cell.value ? c.otherTone : null) || (c.tone && cell.value !== '' ? c.tone : null);
         if (c.wrap && typeof cell.value === 'string') lines[r] = Math.max(lines[r], wrappedLines(cell.value, c.width || 12));
         if (tone) { cell.fill = fill(tone[0]); cell.font = { bold: true, color: { argb: 'FF' + tone[1] } }; }
       }

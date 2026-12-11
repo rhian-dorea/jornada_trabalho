@@ -1409,3 +1409,11 @@ td.f.auto { outline: 1.5px dashed var(--d-tx); outline-offset: -3px; }
 .day-batch-msg:empty { display: none; }
 .day-batch-msg { margin: 0 0 10px; }
 .day-batch-msg ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* Tabela: linha "Trabalhando" (quantos trabalham em cada dia, com os filtros), presa abaixo das datas. */
+.cycle-sheet thead tr.count-row > * { position: sticky; top: var(--sheet-head, 40px); z-index: 3; height: 22px; padding: 0; border-bottom: 2px solid var(--navy2); background: var(--card); }
+.cycle-sheet thead tr.count-row th.nm { z-index: 5; padding: 0 8px; color: var(--navy); font-size: 9.5px; text-align: left; }
+.cycle-sheet thead tr.count-row td.cnt { color: var(--t-tx); font-size: 11px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.cycle-sheet thead tr.count-row td.cnt.zero { color: var(--mut); font-weight: 600; }
+.cycle-sheet thead tr.count-row td.cnt.wkd { background: var(--weekend); }
+.cycle-sheet thead tr.count-row td.cnt.holiday-col { background: var(--holiday-bg); }
