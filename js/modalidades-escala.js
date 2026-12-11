@@ -91,11 +91,23 @@ export function gerarAutomatica({ employees, start, end, ops = '1111110', cobert
  * porEquipe: cada linha é uma equipe e todos da equipe seguem os mesmos dias (sem deslocamento; separar não vale).
  * Retorna [{ linha, desloc (dias), semana, coincidem (folgas que ainda caem junto de alguém da linha, por semana do desenho) }].
  */
+/**
+ * Linha (ou equipe) automática de cada funcionário, sem escolha manual. Por pessoa: na ordem (o 1º na linha 1, o 2º
+ * na linha 2...). Por equipe: pelo setor/equipe do cadastro, em ordem alfabética (o 1º setor na Equipe 1, o 2º na
+ * Equipe 2...), para que todos do mesmo setor fiquem na mesma equipe e folguem juntos; com mais setores que equipes,
+ * os setores dão a volta. Sem setor no cadastro: na ordem, como por pessoa.
+ */
+export function linhasAutomaticas(padrao, employees, { porEquipe = false } = {}) {
+  const pessoas = normalizarPadrao(padrao).pessoas, setor = e => String(e.equipe ?? e.team ?? '').trim();
+  const setores = porEquipe ? [...new Set(employees.map(setor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
+  return employees.map((e, k) => porEquipe && setor(e) ? setores.indexOf(setor(e)) % pessoas : k % pessoas);
+}
+
 export function atribuirLinhas(padrao, employees, linhas = {}, { separar = false, porEquipe = false } = {}) {
-  const p = normalizarPadrao(padrao), tam = p.semanas * 7, usos = new Map();
+  const p = normalizarPadrao(padrao), tam = p.semanas * 7, usos = new Map(), auto = linhasAutomaticas(p, employees, { porEquipe });
   const ocupado = new Map();   // linha → folgas por posição do desenho de quem já segue a linha
   return employees.map((e, k) => {
-    const escolhida = Number.isInteger(linhas?.[e.id]) && linhas[e.id] >= 0 && linhas[e.id] < p.pessoas ? linhas[e.id] : k % p.pessoas;
+    const escolhida = Number.isInteger(linhas?.[e.id]) && linhas[e.id] >= 0 && linhas[e.id] < p.pessoas ? linhas[e.id] : auto[k];
     const vez = usos.get(escolhida) || 0;
     usos.set(escolhida, vez + 1);
     let desloc = porEquipe ? 0 : (vez % p.semanas) * 7, coincidem = 0;

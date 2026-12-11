@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-mes';
 import { buildPeriodDays, generateSchedule, validateSchedule, isWork, faltaDomingoDsr, ciclosDaGrade } from '../js/scheduler.js?v=ciclo-mes';
 import { conferirCobertura, verificarViabilidade } from '../js/cobertura.js?v=ciclo-mes';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, desviosDoDesenho } from '../js/modalidades-escala.js?v=ciclo-mes';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas, desviosDoDesenho } from '../js/modalidades-escala.js?v=ciclo-mes';
 import { filtrarFuncionarios } from '../js/filtros-funcionarios.js?v=modalidades';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -360,3 +360,33 @@ test('filtros combinados: elegíveis pelos filtros, selecionados pelo Funcionár
   assert.doesNotMatch(filtrosJs, /search\.hidden =/);                                   // busca sempre visível
   assert.match(html, /Setor \/ equipe/);
 });
+
+test('Padrão de grupo por equipe: sem escolha manual, todos do mesmo setor/equipe do cadastro ficam na mesma equipe e folgam juntos', withPolicy({ regime: 'semanal' }, () => {
+  // Setores fictícios; a lista vem em ordem de nome, com os setores misturados.
+  const setores = ['SETOR B', 'SETOR A', 'SETOR B', 'SETOR A', 'SETOR B', 'SETOR A', 'SETOR B', 'SETOR A'];
+  const emps = team(8, 2).map((e, i) => ({ ...e, equipe: setores[i] }));
+  // Setores em ordem alfabética: SETOR A → Equipe 1, SETOR B → Equipe 2 (antes: 1º na Equipe 1, 2º na Equipe 2...).
+  assert.deepEqual(linhasAutomaticas(EQUIPES, emps, { porEquipe: true }), setores.map(s => s === 'SETOR A' ? 0 : 1));
+  assert.deepEqual(atribuirLinhas(EQUIPES, emps, {}, { porEquipe: true }).map(a => [a.linha, a.desloc]), setores.map(s => [s === 'SETOR A' ? 0 : 1, 0]));
+  // Por pessoa continua na ordem; escolha manual continua valendo; sem setor no cadastro, na ordem.
+  assert.deepEqual(linhasAutomaticas(EQUIPES, emps), emps.map((_, i) => i % 3));
+  assert.deepEqual(atribuirLinhas(EQUIPES, emps, { e0: 2 }, { porEquipe: true })[0].linha, 2);
+  assert.deepEqual(linhasAutomaticas(EQUIPES, team(4), { porEquipe: true }), [0, 1, 2, 0]);
+  // Mais setores que equipes: os setores dão a volta, e cada setor continua inteiro numa equipe.
+  const quatro = team(8).map((e, i) => ({ ...e, equipe: 'S' + (i % 4) }));
+  assert.deepEqual(linhasAutomaticas(EQUIPES, quatro, { porEquipe: true }), quatro.map((_, i) => i % 4 % 3));
+
+  // Um setor só, num desenho de 2 equipes (o padrão da tela): todos na Equipe 1, com as mesmas folgas em todos os dias.
+  const unico = team(6, 2).map(e => ({ ...e, equipe: 'SETOR A' }));
+  const g = grupo(unico, { padrao: { pessoas: 2, semanas: 1, dias: ['1111100', '0011111'] }, porEquipe: true }), r = ativa(g);
+  assert.ok(g.atribuicao.every(a => a.linha === 0));
+  const divididos = r.days.filter((d, i) => d.inPeriod && new Set(r.codes.map(row => row[i])).size > 1).map(d => d.key);
+  assert.deepEqual(divididos, []);
+  assert.equal(check(g).errors, 0);
+  assert.ok(dsrOk(g, r));
+  // A tela mostra a equipe automática pela mesma regra.
+  const page = read('js/generator-page.js');
+  assert.match(page, /const auto = linhasAutomaticas\(p, team, \{ porEquipe: eq \}\);/);
+  assert.match(page, /const linhaAuto = auto\[k\], escolhida = GP\.linhas\[e\.id\];/);
+  assert.match(page, /todos do mesmo setor\/equipe do cadastro ficam na mesma equipe e folgam juntos/);
+}));

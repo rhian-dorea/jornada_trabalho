@@ -211,5 +211,5 @@ test('prévia do Gerar escala: colunas DSR ciclo, Sáb · Dom e Alertas com larg
   for (const s of ['ok', 'warn', 'bad']) assert.match(css, new RegExp(`\\.gen-grid \\.al-tag\\.${s} \\{ background: var\\(--`));
   assert.doesNotMatch(css, /\.gen-grid td\.fds \{[^}]*var\(--mut\)/);
   assert.match(html, /style\.css\?v=[\w-]+/);
-  assert.match(read('js/app.js'), /generator-page\.js\?v=gerar-resumo/);
+  assert.match(read('js/app.js'), /generator-page\.js\?v=[\w-]+/);
 });
