@@ -1,5 +1,15 @@
 # Atualizações
 
+## 2026-12-11 — Lançar Trabalho, DSR ou Limpar para vários de uma vez
+
+- Na janela **Lançamentos do dia** (clique no dia, ou "Ver todos do dia"), cada funcionário tem uma caixa de marcação. Em cima ficam "Marcar todos os mostrados" e os botões **Trabalho para os marcados**, **DSR para os marcados** e **Limpar os marcados**.
+- A busca e o filtro "Mostrar" escolhem quem aparece. Por exemplo, "Sem lançamento" seguido de "Marcar todos" lança todo mundo que falta naquele dia.
+- Cada pessoa passa pelas mesmas regras do lançamento um a um: férias, 7 dias seguidos, domingos, no máximo 2 DSR por semana e outras.
+  - Quem não pode fica de fora, com o motivo na própria janela.
+  - Quem já estava assim é contado à parte.
+- Tudo vai ao banco numa gravação só. Se o banco recusar algum dia, o site grava um por um para salvar o que for possível e lista o que foi recusado.
+- Disponível para quem lança escala: gestor, administrador e geral.
+
 ## 2026-12-11 — Sem "Regras quebradas" e login da diretoria (migração 034)
 
 - **Página de escalas:**

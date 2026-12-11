@@ -1389,3 +1389,18 @@ td.f.auto { outline: 1.5px dashed var(--d-tx); outline-offset: -3px; }
 .cycle-sheet td.c.f.auto { font-style: italic; }
 .sheet-legend b.auto { background: var(--d-bg); color: var(--d-tx); outline: 1.5px dashed var(--d-tx); outline-offset: -2px; font-style: italic; }
 .lg .lg-auto { font-style: italic; }
+
+/* Janela do dia: lançar em lote (marca vários funcionários e lança Trabalho, DSR ou Limpar de uma vez). */
+.day-batch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--bd); border-radius: 10px; background: var(--soft); }
+.day-batch[hidden] { display: none; }
+.day-batch .db-all { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 650; white-space: nowrap; }
+.day-batch .db-all input, .dr .person .dr-pick { width: 18px; min-width: 18px; height: 18px; padding: 0; margin: 0; flex: none; }
+.day-batch .db-count { color: var(--mut); font-size: 13px; }
+.day-batch .db-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.day-batch .db-actions button { padding: 6px 10px; font-size: 13px; }
+.day-batch .db-t:not(:disabled) { background: var(--t-bg); color: var(--t-tx); }
+.day-batch .db-d:not(:disabled) { background: var(--d-bg); color: var(--d-tx); }
+.dr .person .dr-pick { margin-right: 8px; }
+.day-batch-msg:empty { display: none; }
+.day-batch-msg { margin: 0 0 10px; }
+.day-batch-msg ul { margin: 4px 0 0; padding-left: 18px; }

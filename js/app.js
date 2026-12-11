@@ -1,6 +1,6 @@
 import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=ciclo-14';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, saveScheduleBatch, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-14';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=ciclo-14';
@@ -570,6 +570,7 @@ function renderDayRows(ds){
     const rank=e=>st(e.id,d)==='T'?0:st(e.id,d)==='F'?1:st(e.id,d)==='H'?2:st(e.id,d)==='V'?3:4;
     return rank(a)-rank(b)||a.name.localeCompare(b.name,'pt-BR');
   });
+  const pickable=[];
   $('#dB').innerHTML=emps.length?emps.map(e=>{
     const c=st(e.id,d),o=info(e,d),reasons=restrictionsOn(e,d),warnings=c==='T'?warningsOn(e,d):[],blockingWarnings=c==='T'?blockingWarningsOn(e,d):[],bl=c==='V'?o.detail:reasons[0]?.message||'',can=canLaunch()&&c!=='V'&&(e.ativo||c&&fixesHistory());
     const noOff=reasons.length>0||blockingWarnings.length>0;
@@ -586,19 +587,22 @@ function renderDayRows(ds){
       !canLaunch()?dayNote('muted','i','Somente consulta.','Seu perfil não altera escalas.'):
         !can&&c!=='V'?dayNote('muted','i','Funcionário desativado.',fixesHistory()?'Só é possível corrigir um lançamento já existente.':'Somente o administrador ou o geral corrige lançamentos.'):''
     ].join('');
-    return '<div class="dr"><div class="person"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(meta)+'</small></span></div><span class="status-pill '+o.c+'">'+o.t+'</span><div class="seg" role="group" aria-label="'+esc('Situação de '+e.name)+'">'+options+'</div>'+(notes?'<div class="dr-notes">'+notes+'</div>':'')+'</div>';
+    const pick=batchMode()?'<input type="checkbox" class="dr-pick" data-pick="'+e.id+'" aria-label="'+esc('Marcar '+e.name)+'"'+(dayPick.has(e.id)?' checked':'')+(can?'':' disabled')+'>':'';
+    if(can)pickable.push(e.id);
+    return '<div class="dr"><div class="person">'+pick+'<span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(meta)+'</small></span></div><span class="status-pill '+o.c+'">'+o.t+'</span><div class="seg" role="group" aria-label="'+esc('Situação de '+e.name)+'">'+options+'</div>'+(notes?'<div class="dr-notes">'+notes+'</div>':'')+'</div>';
   }).join(''):'<div class="empty">Nenhum funcionário encontrado para este filtro.</div>';
+  $('#dB').dataset.pickable=pickable.join(',');updateBatchBar();
 }
 function openDay(ds,selectedId){
   if(!ds)return;
   const opening=$('#ovDay').style.display!=='flex',newDay=$('#dB').dataset.d!==ds||$('#dB').dataset.employee!==(selectedId||'');
   if(opening)modalReturnFocus=document.activeElement;
-  if(newDay){$('#dSearch').value='';$('#dFilter').value='all'}
+  if(newDay){$('#dSearch').value='';$('#dFilter').value='all';dayPick.clear();$('#dBatchMsg').innerHTML=''}
   const d=fromKey(ds),emps=dayPeople(visibleOn(d),selectedId),selectedEmployee=emps[0];
   $('#ovDay').classList.toggle('single-employee',Boolean(selectedId));
   $('#dEyebrow').textContent=selectedId?'Lançamento do dia':'Lançamentos do dia';
   $('#dT').textContent=longDate(d);
-  $('#dAll').hidden=!selectedId;$('#dKeys').hidden=!selectedId||!canLaunch();
+  $('#dAll').hidden=!selectedId;$('#dKeys').hidden=!selectedId||!canLaunch();$('#dB').dataset.employee=selectedId||'';$('#dBatch').hidden=!batchMode();
   const working=emps.filter(e=>st(e.id,d)==='T').length,off=emps.filter(e=>st(e.id,d)==='F').length,blocked=emps.filter(e=>restrictionsOn(e,d).length).length;
   const closed=emps.filter(e=>st(e.id,d)==='H').length,vacationCount=emps.filter(e=>st(e.id,d)==='V').length;
   const warnings=emps.filter(e=>st(e.id,d)==='T'&&warningsOn(e,d).length).length;
@@ -749,6 +753,61 @@ $('#view').addEventListener('click',ev=>{
 $('#view').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('[data-day],[data-e]')){ev.preventDefault();ev.target.click()}});
 $('#dB').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(b&&!b.disabled)setSt(b.dataset.e,$('#dB').dataset.d,b.dataset.s)});
 $('#dSearch').addEventListener('input',()=>renderDayRows($('#dB').dataset.d));
+// Lançar em lote (janela do dia com todos): marca vários funcionários e lança Trabalho, DSR ou Limpar de uma vez.
+// Cada pessoa passa pelas mesmas regras do lançamento um a um; quem não pode fica de fora, com o motivo.
+let dayPick=new Set();
+const batchMode=()=>canLaunch()&&!$('#dB').dataset.employee;
+function updateBatchBar(){
+  const shown=($('#dB').dataset.pickable||'').split(',').filter(Boolean);
+  for(const id of [...dayPick])if(!S.byId?.has(id))dayPick.delete(id);
+  $('#dPickCount').textContent=dayPick.size+' marcado'+(dayPick.size===1?'':'s');
+  $('#dPickAll').checked=shown.length>0&&shown.every(id=>dayPick.has(id));
+  $('#dPickAll').disabled=!shown.length;
+  for(const b of document.querySelectorAll('[data-batch]'))b.disabled=!dayPick.size||busy;
+}
+// Motivo para não lançar v (T, F ou '' = limpar) no dia; 'igual' quando já está assim.
+function batchReason(e,date,v){
+  const c=st(e.id,date);
+  if(vacationOn(e.id,date))return 'está de férias';
+  if(!e.ativo)return 'funcionário desativado';
+  if(v==='')return c?'':'igual';
+  if(v==='T')return c==='T'?'igual':check(e,date)||'';
+  if(c==='F'||c==='H'&&holidayOf(e,date))return 'igual';
+  return holidayOf(e,date)?'':validateWeeklyDsrMax(e,date,st)||'';
+}
+async function launchBatch(v){
+  if(!batchMode()||busy)return;
+  const ds=$('#dB').dataset.d,date=fromKey(ds),label={T:'Trabalho',F:'DSR','':'Limpar'}[v];
+  const items=[],skipped=[];let same=0;
+  for(const id of dayPick){
+    const e=empOf(id);if(!e)continue;
+    const why=batchReason(e,date,v);
+    if(why==='igual'){same++;continue}
+    if(why){skipped.push([e.name,why]);continue}
+    items.push({funcionario_id:id,data:ds,situacao:v===''?null:v==='T'?'trabalho':holidayOf(e,date)?'feriado':'folga'});
+  }
+  const list=rows=>'<ul>'+rows.map(([n,why])=>'<li><b>'+esc(n)+'</b> — '+esc(why)+'</li>').join('')+'</ul>';
+  const report=(ok,failed)=>$('#dBatchMsg').innerHTML=
+    '<p class="hours-msg ok">'+esc(label)+' em '+fd(date)+': '+ok+' gravado(s)'+(same?', '+same+' já estava(m) assim':'')+'.</p>'
+    +(skipped.length?'<div class="hours-msg erro">Ficaram de fora pelas regras ('+skipped.length+'):'+list(skipped)+'</div>':'')
+    +(failed.length?'<div class="hours-msg erro">O banco recusou ('+failed.length+'):'+list(failed)+'</div>':'');
+  if(!items.length){report(0,[]);return}
+  if(!confirm((v===''?'Limpar o lançamento de ':'Lançar '+label+' para ')+items.length+' funcionário(s) em '+fd(date)+'?'
+    +(skipped.length?'\n\n'+skipped.length+' ficam de fora pelas regras (a lista aparece na janela).':'')))return;
+  busy=true;setSync('Salvando…');updateBatchBar();
+  let ok=0;const failed=[];
+  try{await saveScheduleBatch(items,true);ok=items.length}
+  catch{
+    // Um dia recusado pelo banco desfaz o lote inteiro: grava um por um para salvar o que for possível.
+    for(const it of items){try{await saveScheduleBatch([it],true);ok++}catch(error){failed.push([empOf(it.funcionario_id)?.name||'?',explain(error)])}}
+  }finally{busy=false}
+  dayPick.clear();report(ok,failed);
+  await refresh();
+  if(ok)toast(label+': '+ok+' lançamento(s) gravado(s).',true);
+}
+$('#dB').addEventListener('change',ev=>{const b=ev.target.closest('[data-pick]');if(!b)return;if(b.checked)dayPick.add(b.dataset.pick);else dayPick.delete(b.dataset.pick);updateBatchBar()});
+$('#dPickAll').addEventListener('change',()=>{const shown=($('#dB').dataset.pickable||'').split(',').filter(Boolean);for(const id of shown)if($('#dPickAll').checked)dayPick.add(id);else dayPick.delete(id);renderDayRows($('#dB').dataset.d)});
+for(const b of document.querySelectorAll('[data-batch]'))b.addEventListener('click',()=>launchBatch(b.dataset.batch));
 $('#dAll').onclick=()=>{const back=modalReturnFocus;openDay($('#dB').dataset.d);modalReturnFocus=back;$('#dSearch').focus()};
 $('#dFilter').addEventListener('change',()=>renderDayRows($('#dB').dataset.d));
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.close).style.display='none';modalReturnFocus?.focus()});
