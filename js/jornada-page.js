@@ -1,7 +1,7 @@
 // Tela Jornada: configura a jornada de horário de um ou vários funcionários (migração 021).
 // Cálculo e validação ficam em jornada-horario.js; aqui só a interface.
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, parseHHMM, formatHHMM, horarioPadrao, validarHorario, horarioEm } from './jornada-horario.js?v=jornada-extracao';
-import { saveWorkHours, removeWorkHours } from './data.js?v=regime-dsr';
+import { saveWorkHours, removeWorkHours } from './data.js?v=ciclo-mes';
 import { createNameMultiFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);

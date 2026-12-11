@@ -3,8 +3,8 @@
 // quebrar as regras obrigatórias (viabilidade) e, DEPOIS de gerar, o que foi alcançado em cada dia.
 // Funções puras (sem DOM nem banco). Os padrões salvos ficam neste navegador, como os do Padrão de grupo.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { parseOps, isWork, vacationTarget } from './scheduler.js?v=regime-dsr';
-import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=regime-dsr';
+import { parseOps, isWork, vacationTarget } from './scheduler.js?v=ciclo-mes';
+import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
 import { criarPadroesSalvos } from './padroes-salvos.js?v=modalidades';
 
 export const DIAS_SEMANA = Object.freeze(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
@@ -87,7 +87,9 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
   const semanal = policy.regime === 'semanal';
   const regraDsr = target ? `DSR do ciclo (${target}: ${semanal ? '1 por sábado e domingo' : 'dias × 2 ÷ 7'})` : semanal ? '2 DSR por semana (Portaria MTE 2.041/2026)' : 'DSR do período';
   const regraDomingo = '1 DSR em domingo por ciclo', regraMulher = 'mulher sem 2 domingos seguidos (CLT, art. 386)';
-  const cicloNovo = periodo.length > 0 && days[periodo[0]].date >= CHANGE_DATE;
+  // Dias do período em que vale a nova regra (em dezembro/2026, de 16 a 31): o alvo do ciclo e o DSR em domingo contam só eles.
+  const periodoRegra = periodo.filter(i => days[i].date >= CHANGE_DATE), transicao = periodoRegra.length < periodo.length;
+  const cicloNovo = periodoRegra.length > 0;
   let demanda = 0, capacidade = 0;
 
   // Folgas seguidas forçadas pelos dias sem operação (ex.: Seg–Sex deixa sábado e domingo de folga para todos).
@@ -144,7 +146,7 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
     const porPessoa = employees.map((e, pi) => {
       const s = sit[pi];
       let alvo;
-      if (target) alvo = vacationTarget(target, periodo.map(i => s[i] === 'V'), semanal ? periodo.map(i => days[i].dow >= 5) : null);
+      if (target) alvo = vacationTarget(target, periodoRegra.map(i => s[i] === 'V'), semanal ? periodoRegra.map(i => days[i].dow >= 5) : null);
       else if (semanal) {
         // Sem alvo no ciclo: 2 DSR por semana (semanas com férias não têm mínimo); a parte da semana fora do período
         // pode receber as folgas.
@@ -155,8 +157,9 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
           alvo += Math.max(0, 2 - ix.filter(i => !days[i].inPeriod).length);
         }
       } else alvo = 0;
-      const dsrFixo = periodo.filter(i => s[i] === 'D' || s[i] === 'N').length;
-      const livresAntes = periodo.filter(i => !conta(i) && s[i] === 'L').length;
+      const pAlvo = target ? periodoRegra : periodo;
+      const dsrFixo = pAlvo.filter(i => s[i] === 'D' || s[i] === 'N').length;
+      const livresAntes = pAlvo.filter(i => !conta(i) && s[i] === 'L').length;
       const precisa = Math.max(0, alvo - dsrFixo - livresAntes);
       const depois = periodo.filter(conta);
       const trabalhoFixo = depois.filter(i => s[i] === 'T').length, livres = depois.filter(i => s[i] === 'L').length;
@@ -201,7 +204,7 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
     const semanaParcial = w => { const ix = [0, 1, 2, 3, 4, 5, 6].map(k => w * 7 + k); return ix.some(i => days[i].inPeriod) && ix.some(i => !days[i].inPeriod); };
     const diasBorda = periodo.filter(i => semanaParcial(Math.floor(i / 7)));
     const pedidosBorda = diasBorda.filter(i => required?.[i] != null);
-    if (semanal && target && pedidosBorda.length && !sit.some(s => periodo.some(i => s[i] === 'V'))) {
+    if (semanal && target && !transicao && pedidosBorda.length && !sit.some(s => periodo.some(i => s[i] === 'V'))) {
       const livre = (s, i) => s[i] === 'L';
       let precisamFolgar = 0, cabemFolgas = 0;
       const folgasBorda = sit.map(s => {
@@ -240,9 +243,10 @@ export function verificarViabilidade({ employees, days, cobertura, ops = '111111
     if (pedidos.length && c.modo !== 'maximo') {
       const maxDom = employees.map((e, pi) => {
         const s = sit[pi], pode = pedidos.filter(i => s[i] === 'T' || s[i] === 'L');
-        const temDsr = todosDom.some(i => s[i] === 'D' || s[i] === 'N');
-        const folgaFora = todosDom.some(i => s[i] === 'L' && !(required?.[i] > 0));
-        const precisa = cicloNovo && !temDsr && todosDom.some(i => s[i] === 'L') && !folgaFora ? 1 : 0;
+        const domRegra = todosDom.filter(i => days[i].date >= CHANGE_DATE);
+        const temDsr = domRegra.some(i => s[i] === 'D' || s[i] === 'N');
+        const folgaFora = domRegra.some(i => s[i] === 'L' && !(required?.[i] > 0));
+        const precisa = cicloNovo && !temDsr && domRegra.some(i => s[i] === 'L') && !folgaFora ? 1 : 0;
         let max = pode.length - precisa;
         if (fem[pi]) {
           // Domingos não seguidos: escolhe da esquerda para a direita (ótimo numa fila de domingos).

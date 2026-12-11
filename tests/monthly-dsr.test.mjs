@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monthlyDsr, validateMonthlyDsrWork, weeklyDsr, validate5x2Work, weeklyRestRestrictions } from '../js/monthly-dsr.js';
-import { requiredMonthlyDsr, setDsrPolicy } from '../js/schedule-policy.js?v=regime-dsr';
+import { requiredMonthlyDsr, setDsrPolicy } from '../js/schedule-policy.js?v=ciclo-mes';
 
 // Cenários do regime compensatório (ACT/CCT): a meta mensal bloqueia e a semana não.
 const compensatorio = fn => () => { setDsrPolicy({ regime: 'compensatorio' }); try { fn(); } finally { setDsrPolicy(); } };

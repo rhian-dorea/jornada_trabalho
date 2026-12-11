@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=regime-dsr';
-import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=regime-dsr';
+import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-mes';
+import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=ciclo-mes';
 import { normalizarCobertura, aplicarDiasUteis, coberturaPorDia, verificarViabilidade, conferirCobertura, conferirPreferencias,
-  resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=regime-dsr';
-import { otimizarEscala } from '../js/otimizador-escala.js?v=regime-dsr';
-import { gerarAutomatica } from '../js/modalidades-escala.js?v=regime-dsr';
+  resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=ciclo-mes';
+import { otimizarEscala } from '../js/otimizador-escala.js?v=ciclo-mes';
+import { gerarAutomatica } from '../js/modalidades-escala.js?v=ciclo-mes';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const withPolicy = (policy, fn) => () => { setDsrPolicy({ metaDez: 'off', ...policy }); try { fn(); } finally { setDsrPolicy({}); } };

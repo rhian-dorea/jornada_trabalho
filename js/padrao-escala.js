@@ -1,8 +1,8 @@
 // Padrão de escala por funcionário (migração 023): dias da semana em que a pessoa trabalha.
 // Módulo puro (sem banco nem DOM): valida o padrão e o projeta nos ciclos seguintes,
 // preenchendo só os dias sem lançamento e respeitando as regras da escala.
-import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=regime-dsr';
-import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=regime-dsr';
+import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=ciclo-mes';
+import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
 // Índice 0 = segunda ... 6 = domingo (mesma convenção do gerador).
@@ -54,10 +54,10 @@ export function ciclosFuturos(hoje, quantidade = PADRAO_REGRAS.ciclosAFrente, st
 }
 
 /*
- * Ciclo inteiro (dias fixos): modelo desenhado nos dias de um ciclo (do dia 16 ao dia 15).
+ * Ciclo inteiro (dias fixos): modelo desenhado nos dias de um ciclo (mês do calendário, ou o ciclo configurado).
  * { dias: '0111110…', inicio: 'AAAA-MM-DD' }: inicio é o 1º dia do ciclo do modelo e dias tem um caractere
  * por dia desse ciclo (1 = trabalho). Nos ciclos seguintes, cada dia copia o dia do modelo com o MESMO dia da
- * semana, na mesma altura do ciclo (diaEquivalente): domingo continua domingo e o ciclo recomeça no dia 16.
+ * semana, na mesma altura do ciclo (diaEquivalente): domingo continua domingo e o ciclo recomeça no dia 1º.
  */
 const DIA_MS = 86400000;
 const keyToDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -203,10 +203,11 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
     // Falta folga: o dia de trabalho preenchido mais próximo das folgas vira folga.
     if (policy.regime === 'ciclo') {
       for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(new Date(c.end.getFullYear(), c.end.getMonth(), c.end.getDate() + 1), policy.cycleStartDay)) {
-        if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
-        const idx = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
+        if (c.end < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
+        const s = c.start < CHANGE_DATE ? CHANGE_DATE : c.start;   // dezembro/2026: conta de 16/12 em diante
+        const idx = days.map((d, i) => i).filter(i => days[i].date >= s && days[i].date <= c.end);
         let dsr = idx.filter(i => row[i] === 'F').length;
-        const alvo = vacationTarget(cycleDsrTarget(c.start, c.end), idx.map(i => row[i] === 'V'));
+        const alvo = vacationTarget(cycleDsrTarget(s, c.end), idx.map(i => row[i] === 'V'));
         while (dsr < alvo) {
           const cand = idx.filter(i => mine[i] && row[i] === 'T');
           if (!cand.length) break;

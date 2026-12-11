@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-11 — Ciclo da escala no mês do calendário
+
+- O ciclo da escala passa a ser o mês, do dia 1º ao último dia (antes, do dia 16 ao dia 15 do mês seguinte). Vale para o Gerar escala, o calendário, a exportação, os Dias fixos e o banco.
+- **Dezembro/2026 é o mês da transição:** de 1 a 15/12 vale a regra antiga (6×1); as regras do ciclo contam de 16 a 31/12. Na regra de 2 folgas por semana são 4 folgas (2 sábados + 2 domingos); no regime compensatório, 5 (16 dias × 2 ÷ 7). O DSR em domingo do mês fica em 20 ou 27/12.
+- 2 folgas por semana nos meses seguintes: 1 folga por sábado e por domingo do mês (janeiro/2027: 10; fevereiro/2027: 8). As folgas da semana de 28/12 a 03/01 ficam em janeiro: 02 e 03/01 para todos.
+- **Migração nova: `sql/028_ciclo_mes_calendario.sql`** (passo a passo em `docs/CONFIGURACAO_SUPABASE.md`). O ciclo de 16 a 15 continua disponível pelo `sql/028_rollback.sql`.
+
 ## 2026-12-09 — Gerar escala: 2 folgas por semana ou regime compensatório
 
 - Nas duas modalidades do **Gerar escala** (Escala automática e Padrão de grupo) há a escolha **Regra de DSR**:

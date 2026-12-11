@@ -24,11 +24,11 @@
    - Entre com o **login geral** (importa todos os setores) → **Funcionários → Importar funcionários (.xlsx)** e escolha o arquivo. Um administrador também pode importar, mas só as pessoas do setor do próprio login; as demais aparecem riscadas e não são enviadas. O setor fica exatamente como na coluna SETOR da planilha, por exemplo "CLIENTE A INSTALAÇÃO CIDADE A - RESIDENCIAL". O campo "Prefixo de filial" é opcional e fica vazio.
    - Confira a pré-visualização. Nomes em vermelho já existem em outra equipe e, sem o mesmo Acesso, seriam criados como novos. Depois confirme.
 8. **Vincular os logins aos novos setores.** Os setores têm o nome da coluna SETOR da planilha. Cada administrador ou gestor só enxerga e publica o setor do próprio login (migração 014). Use os scripts de [Logins, setores e funcionários](LOGINS_E_GRUPOS.md): `listar_setores.sql` para copiar o nome exato, `criar_login.sql` para um login novo e `transferir_login.sql` para mudar o setor de um login existente.
-9. **Testar em homologação.** Em **Gerar escala**, escolha o ciclo **16/12/2026 a 15/01/2027** e "Publicar a partir de" (o padrão é hoje ou o início do ciclo: dias anteriores não são reescritos) e gere (Seg–Sáb) para uma equipe pequena, compare as abas "Só a lei" e "Meta da empresa", publique uma delas e confira em **Table Editor → jornadas**. No calendário, tente lançar Trabalho em 26/12 para alguém com folgas de 16 a 20/12 e trabalho de 21 a 24/12: deve bloquear. Exporte o .xlsx.
+9. **Testar em homologação.** Em **Gerar escala**, escolha **Dezembro de 2026** (mês da transição: a nova regra vale de 16/12) e "Publicar a partir de" (o padrão é hoje ou o início do ciclo: dias anteriores não são reescritos) e gere (Seg–Sáb) para uma equipe pequena, compare as abas "Só a lei" e "Meta da empresa", publique uma delas e confira em **Table Editor → jornadas**. No calendário, tente lançar Trabalho em 26/12 para alguém com folgas de 16 a 20/12 e trabalho de 21 a 24/12: deve bloquear. Exporte o .xlsx.
 10. **Mudanças futuras de regra** (no SQL Editor):
     - Se houver ACT/CCT com regime compensatório: `update public.config_escala set regras = regras || '{"regime_dsr":"compensatorio"}' where id = 1;`
     - Para tornar a meta de dezembro obrigatória: `update public.config_escala set regras = regras || '{"meta_dez_2026":"obrigatoria"}' where id = 1;`
-    - Ciclo da escala: o padrão é do dia 16 ao dia 15 (`"dia_inicio_ciclo":16`). Para usar o mês do calendário: `... || '{"dia_inicio_ciclo":1}'`.
+    - Ciclo da escala: o padrão é o mês do calendário (`"dia_inicio_ciclo":1`, migração 028). Para voltar ao ciclo de 16 a 15, rode `sql/028_rollback.sql`.
     - DSR no ciclo: a fórmula ⌈dias × 2 ÷ 7⌉ só vale no regime compensatório, escolhido em **Gerar escala** para cada geração (migração 027). A chave antiga `dsr_ciclo` não é mais lida.
     - Comércio (domingo a cada 3 semanas): `... || '{"comercio":true}'`. Jornada de 8h24: `... || '{"jornada_min":504}'` (só gera aviso de que depende de negociação).
     - Valores inválidos são recusados pelo banco. A tela relê a configuração em até um minuto ou ao clicar em **Atualizar**.
@@ -70,7 +70,7 @@ Para desfazer, `sql/023_rollback.sql` remove a tabela e a função (apaga os pad
 
 1. Confirme com `sql/admin/verificar_migracoes.sql` que a 017 está aplicada.
 2. No **SQL Editor**, execute `sql/024_dsr_ciclo.sql` inteiro. Ela aceita `regime_dsr = 'ciclo'`, troca a função do gatilho `validar_dsr_mensal_trigger` e já liga o regime (`regras || '{"regime_dsr":"ciclo"}'`).
-3. Neste regime, a partir do ciclo que começa em 16/12/2026, o banco bloqueia o lançamento que deixaria o ciclo (16 a 15) com menos de ⌈dias × 2 ÷ 7⌉ dias disponíveis para DSR (31 dias → 9). Não há mínimo por semana. Sete dias seguidos continuam bloqueados.
+3. Neste regime, a partir de 16/12/2026, o banco bloqueia o lançamento que deixaria o ciclo (o mês, desde a 028) com menos de ⌈dias × 2 ÷ 7⌉ dias disponíveis para DSR (31 dias → 9). Não há mínimo por semana. Sete dias seguidos continuam bloqueados.
 4. Rode de novo `verificar_migracoes.sql`: a coluna `024_dsr_ciclo` deve aparecer `true`. Atualize o site (Ctrl+F5); o Gerar escala mostra "Regime: Por ciclo".
 
 Para voltar à regra semanal, `sql/024_rollback.sql` restaura a função da 017 e grava `regime_dsr = semanal` (não mexe na escala já publicada).
@@ -92,6 +92,15 @@ Para desfazer, `sql/025_rollback.sql` volta cada gestor a ver só a própria equ
 4. Rode de novo `verificar_migracoes.sql` (coluna `027_regime_dsr_funcionario` = `true`) e atualize o site (Ctrl+F5). Em **Gerar escala**, cada modalidade tem a **Regra de DSR**: *2 folgas por semana* ou *Regime compensatório*. Ao publicar, a regra escolhida fica gravada para os funcionários publicados naquele ciclo.
 
 Sem a 027, o site só publica com a regra da configuração (com `regime_dsr = semanal`, só *2 folgas por semana*) e avisa para rodar a migração. Para desfazer, `sql/027_rollback.sql` restaura a função da 024 e apaga as regras gravadas (não mexe na escala publicada). Teste em banco descartável: `tests/regime_dsr_funcionario.sql`, com as migrações 001–027.
+
+## Migração 028 — ciclo no mês do calendário
+
+1. Confirme com `sql/admin/verificar_migracoes.sql` que a 027 está aplicada.
+2. No **SQL Editor**, execute `sql/028_ciclo_mes_calendario.sql` inteiro. Ela grava `dia_inicio_ciclo = 1` em `config_escala` (o ciclo passa a ser do dia 1º ao último dia do mês) e troca três funções: `inicio_ciclo_dsr`, `definir_regime_dsr` (aceita dezembro/2026) e a do gatilho `validar_dsr_mensal_trigger` (no regime compensatório, o mínimo de dezembro/2026 conta de 16 a 31/12: 5 DSR).
+3. Rode de novo `verificar_migracoes.sql` (coluna `028_ciclo_mes_calendario` = `true`) e atualize o site (Ctrl+F5). Em **Gerar escala**, a lista mostra os meses (Dezembro de 2026 aparece como transição).
+4. Regras de DSR já gravadas pela 027 com ciclo no dia 16 ficam na tabela, mas deixam de valer: grave de novo ao publicar o mês.
+
+Para voltar ao ciclo de 16 a 15, `sql/028_rollback.sql` grava `dia_inicio_ciclo = 16` e restaura as funções da 027 (não mexe na escala publicada). Teste em banco descartável: `tests/ciclo_mes_calendario.sql`, com as migrações 001–028.
 
 ## Correção de erro `column "empresa_id" does not exist`
 

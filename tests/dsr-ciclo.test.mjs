@@ -1,31 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRequirement, weekRequirement } from '../js/schedule-policy.js?v=regime-dsr';
+import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRequirement, weekRequirement } from '../js/schedule-policy.js?v=ciclo-mes';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
-import { validateCycleDsrWork, validateWeeklyDsrWork, cycleRestRestrictions } from '../js/monthly-dsr.js?v=regime-dsr';
-import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=regime-dsr';
-import { projetarPadrao, prepararPublicacao, validarModeloCiclo } from '../js/padrao-escala.js?v=regime-dsr';
+import { validateCycleDsrWork, validateWeeklyDsrWork, cycleRestRestrictions } from '../js/monthly-dsr.js?v=ciclo-mes';
+import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=ciclo-mes';
+import { projetarPadrao, prepararPublicacao, validarModeloCiclo } from '../js/padrao-escala.js?v=ciclo-mes';
 
 // Regime por ciclo (migração 024): sem mínimo por semana; o ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR em qualquer dia.
 const CICLO = { regime: 'ciclo' };
 const d = (y, m, day) => new Date(y, m - 1, day);
 const key = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-const withPolicy = (value, fn) => () => { setDsrPolicy(value); setCompanyHolidays([]); try { return fn(); } finally { setDsrPolicy(); } };
+// Estes testes usam o ciclo de 16 a 15 (dia_inicio_ciclo = 16, ainda configurável); o mês do calendário, que é o padrão, está em ciclo-mes.test.mjs.
+const withPolicy = (value, fn) => () => { setDsrPolicy({ cycleStartDay: 16, ...value }); setCompanyHolidays([]); try { return fn(); } finally { setDsrPolicy({ cycleStartDay: 16 }); } };
+setDsrPolicy({ cycleStartDay: 16 });   // testes fora do withPolicy também usam o ciclo de 16 a 15
 const ana = { id: 'a', name: 'Ana', nome: 'Ana', sexo: 'F', sex: 'F' };
 const team = n => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Pessoa ${i}`, sexo: i % 3 === 0 ? 'F' : 'M' }));
 
 test('política: regime "ciclo" aceito, alvo do ciclo sempre ativo e sem exigência por semana', withPolicy(CICLO, () => {
   assert.equal(normalizePolicy({ regime: 'ciclo' }).regime, 'ciclo');
   assert.equal(normalizePolicy({ regime: 'outro' }).regime, 'semanal');
-  setDsrPolicy({ regime: 'ciclo', cycleDsr: 'livre' });
+  setDsrPolicy({ cycleStartDay: 16, regime: 'ciclo', cycleDsr: 'livre' });
   assert.equal(activeCycleTarget(d(2027, 1, 16), d(2027, 2, 15)), 9);          // 31 dias → 9, mesmo com dsr_ciclo livre
   assert.equal(weekRequirement(d(2027, 1, 20)).required, 0);
   const c = cycleRequirement(d(2027, 2, 3));
   assert.deepEqual([key(c.start), key(c.end), c.required, c.dates.length], ['2027-01-16', '2027-02-15', 9, 31]);
   assert.equal(cycleRequirement(d(2027, 2, 20)).required, 8);                   // 16/02 a 15/03: 28 dias → 8
   assert.equal(cycleRequirement(d(2026, 12, 1)).required, 0);                   // antes de 16/12/2026
-  setDsrPolicy();
+  setDsrPolicy({ cycleStartDay: 16 });
   assert.equal(cycleRequirement(d(2027, 2, 3)).required, 0);                    // regra semanal: sem mínimo do ciclo
 }));
 
@@ -61,7 +63,7 @@ test('conferência: semana com 6 dias é permitida; ciclo abaixo de 9 DSR é err
   const w = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [less] });
   assert.ok(w.issues[0].some(x => x.level === 'erro' && x.rule === 'ciclo-dsr' && /com 8 DSR \(mínimo 9/.test(x.text)));
   // Na regra semanal, a mesma escala de 9 DSR tem semanas com 1 DSR: erro.
-  setDsrPolicy();
+  setDsrPolicy({ cycleStartDay: 16 });
   assert.ok(validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [row] }).issues[0].some(x => x.level === 'erro' && /DSR \(mínimo 2/.test(x.text)));
 }));
 
@@ -81,7 +83,7 @@ test('Padrão / Dias fixos: projeção garante o mínimo do ciclo; modelo do cic
   // Modelo do ciclo 16/01 a 15/02/2027: só domingo de folga (6 dias por semana) → 5 folgas, abaixo do mínimo 9.
   const modelo = { dias: Array.from({ length: 31 }, (_, i) => d(2027, 1, 16 + i).getDay() === 0 ? '0' : '1').join(''), inicio: '2027-01-16' };
   assert.deepEqual(validarModeloCiclo(modelo, d(2027, 1, 16), d(2027, 2, 15)).erros, []);
-  assert.match(validarModeloCiclo(modelo, d(2027, 1, 16), d(2027, 2, 15), undefined, normalizePolicy({})).erros[0], /no máximo 5/);
+  assert.match(validarModeloCiclo(modelo, d(2027, 1, 16), d(2027, 2, 15), undefined, normalizePolicy({ cycleStartDay: 16 })).erros[0], /no máximo 5/);
   const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', modelo]]),
     start: d(2027, 1, 16), end: d(2027, 2, 15), sobrescrever: true });
   const out = prepararPublicacao(p);

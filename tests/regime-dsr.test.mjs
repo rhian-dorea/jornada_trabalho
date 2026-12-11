@@ -6,17 +6,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setDsrPolicy, getDsrPolicy, activeCycleTarget, generationTarget, weekendDays, cycleFor, REGIMES_DSR, escolhaDoRegime, policyDoRegime,
-  setRegimesFuncionarios, regimeGravado, policyFor } from '../js/schedule-policy.js?v=regime-dsr';
-import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyRestRestrictions, periodDsr } from '../js/monthly-dsr.js?v=regime-dsr';
-import { validateSchedule } from '../js/scheduler.js?v=regime-dsr';
-import { gerarAutomatica, gerarPorGrupo } from '../js/modalidades-escala.js?v=regime-dsr';
+  setRegimesFuncionarios, regimeGravado, policyFor } from '../js/schedule-policy.js?v=ciclo-mes';
+import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyRestRestrictions, periodDsr } from '../js/monthly-dsr.js?v=ciclo-mes';
+import { validateSchedule } from '../js/scheduler.js?v=ciclo-mes';
+import { gerarAutomatica, gerarPorGrupo } from '../js/modalidades-escala.js?v=ciclo-mes';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const date = (y, m, d) => new Date(y, m - 1, d);
 const k = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const reader = map => (_id, d) => map.get(k(d)) || '';
 const working = map => (_id, d) => map.get(k(d)) === 'T';
-const comRegimes = (rows, fn) => () => { setDsrPolicy({ metaDez: 'off' }); setRegimesFuncionarios(rows); try { fn(); } finally { setRegimesFuncionarios([]); setDsrPolicy({}); } };
+// Estes testes usam o ciclo de 16 a 15 (dia_inicio_ciclo = 16, ainda configurável); o mês do calendário, que é o padrão, está em ciclo-mes.test.mjs.
+const comRegimes = (rows, fn) => () => { setDsrPolicy({ metaDez: 'off', cycleStartDay: 16 }); setRegimesFuncionarios(rows); try { fn(); } finally { setRegimesFuncionarios([]); setDsrPolicy({ cycleStartDay: 16 }); } };
+setDsrPolicy({ cycleStartDay: 16 });   // testes fora do withPolicy também usam o ciclo de 16 a 15
 // Ciclo de 16/01 a 15/02/2027: 31 dias → 31 × 2 ÷ 7 = 8,86 → 9 no regime compensatório.
 const start = date(2027, 1, 16), end = date(2027, 2, 15);
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: 'e' + i, nome: 'Pessoa ' + i, sexo: i < women ? 'F' : 'M' }));
@@ -43,9 +45,9 @@ test('a fórmula só existe no regime compensatório; 2 folgas por semana conta 
   assert.equal(activeCycleTarget(date(2027, 3, 16), date(2027, 4, 15), policyDoRegime('compensatorio')), 9);   // 31 dias → 9
   assert.equal(activeCycleTarget(date(2027, 4, 16), date(2027, 5, 15), policyDoRegime('compensatorio')), 9);   // 30 dias → 8,57 → 9
   // A configuração antiga "dsr_ciclo" não liga mais a fórmula no regime semanal.
-  setDsrPolicy({ regime: 'semanal', cycleDsr: 'exato' });
+  setDsrPolicy({ cycleStartDay: 16, regime: 'semanal', cycleDsr: 'exato' });
   try { assert.equal(activeCycleTarget(start, end), null); assert.equal(generationTarget(start, end), 10); assert.equal('cycleDsr' in getDsrPolicy(), false); }
-  finally { setDsrPolicy({}); }
+  finally { setDsrPolicy({ cycleStartDay: 16 }); }
   // Escolha inicial da tela pela configuração da empresa.
   assert.equal(escolhaDoRegime({ regime: 'semanal' }), 'semanal');
   assert.equal(escolhaDoRegime({ regime: 'ciclo' }), 'compensatorio');
@@ -89,7 +91,7 @@ test('calendário: quem está no regime compensatório pode ter semana com 1 fol
 
 test('geração: a regra escolhida na tela vale mesmo quando a configuração da empresa é outra', () => {
   for (const config of ['semanal', 'ciclo']) {
-    setDsrPolicy({ metaDez: 'off', regime: config });
+    setDsrPolicy({ cycleStartDay: 16, metaDez: 'off', regime: config });
     try {
       const cob = { modo: 'minimo', dias: [6, 6, 6, 6, 6, 4, 4] };
       // 2 folgas por semana: 5 sábados + 5 domingos = 10 DSR para cada pessoa, com 2 em cada semana.
@@ -115,12 +117,12 @@ test('geração: a regra escolhida na tela vale mesmo quando a configuração da
       assert.equal(gc.target, 9);
       assert.ok(dsr(ativa(gc)).every(n => n === 9), String(dsr(ativa(gc))));
       assert.equal(validateSchedule({ ...ativa(gc), ops: gc.ops, cycleTarget: gc.target, policy: pc }).errors, 0);
-    } finally { setDsrPolicy({}); }
+    } finally { setDsrPolicy({ cycleStartDay: 16 }); }
   }
 });
 
 test('2 folgas por semana: com o ciclo de 16/12 publicado (8 folgas), as da semana 11–17/01 caem em 16 e 17/01, no ciclo seguinte', () => {
-  setDsrPolicy({ metaDez: 'off', regime: 'semanal' });
+  setDsrPolicy({ cycleStartDay: 16, metaDez: 'off', regime: 'semanal' });
   try {
     const employees = team(6, 2), ops = '1111110', cobertura = { modo: 'off' };
     const g1 = gerarAutomatica({ employees, ...cycleFor(date(2026, 12, 20)), ops, cobertura }), r1 = ativa(g1);
@@ -139,7 +141,7 @@ test('2 folgas por semana: com o ciclo de 16/12 publicado (8 folgas), as da sema
     }
     assert.ok(semanas(r2).every(p => p.every(n => n >= 2)));
     assert.equal(validateSchedule({ ...r2, ops, cycleTarget: g2.target }).errors, 0);
-  } finally { setDsrPolicy({}); }
+  } finally { setDsrPolicy({ cycleStartDay: 16 }); }
 });
 
 test('tela Gerar escala: a regra de DSR em cada modalidade, usada na geração, na conferência e na publicação', () => {
@@ -158,8 +160,8 @@ test('tela Gerar escala: a regra de DSR em cada modalidade, usada na geração, 
   assert.match(js, /analisarPadrao\(GP\.padrao, \{ semanal: regimeDe\('gp'\) === 'semanal' \}\)/);
   assert.match(js, /generationTarget\(cycle\.start, cycle\.end, policyDoRegime\(regimeDe\('gp'\)\)\)/);
   // A fórmula só aparece no regime compensatório; 2 folgas por semana mostra os sábados e domingos do ciclo.
-  assert.match(js, /<b>Regime compensatório:<\/b> \$\{cycleDays\} dias × 2 ÷ 7 = \$\{br\(formula\)\} → <b>\$\{res\.target\}<\/b> DSR por pessoa/);
-  assert.match(js, /<b>2 folgas por semana:<\/b> \$\{sabados\} sábados \+ \$\{domingos\} domingos → <b>\$\{res\.target\}<\/b> DSR por pessoa/);
+  assert.match(js, /<b>Regime compensatório\$\{desde\}:<\/b> \$\{cycleDays\} dias × 2 ÷ 7 = \$\{br\(formula\)\} → <b>\$\{res\.target\}<\/b> DSR por pessoa/);
+  assert.match(js, /<b>2 folgas por semana\$\{desde\}:<\/b> \$\{sabados\} sábados \+ \$\{domingos\} domingos → <b>\$\{res\.target\}<\/b> DSR por pessoa/);
   assert.match(js, /\$\{sabados\} sábados \+ \$\{domingos\} domingos = <b>\$\{sabados \+ domingos\} folgas<\/b> por pessoa/);
   assert.match(html, /1 folga para cada sábado e cada domingo do ciclo \(ex\.: 4 sábados \+ 4 domingos = 8\)/);
   assert.doesNotMatch(js + html, /exato pela fórmula|\.cycleDsr\b|sem fórmula no ciclo|não é conferido/);
@@ -167,7 +169,7 @@ test('tela Gerar escala: a regra de DSR em cada modalidade, usada na geração, 
   const pub = js.slice(js.indexOf('async function publish()'));
   assert.ok(pub.indexOf('gravarRegime(') > 0 && pub.indexOf('gravarRegime(') < pub.indexOf('saveScheduleBatch('));
   assert.match(js, /\['PGRST202', 'PGRST205', '42883', '42P01'\]\.includes\(error\?\.code\)/);
-  assert.match(js, /if \(cicloInicio < dateKey\(CHANGE_DATE\)\) return '';/);   // ciclo antes da 5×2: nada a gravar
+  assert.match(js, /if \(cycleFor\(new Date\(y, m - 1, d\)\)\.end < CHANGE_DATE\) return '';/);   // ciclo antes da 5×2: nada a gravar
   assert.match(js, /rode a migração sql\/027_regime_dsr_funcionario\.sql/);
   assert.match(read('js/data.js'), /db\.rpc\('definir_regime_dsr', \{ p_funcionarios: employeeIds, p_ciclo: cycleStart, p_regime: regime \}\)/);
   // O calendário carrega a regra de cada um (opcional sem a migração).

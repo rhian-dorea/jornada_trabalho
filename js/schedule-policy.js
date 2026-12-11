@@ -1,4 +1,4 @@
-// Importe este módulo sempre como './schedule-policy.js?v=regime-dsr': o regime ativo é estado do módulo.
+// Importe este módulo sempre como './schedule-policy.js?v=ciclo-mes': o regime ativo é estado do módulo.
 export const CHANGE_DATE = new Date(2026, 11, 16);
 export const STAGE_40H = new Date(2027, 11, 16);
 export const uses5x2 = date => date >= CHANGE_DATE;
@@ -9,8 +9,8 @@ export const uses5x2 = date => date >= CHANGE_DATE;
 // ⌈dias × 2 ÷ 7⌉ DSR em quaisquer dias dele (31 dias → 9). Continua proibido trabalhar 7 dias seguidos.
 // A fórmula arredondada só existe nesse regime: no 'semanal' valem só as 2 DSR de cada semana.
 // metaDez: meta interna 1+1+5 de dezembro/2026 — 'obrigatoria', 'aviso' ou 'off'.
-// cycleStartDay: dia em que começa o ciclo da escala (16 → ciclo de 16 a 15 do mês seguinte; 1 → mês do calendário).
-export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
+// cycleStartDay: dia em que começa o ciclo da escala (1 → mês do calendário, o padrão; 16 → ciclo de 16 a 15 do mês seguinte).
+export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 1 });
 
 export function normalizePolicy(value = {}) {
   const minutes = Number(value.jornadaMin), cycle = Number(value.cycleStartDay);
@@ -149,21 +149,26 @@ export function weekendDays(start, end) {
   return { sabados, domingos };
 }
 export const weekendDsrTarget = (start, end) => { const { sabados, domingos } = weekendDays(start, end); return sabados + domingos; };
-// Mínimo legal do ciclo (calendário e banco): só no regime compensatório (interno 'ciclo'), em ciclos da nova escala
-// (a partir de 16/12/2026). Na regra de 2 folgas por semana a lei pede 2 em cada semana, e o total do ciclo não bloqueia.
+// Primeiro dia do ciclo em que vale a nova regra: no ciclo de transição (dezembro/2026 no mês do calendário) as regras
+// do ciclo contam só de 16/12 em diante (1 a 15/12 seguem a regra antiga).
+export const inicioDaRegra = start => start < CHANGE_DATE ? CHANGE_DATE : start;
+// Mínimo legal do ciclo (calendário e banco): só no regime compensatório (interno 'ciclo'), nos dias do ciclo a partir
+// de 16/12/2026. Na regra de 2 folgas por semana a lei pede 2 em cada semana, e o total do ciclo não bloqueia.
 export const activeCycleTarget = (start, end, current = policy) =>
-  current.regime === 'ciclo' && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : null;
-// Alvo do Gerar escala: cada pessoa fecha o ciclo com exatamente esse número de DSR, em ciclos da nova escala.
+  current.regime === 'ciclo' && end >= CHANGE_DATE ? cycleDsrTarget(inicioDaRegra(start), end) : null;
+// Alvo do Gerar escala: cada pessoa fecha o ciclo com exatamente esse número de DSR nos dias da nova escala.
 // Regime compensatório: ⌈dias × 2 ÷ 7⌉. 2 folgas por semana: sábados + domingos do ciclo.
-export const generationTarget = (start, end, current = policy) => start < CHANGE_DATE ? null
-  : current.regime === 'ciclo' ? cycleDsrTarget(start, end)
-  : current.regime === 'semanal' ? weekendDsrTarget(start, end) : null;
+// Dezembro/2026 (transição): conta de 16 a 31/12 (16 dias → 5; 2 sábados + 2 domingos → 4).
+export const generationTarget = (start, end, current = policy) => end < CHANGE_DATE ? null
+  : current.regime === 'ciclo' ? cycleDsrTarget(inicioDaRegra(start), end)
+  : current.regime === 'semanal' ? weekendDsrTarget(inicioDaRegra(start), end) : null;
 
-// Regime por ciclo: mínimo de DSR do ciclo que contém a data (0 fora do regime ou antes de 16/12/2026).
+// Regime por ciclo: mínimo de DSR do ciclo que contém a data (0 fora do regime ou antes de 16/12/2026). dates: os dias
+// do ciclo em que vale a nova regra (em dezembro/2026, de 16 a 31).
 export function cycleRequirement(date, current = policy) {
   const { start, end } = cycleFor(date, current.cycleStartDay);
   const dates = [];
-  for (let d = start; d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) dates.push(d);
-  const required = current.regime === 'ciclo' && start >= CHANGE_DATE ? cycleDsrTarget(start, end) : 0;
-  return { start, end, required, dates };
+  for (let d = inicioDaRegra(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) dates.push(d);
+  const required = current.regime === 'ciclo' && end >= CHANGE_DATE ? cycleDsrTarget(inicioDaRegra(start), end) : 0;
+  return { start: dates[0] || start, end, required, dates };
 }

@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=regime-dsr';
-import { buildPeriodDays, generateSchedule, validateSchedule, isWork, faltaDomingoDsr, ciclosDaGrade } from '../js/scheduler.js?v=regime-dsr';
-import { conferirCobertura, verificarViabilidade } from '../js/cobertura.js?v=regime-dsr';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, desviosDoDesenho } from '../js/modalidades-escala.js?v=regime-dsr';
+import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-mes';
+import { buildPeriodDays, generateSchedule, validateSchedule, isWork, faltaDomingoDsr, ciclosDaGrade } from '../js/scheduler.js?v=ciclo-mes';
+import { conferirCobertura, verificarViabilidade } from '../js/cobertura.js?v=ciclo-mes';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, desviosDoDesenho } from '../js/modalidades-escala.js?v=ciclo-mes';
 import { filtrarFuncionarios } from '../js/filtros-funcionarios.js?v=modalidades';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const withPolicy = (policy, fn) => () => { setDsrPolicy({ metaDez: 'off', ...policy }); try { fn(); } finally { setDsrPolicy({}); } };
+// Estes testes usam o ciclo de 16 a 15 (dia_inicio_ciclo = 16, ainda configurável); o mês do calendário, que é o padrão, está em ciclo-mes.test.mjs.
+const withPolicy = (policy, fn) => () => { setDsrPolicy({ metaDez: 'off', cycleStartDay: 16, ...policy }); try { fn(); } finally { setDsrPolicy({}); } };
 // Ciclo de 16/01 a 15/02/2027: 31 dias, 5 sábados e 5 domingos (17, 24, 31/01, 7 e 14/02): 10 DSR com 2 folgas por
 // semana e 9 (dias × 2 ÷ 7) no regime compensatório. Dados fictícios.
 const start = new Date(2027, 0, 16), end = new Date(2027, 1, 15);
