@@ -6,6 +6,9 @@
   --card: #fff;
   --soft: #f6f8fc;
   --weekend: #edf3fa;
+  /* Semanas alternadas nas tabelas (Tabela da escala e prévia do Gerar escala): véu por cima da cor do dia. */
+  --wk-tint: rgba(30, 75, 126, .11);
+  --wk-line: #7f97b8;
   --holiday-bg: #fff5de;
   --holiday-text: #775016;
   --tx: #1b2a41;
@@ -37,6 +40,8 @@
   --bg: #0d1725; --card: #18283d; --soft: #21354f; --tx: #eef5ff;
   --mut: #b4c5db; --bd: #3a506a; --navy: #edf4fe; --navy2: #a9c8ed;
   --weekend: #20334b;
+  --wk-tint: rgba(169, 200, 237, .12);
+  --wk-line: #6f8db3;
   --holiday-bg: #403420;
   --holiday-text: #ffe0a1;
   --tb: #233f5e; --tbt: #d2e7ff; --fb: #203d34; --fbt: #b9e5c8; --t-bg: #1f4c86; --t-tx: #e4f0ff; --d-bg: #1b5a37; --d-tx: #d7f7e2; --vb: #3b2d5c; --vbt: #ddd2ff;
@@ -167,6 +172,9 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-widt
 .nav strong { min-width: 178px; color: var(--navy); font-size: 16px; line-height: 1.2; text-align: center; }
 .nav button { min-height: 34px; }
 .nav #pv, .nav #nx { width: 35px; padding: 4px; font-size: 21px; line-height: 1; }
+/* Visão do período (ciclo de 16 a 15 ou mês do calendário), ao lado de "Hoje". */
+.visao-ciclo { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 6px; color: var(--mut); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.visao-ciclo select { width: auto; min-height: 34px; padding: 4px 28px 4px 10px; color: var(--navy); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
 .lg { display: flex; gap: 13px; flex-wrap: wrap; color: var(--mut); font-size: 11.5px; font-weight: 600; }
 .lg span { white-space: nowrap; }
 .lg i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
@@ -565,6 +573,9 @@ td.h { background: var(--fb); }
 .gen-grid td.v-erro { background: var(--dgb); color: var(--dg); box-shadow: inset 0 0 0 2px var(--dg); }
 .gen-grid td.v-aviso { box-shadow: inset 0 0 0 2px #d9893f; }
 /* Semana com 6 dias de trabalho: canto laranja e traço embaixo (aviso, não bloqueia). */
+/* Semanas alternadas (antes do v-seis, que também usa imagem de fundo e deve ficar por cima). */
+.gen-grid th.wk-b, .gen-grid td.wk-b, .gen-grid thead tr.cov td.wk-b { background-image: linear-gradient(var(--wk-tint), var(--wk-tint)); }
+.gen-grid th.wk-start, .gen-grid td.wk-start { border-left: 2px solid var(--wk-line); }
 .gen-grid td.v-seis { background-image: linear-gradient(225deg, #d9893f 0 7px, transparent 7px); box-shadow: inset 0 -3px 0 #d9893f; }
 .gen-legend-six { display: inline-block; width: 14px; height: 12px; margin: 0 2px -2px; border-radius: 2px; background: var(--tb) linear-gradient(225deg, #d9893f 0 6px, transparent 6px); box-shadow: inset 0 -2px 0 #d9893f; }
 .gen-grid td.num { color: var(--tx); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 800; }
@@ -861,6 +872,10 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .cycle-sheet th.day-col.holiday-col { background: var(--holiday-bg); }
 .cycle-sheet th.day-col.today-col { background: var(--tb); box-shadow: inset 0 3px 0 var(--navy2); }
 .cycle-sheet .out-cycle { opacity: .4; }
+/* Semanas alternadas: a semana "b" ganha um véu de cor (mantém fim de semana, feriado, T e D visíveis) e cada
+   segunda-feira tem uma linha à esquerda. */
+.cycle-sheet th.day-col.wk-b, .cycle-sheet td.c.wk-b { background-image: linear-gradient(var(--wk-tint), var(--wk-tint)); }
+.cycle-sheet th.day-col.wk-start, .cycle-sheet td.c.wk-start { border-left: 2px solid var(--wk-line); }
 .cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a, #14408c); }
 .cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a, #14408c); }
 .cycle-sheet .sx-col { width: 40px; min-width: 40px; text-align: center; font-weight: 700; color: var(--mut); }
@@ -1310,7 +1325,9 @@ td.v { cursor: not-allowed; }
 .gen-period { margin-bottom: 12px; padding: 14px 18px; }
 .gen-period h3 { margin: 0 0 10px; font-size: 14px; }
 .gen-period h3 small { margin-left: 6px; color: var(--mut); font-size: 12px; font-weight: 600; }
-.gen-period .gen-controls { grid-template-columns: minmax(0, 320px) 180px minmax(0, 1fr); align-items: end; }
+.gen-period .gen-controls { grid-template-columns: minmax(0, 230px) minmax(0, 320px) 180px minmax(0, 1fr); align-items: end; }
+@media (max-width: 1000px) { .gen-period .gen-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .gen-period .gen-controls { grid-template-columns: 1fr; } }
 .gen-period-check { padding-bottom: 6px; }
 .gen-modes { display: flex; width: fit-content; max-width: 100%; margin: 4px 0 12px; }
 .gen-modes button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 9px 18px; font-weight: 800; }

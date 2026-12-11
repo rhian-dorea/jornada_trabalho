@@ -8,13 +8,14 @@ import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-mes';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=equipe-setor';
+import { initGenerator } from './generator-page.js?v=visao-mensal';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
 import { initPatternPage } from './padrao-page.js?v=ciclo-mes';
 import { initFixedDays, canFixDays } from './escala-fixa.js?v=ciclo-mes';
 import { regrasQuebradas } from './regras-quebradas.js?v=regras-quebradas';
+import { aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=visao-mensal';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
 // frame-ancestors, e a CSP em <meta> não vale para isso). Dentro de um frame, esconde tudo e não inicia.
@@ -379,13 +380,16 @@ function render(){
     $('#ttl').textContent=cycle.start.getDate()===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
-    const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
+    // Semanas (segunda a domingo) alternadas: uma sim, uma não, com um tom a mais; linha na segunda-feira.
+    const semanaDe=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+3)/7),sem0=semanaDe(days[0]);
+    const wkCss=d=>((semanaDe(d)-sem0)%2?' wk-b':'')+(d.getDay()===1&&+d!==+days[0]?' wk-start':'');
+    const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
     const tEmps=pendingFirst(viewEmps());
     let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th><th scope="col" class="jr-col" title="Jornada diária (sem o almoço)">Jornada</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
-    h+='<th scope="col" class="dsr-col" title="DSR no ciclo'+(cycleTarget?' / meta do ciclo':'')+'">DSR ciclo</th></tr></thead><tbody>';
+    h+='<th scope="col" class="dsr-col" title="DSR no '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+(cycleTarget?' / meta do ciclo':'')+'">DSR '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+'</th></tr></thead><tbody>';
     if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+4)+'">Nenhum funcionário neste ciclo.</td></tr>';
     tEmps.forEach(e=>{
       const an=cycleAnalysis(e,cycle);
@@ -494,7 +498,7 @@ async function refresh(){
     const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows,patternRows,vacationRows,regimeRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
       todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional),schedulePatterns().catch(optional),vacations().catch(optional),dsrRegimes().catch(optional)]);
     const schedule=scheduleConfigFrom(scheduleRow);
-    setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);setRegimesFuncionarios([]);/* só 2 folgas por semana: as regras de DSR gravadas por funcionário (027) não valem no site */
+    setDsrPolicy(aplicarVisao(schedule.policy));setCompanyHolidays(schedule.feriados);setRegimesFuncionarios([]);/* só 2 folgas por semana: as regras de DSR gravadas por funcionário (027) não valem no site */
     const records=periodRecords.concat(todayRecords);
     if(seq!==loadSeq)return;
     definirFerias(vacationRows||[]);
@@ -883,7 +887,11 @@ $('#empSearch').addEventListener('input',renderEmployees);$('#empStatus').addEve
 $('#tM').onclick=()=>{mode='m';refresh()};$('#tT').onclick=()=>{mode='t';refresh()};$('#tW').onclick=()=>{mode='w';refresh()};
 $('#pv').onclick=()=>{D=mode!=='w'?new Date(D.getFullYear(),D.getMonth()-1,1):add(D,-7);refresh()};
 $('#nx').onclick=()=>{D=mode!=='w'?new Date(D.getFullYear(),D.getMonth()+1,1):add(D,7);refresh()};
-$('#td').onclick=()=>{D=today();refresh()};$('#bReload').onclick=refresh;
+$('#td').onclick=()=>{D=today();refresh()};
+// Visão do período (ciclo de 16 a 15 ou mês do calendário): a mesma escolha do Gerar escala.
+$('#visaoCiclo').innerHTML=opcoesVisao();
+$('#visaoCiclo').onchange=ev=>escolherVisao(ev.target.value);
+aoMudarVisao(()=>{$('#visaoCiclo').value=visaoAtual();refresh()});$('#bReload').onclick=refresh;
 $('#bCan').onclick=resetForm;
 $('#fR').addEventListener('change',()=>{updateOtherRoleVisibility();if(!$('#otherRoleWrap').hidden)$('#fROther').focus()});
 $('#fESel').addEventListener('change',()=>{updateOtherSectorVisibility();if(!$('#otherSectorWrap').hidden)$('#fEOther').focus()});

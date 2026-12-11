@@ -165,8 +165,10 @@ export function generateSchedule(options) {
       const ultimaChance = regraDomingo && domingosDsr[pi] === 0 && ultimoDomingo[pi] === w * 7 + 6;
       const forceSun = !restFixed(pi, 6) && cand.includes(6) && (ultimaChance || (fem ? s.lastW : s.gap >= sundayLimit - 1));
       let best = null, bestScore = Infinity, fallback = null, fallbackScore = Infinity;
-      for (const c of list) {
-        if (forceSun && !c.includes(6)) continue;
+      // Sem combinação com no máximo 6 dias seguidos (ex.: semana da regra antiga, com 1 DSR, em que a mulher precisa
+      // folgar no domingo depois de trabalhar no anterior): tenta com uma folga a mais na semana (nunca quebra regra).
+      const avaliar = c => {
+        if (forceSun && !c.includes(6)) return;
         let run = s.run, longest = 0;
         for (let i = 0; i < 7; i++) {
           if (c.includes(i) || restFixed(pi, i)) run = 0; else longest = Math.max(longest, ++run);
@@ -188,7 +190,9 @@ export function generateSchedule(options) {
         if (!fem && c.includes(6) && op[6]) score -= s.gap * 4;
         if (longest <= 6) { if (score < bestScore) { bestScore = score; best = c; } }
         else if (longest * 100 + score < fallbackScore) { fallbackScore = longest * 100 + score; fallback = c; }
-      }
+      };
+      list.forEach(avaliar);
+      if (!best && need < cand.length) combos(cand, need + 1).forEach(avaliar);
       // Dia sem operação nunca vira trabalho, salvo ajuste manual (folga a mais não quebra regra).
       const chosen = [...new Set([...(best || fallback || []), ...cand.filter(i => !op[i])])];
       chosen.forEach(i => load[i]++);

@@ -4,13 +4,14 @@
 // (ciclo, "Publicar a partir de" e "Feriado = folga geral") e as regras obrigatórias. Também importa a planilha de ativos.
 import { journeys, saveScheduleBatch, importEmployees, mySectors, setDsrRegime } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
-import { MODELS, parseOps, buildPeriodDays, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ciclo-mes';
+import { MODELS, parseOps, buildPeriodDays, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=visao-mensal';
 import { DIAS_SEMANA, MODOS_COBERTURA, SINAL_COBERTURA, PRIORIDADES, CONSECUTIVAS, normalizarCobertura, aplicarDiasUteis,
   conferirCobertura, conferirPreferencias, resumoFolgas, resumirAjustes, lerCoberturas, salvarCobertura, excluirCobertura } from './cobertura.js?v=ciclo-mes';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas } from './modalidades-escala.js?v=equipe-setor';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas } from './modalidades-escala.js?v=visao-mensal';
 import { getDsrPolicy, cycleFor, generationTarget, cycleDsrTarget, weekendDays, CHANGE_DATE, REGIMES_DSR, policyDoRegime, escolhaDoRegime, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { CICLO_DO_SITE, REGIME_DO_SITE } from './settings.js?v=regra-semanal';
+import { escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=visao-mensal';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, filtrarFuncionarios, SEM } from './filtros-funcionarios.js?v=modalidades';
@@ -266,6 +267,7 @@ export function initGenerator(ctx) {
       const withErr = v.issues.filter(list => list.some(x => x.level === 'erro')).length;
       const withWarn = v.issues.filter(list => list.some(x => x.level === 'aviso') && !list.some(x => x.level === 'erro')).length;
       // Mês da transição (dezembro/2026): o alvo e a coluna "DSR ciclo" contam de 14/12 em diante.
+      const mesDoCalendario = getDsrPolicy().cycleStartDay === 1;
       const transicao = Boolean(res.target) && days.some(d => d.inPeriod && d.date < CHANGE_DATE), dsrCol = transicao ? v.dsrRegra : v.dsrCount;
       const naRegra = d => d.inPeriod && d.date >= CHANGE_DATE, desde = transicao ? ` de ${fmtDate(CHANGE_DATE).slice(0, 5)} em diante` : '';
       const totalDsr = dsrCol.reduce((a, b) => a + b, 0), avg = employees.length ? totalDsr / employees.length : 0;
@@ -300,24 +302,27 @@ export function initGenerator(ctx) {
       const sinal = SINAL_COBERTURA[modo] || '';
       // Colunas de resumo (DSR ciclo, Sáb · Dom e Alertas) vazias nas linhas de contagem por dia.
       const resumoVazio = '<td class="sum sum-first"></td><td class="sum"></td><td class="sum"></td>';
+      // Semanas (segunda a domingo) alternadas: uma sim, uma não, com um tom a mais; linha na segunda-feira.
+      const primeiro = days.findIndex(d => d.inPeriod);
+      const semanaCss = i => ((Math.floor(i / 7) - Math.floor(primeiro / 7)) % 2 ? ' wk-b' : '') + (days[i].dow === 0 && i > primeiro ? ' wk-start' : '');
       const covRow = `<tr class="cov"><th scope="row" class="nm">Trabalhando no dia<small>de ${employees.length} ${employees.length === 1 ? 'pessoa' : 'pessoas'} na grade</small></th><td></td>${v.coverage.map((n, i) => {
         if (!days[i].inPeriod) return '';
         const c = cov?.porIndice.get(i), status = c?.status || '';
         const tip = ddmm(days[i].date) + ': ' + (n === 0 ? 'ninguém trabalhando neste dia' : n + ' de ' + employees.length + ' trabalhando') + (days[i].holiday ? ' (feriado: ' + days[i].holiday.nome + ')' : '')
           + (c ? ` · pedido: ${PEDIDO_MODO[cov.modo]} ${c.pedido}${status === 'falta' ? ` (faltam ${c.pedido - n})` : status === 'sobra' ? ` (sobram ${n - c.pedido})` : n > c.pedido ? ` (${n - c.pedido} acima do mínimo)` : ' (atendido)'}` : '');
-        return `<td class="${n === 0 ? 'zero' : status === 'falta' ? 'low' : status === 'sobra' ? 'over' : ''}" title="${esc(tip)}"><b class="cov-n">${n === 0 ? '<span aria-hidden="true">⚠ </span>0' : n}</b>${c ? `<small class="cov-req ${status}">${sinal}${c.pedido}</small>` : ''}</td>`;
+        return `<td class="${n === 0 ? 'zero' : status === 'falta' ? 'low' : status === 'sobra' ? 'over' : ''}${semanaCss(i)}" title="${esc(tip)}"><b class="cov-n">${n === 0 ? '<span aria-hidden="true">⚠ </span>0' : n}</b>${c ? `<small class="cov-req ${status}">${sinal}${c.pedido}</small>` : ''}</td>`;
       }).join('')}${resumoVazio}</tr>`;
       // Rodapé: de folga em cada dia (DSR e feriado), para comparar com quem trabalha.
       const offRow = `<tr class="off-row"><th scope="row" class="nm">De folga no dia<small>DSR e feriado</small></th><td></td>${days.map((d, i) => !d.inPeriod ? ''
-        : `<td>${codes.reduce((sum, row) => sum + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0)}</td>`).join('')}${resumoVazio}</tr>`;
-      const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map(d => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.dow === 6 ? 'sun' : ''}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" class="sum sum-first" title="Total de DSR no ciclo${transicao ? ` de ${ddmm(CHANGE_DATE)} em diante (antes vale a regra antiga)` : ''}">DSR<br>ciclo</th><th scope="col" class="sum" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb<br>Dom</th><th scope="col" class="sum">Alertas</th></tr>`;
+        : `<td class="${semanaCss(i).trim()}">${codes.reduce((sum, row) => sum + (row[i] === 'F' || row[i] === 'H' ? 1 : 0), 0)}</td>`).join('')}${resumoVazio}</tr>`;
+      const head = `<tr><th class="nm" scope="col">Colaborador</th><th scope="col">Sexo</th>${days.map((d, i) => !d.inPeriod ? '' : `<th scope="col" class="${d.holiday ? 'hol ' : ''}${d.dow === 6 ? 'sun' : ''}${semanaCss(i)}" title="${esc(d.key + (d.holiday ? ' — ' + d.holiday.nome : ''))}">${DW[d.dow]}<br>${d.date.getDate()}</th>`).join('')}<th scope="col" class="sum sum-first" title="Total de DSR no ${mesDoCalendario ? 'mês' : 'ciclo'}${transicao ? ` de ${ddmm(CHANGE_DATE)} em diante (antes vale a regra antiga)` : ''}">DSR<br>${mesDoCalendario ? 'mês' : 'ciclo'}</th><th scope="col" class="sum" title="Sábados e domingos de folga no período (a partir de Publicar a partir de)">Sáb<br>Dom</th><th scope="col" class="sum">Alertas</th></tr>`;
       const from = publishFrom();
       const body = employees.map((e, pi) => {
         const list = v.issues[pi].concat(prefIssues[pi]), errors = list.filter(x => x.level === 'erro').length;
         const cells = codes[pi].map((c, i) => {
           if (!days[i].inPeriod) return '';
           const d = days[i], man = M.man.has(`${e.id}|${d.key}`), editable = d.key >= from && c !== 'V', h = holidayFor(d.date, e.municipio), dev = devSet.has(pi + '|' + i);
-          return `<td class="c ${c}${editable ? '' : ' past'}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}${dev ? ' dev' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${c === 'V' ? ' · férias' : editable ? '' : ' · não será publicado'}${dev ? ' · diferente do desenho (ajuste para cumprir as regras)' : ''}`)}">${CELL[c]}</td>`;
+          return `<td class="c ${c}${semanaCss(i)}${editable ? '' : ' past'}${h ? ' hol' : ''}${v.flags[pi][i] ? ' v-' + v.flags[pi][i] : ''}${man ? ' man' : ''}${dev ? ' dev' : ''}"${editable ? ` data-p="${pi}" data-i="${i}" tabindex="0" role="button"` : ''} title="${esc(`${e.nome} · ${d.key}${h ? ' · ' + h.nome + (h.municipio ? ' (' + h.municipio + ')' : '') : ''}${c === 'V' ? ' · férias' : editable ? '' : ' · não será publicado'}${dev ? ' · diferente do desenho (ajuste para cumprir as regras)' : ''}`)}">${CELL[c]}</td>`;
         }).join('');
         const state = errors ? 'bad' : list.length ? 'warn' : 'ok';
         const info = [e.cargo, e.equipe, e.municipio, e.gestor && 'Gestor: ' + e.gestor].filter(Boolean).join(' · ');
@@ -705,6 +710,11 @@ export function initGenerator(ctx) {
   };
   // Período: vale para as duas modalidades. Trocar o ciclo limpa as prévias e os ajustes manuais de ambas.
   $('#gCycle').addEventListener('change', () => { auto.reset(); grupo.reset(); resetFrom(); renderGroup(); renderRegimeHint('g'); renderRegimeHint('gp'); });
+  // Visão do período (ciclo de 16 a 15 ou mês do calendário): a mesma escolha da página Escalas. Ao trocar, a lista de
+  // períodos muda e as prévias geradas são descartadas (eram de outro período).
+  $('#gVisao').innerHTML = opcoesVisao();
+  $('#gVisao').addEventListener('change', ev => escolherVisao(ev.target.value));
+  aoMudarVisao(() => { $('#gVisao').value = visaoAtual(); fillCycles(); auto.reset(); grupo.reset(); resetFrom(); renderRegime(); renderGroup(); renderRegimeHint('g'); renderRegimeHint('gp'); });
   const refazer = async () => { for (const m of [auto, grupo]) if (m.temPrevia()) await m.generate(); };
   $('#gFrom').addEventListener('change', refazer);
   $('#gHoliday').addEventListener('change', refazer);
