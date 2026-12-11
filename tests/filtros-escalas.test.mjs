@@ -33,3 +33,9 @@ test('Escalas: funcionário desativado some de tudo (mesmo com lançamentos) e s
   assert.match(html, /<option value="active">Ativos<\/option><option value="all">Todos<\/option><option value="inactive">Desativados<\/option>/);
   assert.match(app, /<strong>Nenhum funcionário ativo<\/strong>/);
 });
+
+test('Escalas: filtro de DSR define o ciclo que usa no título (sem ReferenceError ao abrir a escala)', () => {
+  const body = app.slice(app.indexOf('function renderDsrFilter(){'), app.indexOf('$(\'#dsrFilter\').addEventListener'));
+  assert.match(body, /const cycle=extractCycle\(\)/);
+  assert.match(body, /select\.title='Situação do DSR em '\+cycleName\(cycle\)/);
+});

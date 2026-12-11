@@ -250,13 +250,13 @@ for(const kind of Object.keys(SCOPE_FILTERS))$(SCOPE_FILTERS[kind].list).addEven
 });
 // Filtro de DSR com as contagens do ciclo exibido (sobre os demais filtros).
 function renderDsrFilter(){
-  const base=filteredEmps(),pending=base.filter(dsrMissing).length;
+  const cycle=extractCycle(),base=filteredEmps(),pending=base.filter(dsrMissing).length;
   const select=$('#dsrFilter');
   select.options[0].textContent='DSR: todos ('+base.length+')';
   select.options[1].textContent='Falta ajustar o DSR ('+pending+')';
   select.options[2].textContent='DSR em dia ('+(base.length-pending)+')';
   select.value=dsrFilter;select.classList.toggle('on',dsrFilter!=='all');
-  select.title='Situação do DSR no ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
+  select.title='Situação do DSR em '+cycleName(cycle)+' ('+fd(cycle.start)+' a '+fd(cycle.end)+')';
 }
 $('#dsrFilter').addEventListener('change',()=>{dsrFilter=$('#dsrFilter').value;render()});
 $('#empFilterText').addEventListener('input',()=>{nameQuery=plain($('#empFilterText').value.trim());render()});
