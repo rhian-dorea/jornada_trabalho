@@ -10,11 +10,12 @@
 // sem marcação. Dias passados não são apagados: o histórico é preservado.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias, validarPadrao, descreverPadrao,
   ciclosFuturos, projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza,
-  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ciclo-mes';
+  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=maximo-2';
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=visao-mensal';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=maximo-2';
 import { getDsrPolicy, cycleFor, cycleDsrTarget, CHANGE_DATE } from './schedule-policy.js?v=ciclo-mes';
+import { holidayFor } from './holidays.js?v=20261205-1';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);
@@ -70,8 +71,10 @@ export function initFixedDays({ state, refresh, toast, explain }) {
       weeks.map((w, k) => {
         const inside = [0, 1, 2, 3, 4, 5, 6].map(j => addDays(w, j)).filter(d => d >= c.start && d <= c.end);
         const idx = d => Math.round((d - c.start) / 86400000), n = inside.filter(d => modelo.dias[idx(d)] === '1').length;
-        // Semana inteira no ciclo e na nova regra (de 14/12/2026): precisa de 2 folgas de segunda a domingo.
-        const faltaFolga = inside.length === 7 && w >= CHANGE_DATE && inside.length - n < 2;
+        // Semana inteira no ciclo e na nova regra (de 14/12/2026): exatamente 2 folgas de segunda a domingo
+        // (feriado não conta como folga).
+        const folgas = inside.filter(d => modelo.dias[idx(d)] !== '1' && !holidayFor(d)).length;
+        const faltaFolga = inside.length === 7 && w >= CHANGE_DATE && folgas !== 2;
         return '<tr><th scope="row">Semana ' + (k + 1) + '<small>' + ddmm(inside[0]) + ' a ' + ddmm(inside.at(-1)) + '</small></th>' +
           [0, 1, 2, 3, 4, 5, 6].map(j => {
             const date = addDays(w, j), dia = DIAS_SEMANA[COLS[j]];
@@ -79,7 +82,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
             const i = idx(date), on = modelo.dias[i] === '1';
             return '<td><label class="cyc-day" title="' + dia + ' ' + ddmm(date) + '"><input type="checkbox" data-ci="' + i + '"' + (on ? ' checked' : '') +
               ' aria-label="' + dia + ' ' + ddmm(date) + ': ' + (on ? 'trabalho' : 'DSR') + '"><span>' + (on ? 'T' : 'D') + '<small>' + ddmm(date) + '</small></span></label></td>';
-          }).join('') + '<td class="sum' + (faltaFolga ? ' bad" title="A semana de segunda a domingo precisa de 2 DSR' : '') + '">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
+          }).join('') + '<td class="sum' + (faltaFolga ? ' bad" title="A semana de segunda a domingo precisa de exatamente 2 DSR' : '') + '">' + n + ' T · ' + (inside.length - n) + ' F</td></tr>';
       }).join('') + '</tbody></table>';
     const folgas = days.length - modelo.dias.split('').filter(x => x === '1').length, list = cycles();
     const minimo = getDsrPolicy().regime === 'ciclo' ? ' (mínimo do ciclo: ' + cycleDsrTarget(c.start, c.end) + ')' : '';
@@ -279,7 +282,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     finally { busy = false; update(); }
   };
 
-  $('#fxRule').textContent = 'Marque de ' + PADRAO_REGRAS.minDiasTrabalho + ' a ' + PADRAO_REGRAS.maxDiasTrabalho + ' dias. Diferente da tela Padrão, aqui os dias já lançados nos ciclos seguintes são substituídos. ' +
+  $('#fxRule').textContent = 'Marque ' + PADRAO_REGRAS.maxDiasTrabalho + ' dias de trabalho (2 DSR por semana). Diferente da tela Padrão, aqui os dias já lançados nos ciclos seguintes são substituídos. ' +
     'Ajustes automáticos: feriado vira feriado não trabalhado, mulher não trabalha 2 domingos seguidos, homem folga um domingo a cada 4 (comércio: 3) e a semana fica sempre com 2 DSR.';
   fillDays(PADRAO_SUGERIDO);
   fillCopyCycles();

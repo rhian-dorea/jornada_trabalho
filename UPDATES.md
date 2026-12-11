@@ -1,5 +1,14 @@
 # Atualizações
 
+## 2026-12-11 — No máximo 2 folgas por semana (migração 031)
+
+- A regra é **2 folgas (DSR) em cada semana de segunda a domingo, nem mais nem menos**, a partir de 14/12/2026. Antes só o mínimo de 2 era conferido. Feriado não trabalhado e férias não contam como folga.
+- **Escalas:** lançar a 3ª folga numa semana é bloqueado com a mensagem "a semana de ... já tem 2 DSR. O máximo é 2...". Para mudar o dia da folga, limpe ou troque antes uma das duas. Semanas que já têm 3 ou mais folgas aparecem na tabela "Regras quebradas", com a sugestão de trocar a folga a mais por trabalho.
+- **Gerar escala:** o gerador nunca põe mais de 2 folgas na semana. Com 3 ou mais dias sem operação na semana, os que passarem de 2 ficam de trabalho. A conferência da prévia marca como erro a semana com mais de 2.
+- **Padrão e Dias fixos:** o modelo semanal precisa de exatamente 5 dias de trabalho, e o modelo do ciclo não pode ter semana com 3 folgas. Na aplicação, se a regra do domingo das mulheres somar uma 3ª folga, o dia de semana vira trabalho. A grade do ciclo inteiro marca a semana que não fecha com 2 folgas.
+- **Banco:** `sql/031_maximo_2_dsr_semana.sql` recusa a 3ª folga da semana. A conferência é feita no fim da gravação, então trocar o dia da folga numa publicação funciona em qualquer ordem. Lançamentos já gravados não mudam. Desfazer: `sql/031_rollback.sql`. Teste no banco: `tests/maximo_2_dsr_semana.sql`.
+- A meta de dezembro (1+1+5), que o site não usa, pedia folgas a mais e agora é apontada como erro pela conferência.
+
 ## 2026-12-11 — Migração 030: banco só com 2 folgas por semana
 
 - Corrige o bloqueio **"no regime compensatório, o ciclo de 16/12/26 a 15/01/27 precisa de 9 DSR (dias do ciclo × 2 ÷ 7...)"**. A regra da empresa é 2 folgas em cada semana de segunda a domingo. O site já usava só essa regra, mas o banco ainda cobrava o mínimo do ciclo quando a `config_escala` ou um registro antigo do funcionário (migração 027) estava como compensatório.

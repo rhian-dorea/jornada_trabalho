@@ -19,7 +19,7 @@ test('migração 030: regime_dsr_em sempre semanal, config_escala sem compensat�
   assert.match(t, /values \('9600000f-0000-4000-8000-000000000001', date '2026-12-16', 'compensatorio'\)/);
   assert.match(t, /Falha: semanas com 2 DSR bloqueadas/);
   assert.match(t, /if sqlerrm not like '%precisa de 2 DSR%' then raise; end if;/);
-  assert.match(read('sql/admin/verificar_migracoes.sql'), /as "030_so_2_folgas_por_semana";/);
+  assert.match(read('sql/admin/verificar_migracoes.sql'), /as "030_so_2_folgas_por_semana"[,;]/);
   assert.match(read('docs/CONFIGURACAO_SUPABASE.md'), /## Migração 030 — banco só com 2 folgas por semana/);
   assert.match(read('js/generator-page.js'), /rode no Supabase sql\/030_so_2_folgas_por_semana\.sql/);
 });

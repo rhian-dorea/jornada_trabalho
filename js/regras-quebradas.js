@@ -1,5 +1,5 @@
 // Conferência das regras na página de escalas: quem está quebrando alguma regra no ciclo exibido (do dia 16 ao dia 15).
-// Importe sempre como './regras-quebradas.js?v=regras-quebradas'. Os módulos com estado (schedule-policy, holidays)
+// Importe sempre como './regras-quebradas.js?v=maximo-2'. Os módulos com estado (schedule-policy, holidays)
 // são importados com as mesmas versões do app.js.
 //
 // Regras conferidas (cada uma vira uma linha da tabela "Regras quebradas", por funcionário):
@@ -10,6 +10,7 @@
 //    (férias ou feriado em todos) não é cobrado;
 //  - erro: semana de segunda a domingo com menos de 2 DSR (regime "2 folgas por semana", a partir de 14/12/2026),
 //    só quando a semana inteira já tem lançamento;
+//  - erro: semana de segunda a domingo com mais de 2 DSR lançados (a regra é 2 folgas por semana, nem mais);
 //  - erro: DSR do ciclo abaixo do mínimo (regime compensatório), só quando o ciclo inteiro já tem lançamento;
 //  - aviso: homem com 4 domingos seguidos trabalhados (comércio: 3), Portaria MTE 2.041/2026, art. 5º.
 import { assessWork } from './rules.js?v=ciclo-mes';
@@ -61,6 +62,12 @@ export function regrasQuebradas(employee, cycle, { statusAt, isWorking, restrict
       if (!w.required || !w.missing || !dias(w.start, w.end).every(lancado)) continue;
       out.push({ nivel: 'erro', regra: `Semana de ${dm(w.start)} a ${dm(w.end)} com ${w.granted} DSR (mínimo 2; Portaria MTE 2.041/2026, art. 4º, § 1º)`,
         datas: dias(w.start, w.end).filter(d => statusAt(id, d) === 'T'), sugestao: `Lance ${w.missing} DSR nessa semana.` });
+    }
+    for (const w of dsr.weeks || []) {
+      const folgas = w.required ? dias(w.start, w.end).filter(d => statusAt(id, d) === 'F') : [];
+      if (folgas.length > 2)
+        out.push({ nivel: 'erro', regra: `Semana de ${dm(w.start)} a ${dm(w.end)} com ${folgas.length} DSR (máximo 2 em cada semana de segunda a domingo)`,
+          datas: folgas, sugestao: `Troque ${folgas.length - 2} desses DSR por trabalho.` });
     }
     const compensatorio = /no ciclo$/.test(dsr.label || '');
     const semanasFaltando = (dsr.weeks || []).reduce((s, w) => s + (w.required ? w.missing : 0), 0);

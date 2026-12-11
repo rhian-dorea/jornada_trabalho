@@ -1,20 +1,20 @@
-import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=ciclo-mes';
+import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=maximo-2';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-mes';
 import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=regra-semanal';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-mes';
+import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateWeeklyDsrMax, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=maximo-2';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=banco-semanal';
+import { initGenerator } from './generator-page.js?v=maximo-2';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
-import { initPatternPage } from './padrao-page.js?v=ciclo-mes';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=semana-segunda';
-import { regrasQuebradas } from './regras-quebradas.js?v=regras-quebradas';
+import { initPatternPage } from './padrao-page.js?v=maximo-2';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=maximo-2';
+import { regrasQuebradas } from './regras-quebradas.js?v=maximo-2';
 import { aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=visao-mensal';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
@@ -543,6 +543,10 @@ async function setSt(id,ds,v){
   if(v==='H'){
     if(!holidayOf(e,date)){toast('Feriado não cadastrado para esta data.');return}
     const message=validateMonthlyDsrWork(e,date,W,st)||validateWeeklyDsrWork(e,date,W,st)||validateCycleDsrWork(e,date,W,st)||validate5x2Work(e,date,st,'H');if(message){toast(message);return}
+  }
+  // DSR (fora de feriado): no máximo 2 em cada semana de segunda a domingo.
+  if(v==='F'&&!holidayOf(e,date)&&st(id,date)!=='F'){
+    const message=validateWeeklyDsrMax(e,date,st);if(message){toast(message);return}
   }
   if(v==='T'&&st(id,date)!=='T'){
     const message=check(e,date);if(message){toast(message);return}

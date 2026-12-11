@@ -124,6 +124,15 @@ Corrige o erro **"Bloqueado: no regime compensatório, o ciclo de 16/12/26 a 15/
 
 Depois dela, o banco cobra 2 DSR em cada semana de segunda a domingo e nunca o mínimo do ciclo, mesmo com registros antigos de "compensatório" (eles ficam guardados, sem efeito). A `config_escala` fica com `regime_dsr = semanal` e `meta_dez_2026 = off`, e o aviso "Banco com outra regra de DSR" some do Gerar escala. Para desfazer: `sql/030_rollback.sql` (a `config_escala` não volta sozinha).
 
+## Migração 031 — no máximo 2 DSR por semana
+
+A regra da empresa é **2 folgas em cada semana de segunda a domingo, nem mais nem menos**. O banco já cobrava o mínimo de 2. Esta migração passa a recusar a 3ª folga na mesma semana, a partir da semana de 14/12/2026. Feriado não trabalhado e férias não contam como folga.
+
+1. No **SQL Editor**, execute `sql/031_maximo_2_dsr_semana.sql` inteiro. Pode rodar mais de uma vez e não altera lançamentos.
+2. Rode `sql/admin/verificar_migracoes.sql`: a coluna `031_maximo_2_dsr_semana` fica `true`.
+
+A conferência acontece no fim de cada gravação. Por isso, ao publicar pelo Gerar escala, trocar o dia da folga (um dia vira trabalho e outro vira folga) funciona normalmente. Na tela, para mudar o dia de uma folga numa semana que já tem 2, limpe ou troque antes uma delas. Semanas que já têm 3 folgas continuam como estão, mas aparecem na tabela "Regras quebradas", e o banco recusa uma nova folga nelas. Para desfazer: `sql/031_rollback.sql`.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.

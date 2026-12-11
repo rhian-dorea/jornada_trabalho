@@ -112,7 +112,7 @@ test('página de escalas: aviso e tabela "Regras quebradas" embaixo da escala', 
   assert.match(css, /\.schedule-panel \.alerts:not\(:empty\) \+ \.rule-breaks \{ margin-top: 10px; \}/);
   assert.match(html, /app\.js\?v=[\w-]+/);
   assert.match(html, /style\.css\?v=[\w-]+/);
-  assert.match(app, /import \{ regrasQuebradas \} from '\.\/regras-quebradas\.js\?v=regras-quebradas';/);
+  assert.match(app, /import \{ regrasQuebradas \} from '\.\/regras-quebradas\.js\?v=[\w-]+';/);
   assert.match(app, /function renderRuleBreaks\(\)\{/);
   assert.match(app, /<h3>Regras quebradas · '\+esc\(period\)\+'<\/h3>/);
   assert.match(app, /<th scope="col">Funcionário<\/th><th scope="col">Situação<\/th><th scope="col">Regra quebrada<\/th><th scope="col">Datas<\/th><th scope="col">Como corrigir<\/th>/);

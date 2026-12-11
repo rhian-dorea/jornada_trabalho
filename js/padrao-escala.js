@@ -1,7 +1,7 @@
 // Padrão de escala por funcionário (migração 023): dias da semana em que a pessoa trabalha.
 // Módulo puro (sem banco nem DOM): valida o padrão e o projeta nos ciclos seguintes,
 // preenchendo só os dias sem lançamento e respeitando as regras da escala.
-import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=visao-mensal';
+import { buildPeriodDays, validateSchedule, isWork, dateKey, SITUACAO, vacationTarget } from './scheduler.js?v=maximo-2';
 import { CHANGE_DATE, cycleFor, cycleDsrTarget, getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor } from './holidays.js?v=20261205-1';
 
@@ -9,8 +9,8 @@ import { holidayFor } from './holidays.js?v=20261205-1';
 export const DIAS_SEMANA = Object.freeze(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
 export const PADRAO_REGRAS = Object.freeze({
   ciclosAFrente: 3,      // ciclos preenchidos depois do atual
-  minDiasTrabalho: 1,
-  maxDiasTrabalho: 5,    // escala 5×2: 2 DSR por semana
+  minDiasTrabalho: 5,    // escala 5×2: exatamente 2 DSR por semana (nem mais, nem menos)
+  maxDiasTrabalho: 5,
   dsrPorSemana: 2,
   historicoDias: 35      // dias anteriores lidos para sequências de trabalho e domingos
 });
@@ -30,7 +30,7 @@ export function validarPadrao(dias, regras = PADRAO_REGRAS) {
   const valor = normalizarDias(dias), erros = [];
   if (!valor) return { erros: ['Marque os dias de trabalho da semana.'] };
   const n = diasTrabalho(valor);
-  if (n < regras.minDiasTrabalho) erros.push('Marque ao menos ' + regras.minDiasTrabalho + ' dia de trabalho.');
+  if (n < regras.minDiasTrabalho) erros.push('Marque ' + regras.minDiasTrabalho + ' dias de trabalho: a escala 5×2 tem exatamente ' + regras.dsrPorSemana + ' DSR em cada semana (com ' + n + ' dias, ficariam ' + (7 - n) + ' DSR).');
   if (n > regras.maxDiasTrabalho) erros.push('No máximo ' + regras.maxDiasTrabalho + ' dias de trabalho por semana: a escala 5×2 exige ' + regras.dsrPorSemana + ' DSR em cada semana.');
   return { erros };
 }
@@ -119,6 +119,10 @@ export function validarModeloCiclo(modelo, start, end, regras = PADRAO_REGRAS, p
   if (policy.regime === 'semanal') {
     for (let w = 0; w < days.length / 7 && erros.length < 3; w++) {
       const n = work.slice(w * 7, w * 7 + 7).filter(Boolean).length;
+      // Semana inteira da nova regra: no máximo 2 DSR (dia sem trabalho que não é feriado).
+      const semana = days.slice(w * 7, w * 7 + 7), folgas = semana.filter((d, k) => !work[w * 7 + k] && !holidayFor(d.date)).length;
+      if (semana.every(d => d.inPeriod) && semana[0].date >= CHANGE_DATE && folgas > regras.dsrPorSemana)
+        erros.push('Semana de ' + fmt(semana[0].date) + ' a ' + fmt(semana[6].date) + ': ' + folgas + ' DSR; no máximo ' + regras.dsrPorSemana + ' em cada semana de segunda a domingo (escala 5×2).');
       if (n > regras.maxDiasTrabalho) erros.push('Semana de ' + fmt(days[w * 7].date) + ' a ' + fmt(days[w * 7 + 6].date) + ': ' + n + ' dias de trabalho; no máximo ' + regras.maxDiasTrabalho + ' (a escala 5×2 exige ' + regras.dsrPorSemana + ' DSR em cada semana).');
     }
   }
@@ -142,6 +146,7 @@ export function modeloDeLancamentos({ registro, id, origem, modeloCiclo }) {
 }
 
 const restCode = holiday => holiday ? 'H' : 'F';
+const maiorSequencia = row => { let run = 0, max = 0; for (const c of row) { run = isWork(c) ? run + 1 : 0; max = Math.max(max, run); } return max; };
 const fromRecord = (code, holiday) => code === 'T' ? (holiday ? 'HT' : 'T') : code === 'F' ? restCode(holiday) : code === 'H' ? 'H' : null;
 
 /**
@@ -196,6 +201,14 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
           const dist = i => Math.min(...idx.filter(j => !isWork(row[j])).map(j => Math.abs(j - i)), 7);
           cand.sort((a, b) => dist(a) - dist(b) || b - a);
           row[cand[0]] = 'F'; dsr++; adj.semanas++;
+        }
+        // Mais de 2 DSR (ex.: o domingo da regra das mulheres somado às 2 folgas do padrão): a folga preenchida de dia
+        // de semana vira trabalho, sem criar 7 dias seguidos de trabalho.
+        while (dsr > PADRAO_REGRAS.dsrPorSemana) {
+          const sai = idx.filter(i => mine[i] && row[i] === 'F' && days[i].dow !== 6).reverse();
+          const ok = sai.find(i => { row[i] = 'T'; if (maiorSequencia(row) <= 6) return true; row[i] = 'F'; return false; });
+          if (ok === undefined) break;
+          dsr--; adj.semanas++;
         }
       }
     }

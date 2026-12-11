@@ -192,9 +192,16 @@ export function generateSchedule(options) {
         else if (longest * 100 + score < fallbackScore) { fallbackScore = longest * 100 + score; fallback = c; }
       };
       list.forEach(avaliar);
-      if (!best && need < cand.length) combos(cand, need + 1).forEach(avaliar);
-      // Dia sem operação nunca vira trabalho, salvo ajuste manual (folga a mais não quebra regra).
-      const chosen = [...new Set([...(best || fallback || []), ...cand.filter(i => !op[i])])];
+      // Só na regra antiga: na nova, a semana tem no máximo 2 DSR.
+      if (!best && allOld && need < cand.length) combos(cand, need + 1).forEach(avaliar);
+      // Dia sem operação vira folga, salvo ajuste manual. Na nova regra (a partir de 14/12/2026), sem passar de 2 DSR
+      // na semana: com 3 ou mais dias sem operação, os que passarem de 2 ficam de trabalho.
+      const chosen = [...(best || fallback || [])];
+      let dsrNovos = fixedOff + chosen.filter(i => counts(i)).length;
+      for (const i of cand.filter(i => !op[i] && !chosen.includes(i))) {
+        if (!allOld && counts(i)) { if (dsrNovos >= 2) continue; dsrNovos++; }
+        chosen.push(i);
+      }
       chosen.forEach(i => load[i]++);
       let run = s.run;
       for (let i = 0; i < 7; i++) {
@@ -241,7 +248,7 @@ export function applyPeriodGoal(result, ranges, fixed = () => null) {
  * Regra semanal: nunca tira DSR de uma semana (2 por semana): só MOVE folgas entre a parte de dentro e a de
  * fora do ciclo nas semanas que atravessam a borda (ex.: 28/12–03/01 → as folgas de 28 a 31/12 vão para 02 e 03/01).
  * Regime por ciclo (empresa): sem mínimo por semana, a folga a mais pode sair de qualquer semana.
- * Se faltar DSR e não houver o que mover, acrescenta uma folga (folga a mais é sempre permitida).
+ * Se faltar DSR e não houver o que mover, acrescenta uma folga numa semana que ainda não tem 2 (regra semanal).
  * Não mexe em dias fixados, feriados, dias anteriores a 14/12/2026 nem faz trabalhar em dia sem operação;
  * nunca cria mais de 6 dias seguidos e não tira folga de domingo.
  * protect: metas por período que não podem cair abaixo do mínimo (ex.: 5 DSR de 16 a 31/12).
@@ -314,7 +321,9 @@ export function fitCycleTarget(result, baseTarget, { fixed = () => null, history
         ix.filter(i => !days[i].inPeriod && row[i] === 'F' && free(i) && op[days[i].dow] && days[i].dow !== 6),
         ix.filter(i => days[i].inPeriod && row[i] === 'T' && free(i))));
       if (ok) { moved++; continue; }
-      const options = days.map((d, i) => i).filter(i => days[i].inPeriod && row[i] === 'T' && free(i));
+      // 2 folgas por semana: a folga a mais só entra em semana que ainda não tem 2.
+      const semanaCheia = i => policy.regime === 'semanal' && weeks[Math.floor(i / 7)].filter(j => row[j] === 'F').length >= 2;
+      const options = days.map((d, i) => i).filter(i => days[i].inPeriod && row[i] === 'T' && free(i) && !semanaCheia(i));
       if (!options.length) break;
       const extra = options.reduce((a, b) => load[b] < load[a] || (load[b] === load[a] && b > a) ? b : a);
       row[extra] = 'F'; load[extra]++; added++;
@@ -376,6 +385,12 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
           weekError = true;
           add('erro', `${label}: ${dsr} DSR (mínimo 2 — Portaria MTE 2.041/2026, art. 4º, § 1º)`);
           range.forEach(i => { if (isWork(cs[i])) mark(pi, w * 7 + i, 'erro'); });
+        }
+        // 2 folgas por semana, nem mais: a 3ª DSR da semana também é erro.
+        if (policy.regime === 'semanal' && dsr > 2) {
+          weekError = true;
+          add('erro', `${label}: ${dsr} DSR (máximo 2 em cada semana de segunda a domingo)`, 'dsr-maximo');
+          range.forEach(i => { if (cs[i] === 'F') mark(pi, w * 7 + i, 'erro'); });
         }
         if (range.length === 7) {
           const hours = cs.filter(isWork).length * policy.jornadaMin / 60, limit = weeklyHourLimit(wk[6].date);
