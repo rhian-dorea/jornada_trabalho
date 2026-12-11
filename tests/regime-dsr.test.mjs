@@ -204,7 +204,7 @@ test('migração 027: regra por funcionário e ciclo, gatilho pela regra de cada
 
 test('prévia do Gerar escala: colunas DSR ciclo, Sáb · Dom e Alertas com largura fixa, fundo e etiqueta de alerta colorida', () => {
   const js = read('js/generator-page.js'), css = read('css/style.css'), html = read('index.html');
-  assert.match(js, /<th scope="col" class="sum sum-first"[^>]*>DSR<br>ciclo<\/th><th scope="col" class="sum"[^>]*>Sáb<br>Dom<\/th><th scope="col" class="sum">Alertas<\/th>/);
+  assert.match(js, /<th scope="col" class="sum sum-first"[^>]*>DSR<br>\$\{mesDoCalendario \? 'mês' : 'ciclo'\}<\/th><th scope="col" class="sum"[^>]*>Sáb<br>Dom<\/th><th scope="col" class="sum">Alertas<\/th>/);
   assert.match(js, /<span class="al-tag \$\{state\}">\$\{list\.length \? \(errors \? '⛔ ' : '⚠ '\) \+ list\.length : '✓ ok'\}<\/span>/);
   assert.equal(js.match(/\$\{resumoVazio\}<\/tr>/g).length, 2);            // linhas "Trabalhando no dia" e "De folga no dia"
   assert.match(css, /\.gen-grid \.sum \{ width: 56px; min-width: 56px;/);

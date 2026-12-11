@@ -13,7 +13,7 @@ import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias
   validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ciclo-mes';
 import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=ciclo-mes';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=visao-mensal';
 import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=ciclo-mes';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=modalidades';
 

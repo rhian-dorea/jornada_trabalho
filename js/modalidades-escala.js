@@ -5,7 +5,7 @@
 //  - grupo: funcionários escolhidos + desenho do revezamento (Padrão de grupo) + distribuição das folgas do grupo.
 // As duas usam as mesmas regras obrigatórias (scheduler.js: gerador, DSR da semana ou do ciclo conforme a regra de
 // DSR escolhida, conferência) e o mesmo otimizador (otimizador-escala.js). Funções puras (sem DOM nem banco).
-import { buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, parseOps } from './scheduler.js?v=ciclo-mes';
+import { buildPeriodDays, generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, parseOps } from './scheduler.js?v=visao-mensal';
 import { getDsrPolicy, periodRanges, generationTarget } from './schedule-policy.js?v=ciclo-mes';
 import { normalizarCobertura, coberturaPorDia, verificarViabilidade } from './cobertura.js?v=ciclo-mes';
 import { otimizarEscala } from './otimizador-escala.js?v=ciclo-mes';

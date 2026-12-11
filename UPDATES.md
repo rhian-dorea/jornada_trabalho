@@ -1,5 +1,19 @@
 # Atualizações
 
+## 2026-12-11 — Visão por ciclo ou por mês do calendário
+
+- Nova opção **Visão** em Escalas (ao lado de "Hoje") e em Gerar escala (no Período): **Ciclo (dia 16 ao dia 15)**, como antes, com o primeiro de 13/12/2026 a 15/01/2027, ou **Mês (dia 1 ao último dia)**.
+- A escolha é uma só para as duas páginas e fica gravada no navegador. Ao trocar, a Tabela, o Mensal, as regras quebradas, a extração .xlsx e a lista de períodos do Gerar escala passam a usar o período escolhido. As prévias já geradas são descartadas, porque eram de outro período.
+- A regra não muda: **2 folgas em cada semana de segunda a domingo**, a partir de 14/12/2026. No mês, cada pessoa fecha com 1 folga por sábado e por domingo do mês: dezembro/2026 conta de 14/12 (2 + 2 = 4); janeiro/2027 tem 5 sábados e 5 domingos (10). A semana que cruza a virada do mês fica com as folgas no mês em que caem o sábado e o domingo dela. O DSR em domingo passa a ser conferido por mês.
+- Na visão Mês, a coluna "DSR ciclo" vira "DSR mês".
+- Gerador: numa semana da regra antiga (1 DSR), a mulher que trabalhou no domingo anterior precisa folgar no domingo, e às vezes não havia como fazer isso sem 7 dias seguidos de trabalho. Agora o gerador põe uma folga a mais na semana, o que nunca quebra regra. Isso aparecia ao gerar dezembro inteiro na visão Mês.
+- O banco não muda: com 2 folgas por semana ele confere semana a semana, em qualquer visão.
+
+## 2026-12-11 — Cor por semana nas tabelas
+
+- Na Tabela da página de escalas e na prévia do Gerar escala, as semanas (segunda a domingo) se alternam: uma sim, uma não, as colunas ganham um tom mais escuro, e cada segunda-feira tem uma linha separando da semana anterior.
+- O tom fica por cima da cor de cada dia: fim de semana, feriado, T, D e os avisos continuam visíveis. Vale também no tema escuro.
+
 ## 2026-12-11 — Padrão de grupo "Por equipe": o setor inteiro folga junto
 
 - No Gerar escala → Padrão de grupo → **Por equipe**, a divisão automática alternava os funcionários entre as equipes do desenho (o 1º na Equipe 1, o 2º na Equipe 2...). Quem filtrava um setor e escolhia "Por equipe" ficava com metade do setor numa folga e metade na outra.
