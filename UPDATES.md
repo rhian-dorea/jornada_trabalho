@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-11 — Funcionário desativado some da escala
+
+- Na página de escalas (calendário mensal, tabela, semana, dia, análise de DSR, filtros, férias e extrações .xlsx) só aparecem funcionários ativos. Antes, o desativado continuava aparecendo quando tinha lançamentos no período.
+- Os lançamentos dele ficam guardados no banco e voltam a aparecer se ele for reativado. Para reativar, abra **Funcionários**, escolha o filtro **Desativados** e edite o cadastro.
+
 ## 2026-12-11 — Mês do calendário mesmo antes da migração 028
 
 - O site passa a usar sempre o mês do calendário (do dia 1º ao último dia), sem depender da chave `dia_inicio_ciclo` do banco. Antes, enquanto a 028 não era aplicada, o banco ainda devolvia 16 e o site continuava no ciclo de 16 a 15.

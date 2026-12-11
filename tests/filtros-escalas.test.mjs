@@ -20,3 +20,16 @@ test('Escalas: função e cidade (município do cadastro) entram no filtro, na l
   assert.match(app, /\$\('#clearFilters'\)\.onclick=\(\)=>\{nameFilter\.clear\(\);roleFilter\.clear\(\);cityFilter\.clear\(\);/);
   assert.match(app, /parts\.push\('Cidades: '/);
 });
+
+test('Escalas: funcionário desativado some de tudo (mesmo com lançamentos) e só volta ao ser reativado', () => {
+  // A base da página (filtros, calendário, tabela, semana, dia, análise, férias e extrações) só tem ativos.
+  assert.match(app, /const ativos=\(\)=>S\.emps\.filter\(e=>e\.ativo\);/);
+  assert.match(app, /const byManager=\(\)=>canFilterManagers\(\)&&managerFilter\.size\?ativos\(\)\.filter\(e=>managerFilter\.has\(e\.gestor_id\|\|''\)\):ativos\(\);/);
+  assert.match(app, /const visibleOn=\(\)=>viewEmps\(\);/);
+  // Nenhuma lista da escala traz de volta quem está desativado por ter lançamento no período.
+  assert.doesNotMatch(app, /e\.ativo\|\|(st\(|dates\.|days\.|Array\.|nameFilter)/);
+  // Seleção de funcionário desativado sai do filtro; a tela Funcionários continua com o filtro "Desativados" para reativar.
+  assert.match(app, /if\(!S\.byId\?\.get\(id\)\?\.ativo\)nameFilter\.delete\(id\)/);
+  assert.match(html, /<option value="active">Ativos<\/option><option value="all">Todos<\/option><option value="inactive">Desativados<\/option>/);
+  assert.match(app, /<strong>Nenhum funcionário ativo<\/strong>/);
+});
