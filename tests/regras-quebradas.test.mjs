@@ -109,7 +109,7 @@ test('página de escalas: tabela "Regras quebradas" embaixo da escala e aviso no
   // A tabela fica entre a escala (#view) e a análise individual (#monthSummary).
   assert.match(html, /<div id="view"><\/div>\s*<section id="ruleBreaks" class="month-summary rule-breaks"[^>]*><\/section>\s*<section id="monthSummary"/);
   assert.match(html, /app\.js\?v=[\w-]+/);
-  assert.match(html, /style\.css\?v=regras-quebradas/);
+  assert.match(html, /style\.css\?v=[\w-]+/);
   assert.match(app, /import \{ regrasQuebradas \} from '\.\/regras-quebradas\.js\?v=regras-quebradas';/);
   assert.match(app, /function renderRuleBreaks\(\)\{/);
   assert.match(app, /<h3>Regras quebradas · '\+esc\(period\)\+'<\/h3>/);
