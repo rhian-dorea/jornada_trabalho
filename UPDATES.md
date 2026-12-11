@@ -1,5 +1,18 @@
 # Atualizações
 
+## 2026-12-11 — Migração 030: banco só com 2 folgas por semana
+
+- Corrige o bloqueio **"no regime compensatório, o ciclo de 16/12/26 a 15/01/27 precisa de 9 DSR (dias do ciclo × 2 ÷ 7...)"**. A regra da empresa é 2 folgas em cada semana de segunda a domingo. O site já usava só essa regra, mas o banco ainda cobrava o mínimo do ciclo quando a `config_escala` ou um registro antigo do funcionário (migração 027) estava como compensatório.
+- `sql/030_so_2_folgas_por_semana.sql` faz o banco usar sempre 2 folgas por semana, ignorando os registros antigos de compensatório, que ficam guardados sem efeito. Também deixa a `config_escala` com `regime_dsr = semanal` e `meta_dez_2026 = off`. Não altera lançamentos. Desfazer: `sql/030_rollback.sql`.
+- O aviso "Banco com outra regra de DSR" do Gerar escala passa a indicar a 030. `sql/admin/verificar_migracoes.sql` ganha a coluna `030_so_2_folgas_por_semana`.
+- Teste no banco: `tests/so_2_folgas_semana.sql` reproduz o erro (semanas com 2 folgas, só 8 dias livres no ciclo) e confere que, com a 030, a escala é aceita e a semana com 1 folga continua bloqueada.
+
+## 2026-12-11 — Semana sempre de segunda a domingo
+
+- Em **Dias fixos → Ciclo inteiro**, a grade mostrava cada semana de domingo a sábado e contava "T · F" por essa semana. Agora cada linha vai de **segunda a domingo**, a mesma semana da regra de 2 folgas (Portaria MTE 2.041/2026, art. 4º, § 1º).
+- A contagem da linha fica em vermelho quando uma semana inteira da nova regra (a partir de 14/12/2026) tem menos de 2 folgas.
+- A regra de DSR, o Gerar escala, a Tabela, o Mensal e o Semanal já contavam de segunda a domingo. Um teste novo garante isso em todos eles.
+
 ## 2026-12-11 — Visão por ciclo ou por mês do calendário
 
 - Nova opção **Visão** em Escalas (ao lado de "Hoje") e em Gerar escala (no Período): **Ciclo (dia 16 ao dia 15)**, como antes, com o primeiro de 13/12/2026 a 15/01/2027, ou **Mês (dia 1 ao último dia)**.

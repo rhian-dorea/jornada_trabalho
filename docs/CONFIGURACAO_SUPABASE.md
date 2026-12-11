@@ -114,6 +114,16 @@ Corrige o erro **"canceling statement due to statement timeout"** ao abrir a esc
 
 Medição num banco de teste com 480 funcionários fictícios e 7 semanas de escala (23.520 lançamentos): o login geral passou de 6 a 15 segundos para menos de 0,6 segundo, e o gestor, de 6 a 9 segundos para menos de 0,4 segundo, com exatamente os mesmos lançamentos. Para desfazer: `sql/029_rollback.sql`.
 
+## Migração 030 — banco só com 2 folgas por semana
+
+Corrige o erro **"Bloqueado: no regime compensatório, o ciclo de 16/12/26 a 15/01/27 precisa de 9 DSR (dias do ciclo × 2 ÷ 7, arredondado para cima, em qualquer dia)"** ao publicar ou lançar a escala. A regra da empresa é **2 folgas em cada semana de segunda a domingo**. O site já usava só essa regra, mas o banco ainda cobrava o mínimo do ciclo do regime compensatório em dois casos: quando a `config_escala` estava com `regime_dsr` compensatório, ou quando o funcionário tinha a regra "compensatório" gravada no ciclo (migração 027).
+
+1. No **SQL Editor**, execute `sql/030_so_2_folgas_por_semana.sql` inteiro. Pode rodar mais de uma vez e não altera lançamentos.
+2. Rode `sql/admin/verificar_migracoes.sql`: a coluna `030_so_2_folgas_por_semana` fica `true`.
+3. Publique de novo a escala que deu o erro.
+
+Depois dela, o banco cobra 2 DSR em cada semana de segunda a domingo e nunca o mínimo do ciclo, mesmo com registros antigos de "compensatório" (eles ficam guardados, sem efeito). A `config_escala` fica com `regime_dsr = semanal` e `meta_dez_2026 = off`, e o aviso "Banco com outra regra de DSR" some do Gerar escala. Para desfazer: `sql/030_rollback.sql` (a `config_escala` não volta sozinha).
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.

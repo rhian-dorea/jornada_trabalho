@@ -2,6 +2,7 @@
 -- A fixture de auth.users contém apenas id. Não executar no projeto Supabase.
 -- Confere a migração 027: regra de DSR por funcionário e ciclo (2 folgas por semana ou regime compensatório),
 -- gravada por definir_regime_dsr e usada pelo gatilho; sem registro vale a config_escala. Permissões por perfil.
+-- Vale para o banco ANTES da 030: com a 030 o gatilho usa sempre 2 folgas por semana (tests/so_2_folgas_semana.sql).
 begin;
 insert into auth.users(id) values
   ('94000000-0000-4000-8000-000000000001'), ('94000000-0000-4000-8000-000000000002'),
