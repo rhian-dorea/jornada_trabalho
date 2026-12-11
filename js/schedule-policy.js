@@ -9,8 +9,8 @@ export const uses5x2 = date => date >= CHANGE_DATE;
 // ⌈dias × 2 ÷ 7⌉ DSR em quaisquer dias dele (31 dias → 9). Continua proibido trabalhar 7 dias seguidos.
 // A fórmula arredondada só existe nesse regime: no 'semanal' valem só as 2 DSR de cada semana.
 // metaDez: meta interna 1+1+5 de dezembro/2026 — 'obrigatoria', 'aviso' ou 'off'.
-// cycleStartDay: dia em que começa o ciclo da escala (1 → mês do calendário, o padrão; 16 → ciclo de 16 a 15 do mês seguinte).
-export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 1 });
+// cycleStartDay: dia em que começa o ciclo da escala (16 → ciclo de 16 a 15 do mês seguinte, o padrão; 1 → mês do calendário).
+export const DEFAULT_POLICY = Object.freeze({ regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
 
 export function normalizePolicy(value = {}) {
   const minutes = Number(value.jornadaMin), cycle = Number(value.cycleStartDay);

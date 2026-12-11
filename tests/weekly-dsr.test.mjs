@@ -21,8 +21,8 @@ function segSex() {
   return map;
 }
 
-test('padrão sem ACT/CCT: regime semanal, meta de dezembro em aviso e ciclo no mês do calendário', () => {
-  assert.deepEqual(getDsrPolicy(), { regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 1 });
+test('padrão sem ACT/CCT: regime semanal, meta de dezembro em aviso e ciclo de 16 a 15', () => {
+  assert.deepEqual(getDsrPolicy(), { regime: 'semanal', metaDez: 'aviso', comercio: false, jornadaMin: 480, cycleStartDay: 16 });
 });
 
 test('caso 1: cinco folgas em 16–20/12 não liberam a semana do Natal sem DSR', () => {

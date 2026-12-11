@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-11 — Ciclo de volta ao dia 16 ao dia 15
+
+- A empresa manteve o ciclo **do dia 16 ao dia 15 do mês seguinte**. O site volta a usar esse ciclo em tudo: Gerar escala, calendário (Tabela, Mensal e Semanal), análise individual, tabela "Regras quebradas", Dias fixos, Padrão e extrações. O primeiro ciclo da nova regra é 16/12/2026 a 15/01/2027.
+- O site usa sempre 16 a 15, mesmo com o banco ainda na migração 028. Nesse caso, o Gerar escala mostra um aviso vermelho pedindo `sql/028_rollback.sql` no Supabase, que volta o banco para o ciclo de 16 a 15 (passo a passo em `docs/CONFIGURACAO_SUPABASE.md`).
+- O mês do calendário continua possível na configuração (`dia_inicio_ciclo = 1`), mas não é usado pelo site.
+
 ## 2026-12-11 — Tabela "Regras quebradas" na página de escalas
 
 - Embaixo da escala (Tabela, Mensal e Semanal) aparece a tabela **Regras quebradas** do mês exibido, com os funcionários dos filtros. Cada linha mostra o funcionário, se é erro ou aviso, a regra, as datas e como corrigir. Clicar numa data abre o lançamento daquele dia.

@@ -1,15 +1,17 @@
 import { normalizePolicy } from './schedule-policy.js?v=ciclo-mes';
 
 // Linha de public.config_escala (migração 017). Sem a tabela, vale o padrão legal sem ACT/CCT.
-// O ciclo da escala é sempre o mês do calendário (do dia 1º ao último dia): a chave dia_inicio_ciclo do banco não é
-// lida pelo site (antes da migração 028 ela ainda vale 16 no banco, e o site continuaria no ciclo de 16 a 15).
-export const CICLO_DO_SITE = 1;
+// O ciclo da escala é sempre do dia 16 ao dia 15 do mês seguinte (decisão da empresa): a chave dia_inicio_ciclo do
+// banco não é lida pelo site (com a migração 028 aplicada ela vale 1 no banco; sql/028_rollback.sql a volta para 16).
+export const CICLO_DO_SITE = 16;
 export function scheduleConfigFrom(row) {
   const rules = row?.regras || {};
   return {
     installed: Boolean(row),
     policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: CICLO_DO_SITE }),
-    feriados: Array.isArray(row?.feriados) ? row.feriados : []
+    feriados: Array.isArray(row?.feriados) ? row.feriados : [],
+    // Ciclo gravado no banco (dia_inicio_ciclo), só para avisar quando difere do site (ex.: 1 com a migração 028).
+    cicloDoBanco: Number.isInteger(Number(rules.dia_inicio_ciclo)) && rules.dia_inicio_ciclo !== null ? Number(rules.dia_inicio_ciclo) : null
   };
 }
 

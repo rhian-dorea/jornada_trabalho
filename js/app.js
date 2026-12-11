@@ -3,12 +3,12 @@ import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-mes';
-import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=visao-mes';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=ciclo-16';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-mes';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=visao-mes';
+import { initGenerator } from './generator-page.js?v=ciclo-16';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
@@ -444,7 +444,7 @@ function renderRuleBreaks(){
   const comErro=new Set(rows.filter(x=>x.nivel==='erro').map(x=>x.e.id)),comAviso=new Set(rows.filter(x=>!comErro.has(x.e.id)).map(x=>x.e.id));
   const total=comErro.size+comAviso.size;
   const head='<div class="month-summary-head"><div><span class="eyebrow">Conferência das regras</span><h3>Regras quebradas · '+esc(period)+'</h3></div><span class="month-summary-count'+(comErro.size?' rb-count-bad':'')+'">'+total+' funcionário'+(total===1?'':'s')+'</span></div>';
-  const note='<p class="month-summary-note">Confere 7 dias seguidos de trabalho, mulher em 2 domingos seguidos, 1 DSR em domingo no mês (a partir de 16/12/2026), 2 DSR por semana ou o mínimo do regime compensatório e, como aviso, domingos seguidos dos homens. Semana ou mês ainda sem lançamento completo não entra na conta de DSR. Clique na data para abrir o dia.</p>';
+  const note='<p class="month-summary-note">Confere 7 dias seguidos de trabalho, mulher em 2 domingos seguidos, 1 DSR em domingo no ciclo (a partir de 16/12/2026), 2 DSR por semana ou o mínimo do regime compensatório e, como aviso, domingos seguidos dos homens. Semana ou ciclo ainda sem lançamento completo não entra na conta de DSR. Clique na data para abrir o dia.</p>';
   const body=rows.map(x=>'<tr class="rb-'+x.nivel+'"><th scope="row"><span class="summary-name">'+esc(x.e.name)+'</span><small>'+esc([x.e.role,x.e.equipe].filter(Boolean).join(' · '))+'</small></th>'
     +'<td><span class="rb-tag rb-'+x.nivel+'">'+(x.nivel==='erro'?'⛔ Erro':'⚠ Aviso')+'</span></td><td>'+esc(x.regra)+'</td>'
     +'<td>'+(x.datas.length?x.datas.map(d=>'<button type="button" class="rb-date" data-rb-e="'+esc(x.e.id)+'" data-rb-d="'+key(d)+'" title="Abrir '+esc(x.e.name)+' em '+fd(d)+'">'+fd(d).slice(0,5)+'</button>').join(''):'—')+'</td>'

@@ -1,4 +1,5 @@
-// Ciclo da escala no mês do calendário (dia_inicio_ciclo = 1, o padrão): do dia 1º ao último dia do mês.
+// Ciclo da escala no mês do calendário (dia_inicio_ciclo = 1): do dia 1º ao último dia do mês. O ciclo da empresa voltou a
+// ser do dia 16 ao dia 15 (o padrão e o que o site usa); aqui o mês do calendário continua testado como opção.
 // Dezembro/2026 é o mês da transição: de 1 a 15/12 vale a regra antiga (6×1) e as regras do ciclo contam de 16/12 em
 // diante (2 sábados + 2 domingos = 4 na regra de 2 folgas por semana; 16 dias × 2 ÷ 7 = 5 no regime compensatório).
 // Dados fictícios.
@@ -11,7 +12,7 @@ import { buildPeriodDays, ciclosDaGrade, validateSchedule } from '../js/schedule
 import { validateCycleDsrWork, periodDsr } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { gerarAutomatica } from '../js/modalidades-escala.js?v=ciclo-mes';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
-import { scheduleConfigFrom } from '../js/settings.js?v=visao-mes';
+import { scheduleConfigFrom } from '../js/settings.js?v=ciclo-16';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const date = (y, m, d) => new Date(y, m - 1, d);
@@ -22,11 +23,13 @@ const at = (r, key) => r.days.findIndex(d => d.key === key);
 // DSR nos dias da nova regra (de 16/12/2026 em diante) e DSR por semana de segunda a domingo.
 const dsrRegra = r => r.codes.map(row => r.days.filter((d, i) => d.inPeriod && d.date >= date(2026, 12, 16) && row[i] === 'F').length);
 const semanas = r => r.codes.map(row => Array.from({ length: r.days.length / 7 }, (_, w) => row.slice(w * 7, w * 7 + 7).filter(c => c === 'F').length));
-const comPolitica = (value, fn) => () => { setDsrPolicy({ metaDez: 'off', ...value }); setCompanyHolidays([]); try { fn(); } finally { setDsrPolicy({}); } };
+const comPolitica = (value, fn) => () => { setDsrPolicy({ metaDez: 'off', cycleStartDay: 1, ...value }); setCompanyHolidays([]); try { fn(); } finally { setDsrPolicy({}); } };
 const compensatorio = policyDoRegime('compensatorio', { ...getDsrPolicy(), cycleStartDay: 1 });
 
-test('ciclo padrão: o mês do calendário, do dia 1º ao último dia', () => {
+test('ciclo padrão: do dia 16 ao dia 15; com dia_inicio_ciclo = 1, o mês do calendário, do dia 1º ao último dia', () => {
   setDsrPolicy({});
+  assert.equal(getDsrPolicy().cycleStartDay, 16);
+  setDsrPolicy({ cycleStartDay: 1 });
   assert.equal(getDsrPolicy().cycleStartDay, 1);
   const c = d => { const x = cycleFor(d); return [k(x.start), k(x.end)]; };
   assert.deepEqual(c(date(2026, 12, 20)), ['2026-12-01', '2026-12-31']);
@@ -39,7 +42,7 @@ test('ciclo padrão: o mês do calendário, do dia 1º ao último dia', () => {
 });
 
 test('alvo do mês: sábados + domingos (2 folgas por semana) ou dias × 2 ÷ 7 (compensatório); dezembro/2026 conta de 16/12', () => {
-  setDsrPolicy({});
+  setDsrPolicy({ cycleStartDay: 1 });
   const semanal = getDsrPolicy(), alvo = (y, m, p) => { const c = cycleFor(date(y, m, 10)); return generationTarget(c.start, c.end, p); };
   // Dezembro/2026: de 16 a 31 há 2 sábados (19, 26) e 2 domingos (20, 27) → 4; 16 dias × 2 ÷ 7 = 4,57 → 5.
   assert.deepEqual([alvo(2026, 12, semanal), alvo(2026, 12, compensatorio)], [4, 5]);
@@ -56,7 +59,7 @@ test('alvo do mês: sábados + domingos (2 folgas por semana) ou dias × 2 ÷ 7 
 });
 
 test('dezembro/2026: as regras do ciclo (DSR do ciclo e 1 DSR em domingo) contam de 16/12; antes, a regra antiga', () => {
-  setDsrPolicy({});
+  setDsrPolicy({ cycleStartDay: 1 });
   const c = cycleFor(date(2026, 12, 10)), days = buildPeriodDays(c.start, c.end), ciclos = ciclosDaGrade(days);
   assert.equal(ciclos.length, 1);
   assert.deepEqual([k(ciclos[0].start), k(ciclos[0].end)], ['2026-12-16', '2026-12-31']);
@@ -115,19 +118,25 @@ test('tela e banco: o mês na lista de ciclos, a dica de dezembro e a migração
   assert.match(read('sql/admin/verificar_migracoes.sql'), /028_ciclo_mes_calendario/);
 });
 
-test('site no mês do calendário mesmo com o banco ainda em 16 (antes da 028); visão mensal do dia 1º ao último', () => {
-  const antes = scheduleConfigFrom({ regras: { regime_dsr: 'semanal', meta_dez_2026: 'aviso', dia_inicio_ciclo: 16 }, feriados: [] });
-  assert.equal(antes.policy.cycleStartDay, 1);
-  assert.equal(scheduleConfigFrom({ regras: { dia_inicio_ciclo: 1 } }).policy.cycleStartDay, 1);
-  assert.equal(scheduleConfigFrom(null).policy.cycleStartDay, 1);
+test('site sempre no ciclo de 16 a 15, mesmo com o banco em 1 (migração 028); Gerar escala avisa para rodar o rollback', () => {
+  const com028 = scheduleConfigFrom({ regras: { regime_dsr: 'semanal', meta_dez_2026: 'aviso', dia_inicio_ciclo: 1 }, feriados: [] });
+  assert.equal(com028.policy.cycleStartDay, 16);
+  assert.equal(com028.cicloDoBanco, 1);
+  assert.equal(scheduleConfigFrom({ regras: { dia_inicio_ciclo: 16 } }).cicloDoBanco, 16);
+  assert.equal(scheduleConfigFrom(null).policy.cycleStartDay, 16);
+  assert.equal(scheduleConfigFrom(null).cicloDoBanco, null);
   const app = read('js/app.js'), page = read('js/generator-page.js');
-  // Nome do ciclo é o mês; sem legenda nem etiquetas de início e fim de ciclo na visão mensal.
+  assert.match(read('js/settings.js'), /export const CICLO_DO_SITE = 16;/);
+  assert.match(page, /installed\(\) && cicloDoBanco\(\) && cicloDoBanco\(\) !== CICLO_DO_SITE \?/);
+  assert.match(page, /rode sql\/028_rollback\.sql no Supabase para voltar ao ciclo de 16 a 15/);
+  // Com dia_inicio_ciclo = 1 (opção), o nome do ciclo é o mês, sem legenda nem etiquetas de início e fim de ciclo.
   assert.match(app, /const cycleName=c=>c\.start\.getDate\(\)===1\?MN\[c\.start\.getMonth\(\)\]\+' '\+c\.start\.getFullYear\(\)/);
   assert.match(app, /let h=mesCiclo\?'':'<div class="cycle-legend"/);
   assert.match(app, /\(mesCiclo\?'':\+d===\+cyc\.start\?'<span class="cyc-label">Início de ciclo/);
   assert.match(app, /\$\('#exLabel'\)\.textContent=cycleName\(extractCycle\(\)\)/);
-  // Banco ainda sem a 028: publicar com a regra da empresa segue; outra regra pede a migração.
+  // Banco ainda com a 028: publicar com a regra da empresa segue; outra regra pede o rollback.
   assert.match(page, /error\?\.code === '22023' && \/Ciclo inválido\//);
-  assert.match(page, /rode a migração sql\/028_ciclo_mes_calendario\.sql/);
-  assert.match(read('index.html'), /app\.js\?v=regras-quebradas/);
+  assert.match(page, /desfaça a migração 028 no Supabase: rode sql\/028_rollback\.sql/);
+  assert.match(read('index.html'), /app\.js\?v=ciclo-16/);
+  assert.match(read('index.html'), /<label for="gCycle" id="gCycleLabel">Ciclo \(dia 16 ao dia 15\)<\/label>/);
 });

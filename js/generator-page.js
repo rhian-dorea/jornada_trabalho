@@ -10,6 +10,7 @@ import { DIAS_SEMANA, MODOS_COBERTURA, SINAL_COBERTURA, PRIORIDADES, CONSECUTIVA
 import { gerarAutomatica, gerarPorGrupo, atribuirLinhas } from './modalidades-escala.js?v=ciclo-mes';
 import { getDsrPolicy, cycleFor, generationTarget, cycleDsrTarget, weekendDays, CHANGE_DATE, REGIMES_DSR, policyDoRegime, escolhaDoRegime, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor } from './holidays.js?v=20261205-1';
+import { CICLO_DO_SITE } from './settings.js?v=ciclo-16';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, filtrarFuncionarios, SEM } from './filtros-funcionarios.js?v=modalidades';
@@ -85,10 +86,10 @@ export function initGenerator(ctx) {
     if (cycleFor(new Date(y, m - 1, d)).end < CHANGE_DATE) return '';
     try { await setDsrRegime(ids, cicloInicio, regime); return ''; }
     catch (error) {
-      // Banco ainda no ciclo de 16 a 15 (sem a migração 028): não aceita o 1º dia do mês como início de ciclo.
+      // Banco com outro ciclo (migração 028 aplicada, ciclo no mês): não aceita o dia 16 como início de ciclo.
       if (error?.code === '22023' && /Ciclo inválido/.test(error?.message || '')) {
         return escolhaDoRegime(getDsrPolicy()) === regime ? ''
-          : `Para publicar com a regra "${REGIMES_DSR[regime]}" no mês do calendário, rode a migração sql/028_ciclo_mes_calendario.sql no Supabase (passo a passo em docs/CONFIGURACAO_SUPABASE.md). Sem ela, o banco confere todos os funcionários pela regra "${REGIMES_DSR[escolhaDoRegime(getDsrPolicy())]}".`;
+          : `Para publicar com a regra "${REGIMES_DSR[regime]}" no ciclo de 16 a 15, desfaça a migração 028 no Supabase: rode sql/028_rollback.sql (passo a passo em docs/CONFIGURACAO_SUPABASE.md). Sem isso, o banco confere todos os funcionários pela regra "${REGIMES_DSR[escolhaDoRegime(getDsrPolicy())]}".`;
       }
       if (!['PGRST202', 'PGRST205', '42883', '42P01'].includes(error?.code)) throw error;
       return escolhaDoRegime(getDsrPolicy()) === regime ? ''
@@ -98,6 +99,7 @@ export function initGenerator(ctx) {
   // Publicar: gestor, administrador e login geral (022); o banco confere o acesso a cada funcionário.
   const canEdit = () => ['gestor', 'administrador', 'geral'].includes(ctx.state().role);
   const installed = () => ctx.state().schedule?.installed;
+  const cicloDoBanco = () => ctx.state().schedule?.cicloDoBanco ?? null;
   const activeEmployees = () => ctx.state().emps.filter(e => e.ativo);
   const history = (id, date) => G.rec[id]?.[dateKey(date)] || '';
   // Lançamentos de 35 dias antes da grade até o fim: dias fora do ciclo, antes de "Publicar a partir de", sequências
@@ -117,7 +119,9 @@ export function initGenerator(ctx) {
       + `<span class="pill" title="${p.jornadaMin > 480 ? 'Acima de 8h por dia sem acordo coletivo: base na liminar do STF (ADIs 8041/8042), que ainda pode mudar no julgamento.' : ''}"><b>Jornada:</b> ${Math.floor(p.jornadaMin / 60)}h${pad(p.jornadaMin % 60)}${p.jornadaMin === 504 ? ' · 42h/semana (liminar STF)' : ''}</span>`
       + '<span class="pill" title="Regra obrigatória em todas as modalidades: um dos DSR do ciclo cai num domingo (feriado não conta).">1 DSR em domingo por ciclo</span>'
       + (p.comercio ? '<span class="pill">Comércio: domingo a cada 3 semanas</span>' : '')
-      + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>');
+      + (installed() ? '' : '<span class="pill bad">Migração 017 pendente: publicar e importar ficam indisponíveis (ver docs/CONFIGURACAO_SUPABASE.md)</span>')
+      // Banco com outro ciclo (migração 028 aplicada: dia 1): o regime compensatório e a regra de DSR por funcionário são conferidos no ciclo do banco.
+      + (installed() && cicloDoBanco() && cicloDoBanco() !== CICLO_DO_SITE ? `<span class="pill bad" title="O site usa o ciclo do dia ${CICLO_DO_SITE} ao dia ${CICLO_DO_SITE - 1}; o banco está com dia_inicio_ciclo = ${cicloDoBanco()}.">Banco com o ciclo no mês do calendário (migração 028): rode sql/028_rollback.sql no Supabase para voltar ao ciclo de 16 a 15</span>` : '');
   }
 
   // ───── Filtros de cada modalidade (instâncias separadas: o que é marcado numa não vale na outra) ─────
