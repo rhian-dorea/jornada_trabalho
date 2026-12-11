@@ -53,7 +53,7 @@ test('operação contínua: mulher nunca em 2 domingos seguidos; homem folga um 
   }
 });
 
-test('Seg–Sex em dez/26: 4 DSR em 14–31 + Natal; a versão "meta da empresa" (módulo, sem uso no site) acrescenta duas folgas em 28–31', () => {
+test('Seg–Sex em dez/26: 4 DSR em 14–31 + Natal; a versão "meta da empresa" (módulo, sem uso no site) acrescenta duas folgas em 28–31 e passa de 2 DSR na semana', () => {
   const employees = team(12);
   const law = buildSchedule({ employees, year: 2026, month: 11, ops: '1111100' });
   law.codes.forEach(row => assert.equal(law.days.filter((d, i) => inRange(law.days, i, 16, 31) && row[i] === 'F').length, 4));
@@ -70,13 +70,16 @@ test('Seg–Sex em dez/26: 4 DSR em 14–31 + Natal; a versão "meta da empresa"
   assert.ok(diff.days.every(d => d.date.getDate() >= 28 && d.other < d.base));
   // A folga extra é distribuída: nenhum dia de 28 a 31 recebe todas.
   assert.ok(diff.days.length >= 3);
-  assert.deepEqual(errors(validateSchedule({ ...goal, ops: '1111100' })), []);
+  // A meta pede 6 DSR em 14–31/12: a semana 28/12–03/01 fica com mais de 2, o que a regra da empresa não permite.
+  const metaErros = errors(validateSchedule({ ...goal, ops: '1111100' }));
+  assert.ok(metaErros.length && metaErros.every(x => /semana de 28\/12 a 03\/01: \d DSR \(máximo 2/.test(x.text)));
 });
 
-test('meta obrigatória: a escala gerada já sai com 5 DSR em 16–31 e sem erros', withPolicy({ metaDez: 'obrigatoria' }, () => {
+test('meta obrigatória (sem uso no site): a escala gerada sai com 5 DSR em 16–31, o que passa de 2 DSR numa semana', withPolicy({ metaDez: 'obrigatoria' }, () => {
   const result = buildSchedule({ employees: team(8), year: 2026, month: 11, ops: '1111100' });
   result.codes.forEach(row => assert.ok(result.days.filter((d, i) => inRange(result.days, i, 16, 31) && row[i] === 'F').length >= 5));
-  assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111100' })), []);
+  const metaErros = errors(validateSchedule({ ...result, ops: '1111100' }));
+  assert.ok(metaErros.length && metaErros.every(x => /DSR \(máximo 2 em cada semana/.test(x.text)));
   // A versão "só a lei" é apontada como erro pela meta obrigatória.
   const law = generateSchedule({ employees: team(8), year: 2026, month: 11, ops: '1111100' });
   assert.ok(errors(validateSchedule({ ...law, ops: '1111100' })).every(x => /meta da empresa \(política interna/.test(x.text)));
@@ -157,11 +160,14 @@ test('dias anteriores com lançamento gravado são mantidos na geração', () =>
   assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111110' })), []);
 });
 
-test('Seg–Sex com folga manual na quarta: sábado e domingo continuam de folga', () => {
+test('Seg–Sex com folga manual na quarta: a semana fica com 2 DSR (a quarta e um dia do fim de semana sem operação)', () => {
   const fixed = (id, key) => key === '2027-01-13' ? 'F' : null;
   const result = buildSchedule({ employees: team(1), year: 2027, month: 0, ops: '1111100', fixed });
   const i = result.days.findIndex(d => d.key === '2027-01-13');
-  assert.deepEqual(result.codes[0].slice(i - 2, i + 5), ['T', 'T', 'F', 'T', 'T', 'F', 'F']);
+  const semana = result.codes[0].slice(i - 2, i + 5);
+  assert.deepEqual(semana.slice(0, 5), ['T', 'T', 'F', 'T', 'T']);
+  assert.equal(semana.slice(5).filter(c => c === 'F').length, 1);   // sábado ou domingo: no máximo 2 DSR na semana
+  assert.deepEqual(errors(validateSchedule({ ...result, ops: '1111100' })).filter(x => /máximo 2/.test(x.text)), []);
 });
 
 test('primeiro ciclo da escala 5×2: 13/12/2026 a 15/01/2027 (depois 16 a 15), com a semana 11–17/01 dividida entre ciclos', () => {
@@ -261,7 +267,9 @@ test('2 folgas por semana com a meta de dezembro (módulo, sem uso no site): 6 e
     assert.ok([8, 9].includes(meta.days.filter((d, i) => d.inPeriod && row[i] === 'F').length));
     assert.ok(meta.days.filter((d, i) => d.inPeriod && d.date.getMonth() === 11 && row[i] === 'F').length >= 6);
   });
-  assert.deepEqual(errors(validateSchedule({ ...meta, ops: '1111111', cycleTarget: 8 })), []);
+  // A meta passa de 2 DSR na semana 28/12–03/01: erro na conferência (por isso o site não usa a meta).
+  const metaErros = errors(validateSchedule({ ...meta, ops: '1111111', cycleTarget: 8 }));
+  assert.ok(metaErros.every(x => /DSR \(máximo 2 em cada semana/.test(x.text)));
 });
 
 test('ciclo de 28 dias (16/02–15/03/2027) fecha com 8 nas duas regras; folga fixada que impede o alvo vira aviso', () => {
@@ -354,7 +362,7 @@ test('6 dias seguidos de trabalho atravessando a semana: aviso e marcação; den
   // 04/01 a 17/01/2027. Quinta 07 a terça 12: 6 dias seguidos, com 2 folgas em cada semana.
   const days = buildPeriodDays(new Date(2027, 0, 4), new Date(2027, 0, 17));
   const row = s => [...s].map(c => c === 'T' ? 'T' : 'F');
-  const v = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [row('FFFTTTT' + 'TTFFTTT')] });
+  const v = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [row('TFFTTTT' + 'TTFFTTT')] });
   const six = v.issues[0].filter(x => x.rule === 'seis-seguidos');
   assert.equal(six.length, 1); assert.equal(six[0].level, 'aviso'); assert.match(six[0].text, /07\/01 a 12\/01/);
   assert.deepEqual(v.flags[0].slice(3, 9), ['seis', 'seis', 'seis', 'seis', 'seis', 'seis']);

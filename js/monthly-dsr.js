@@ -103,6 +103,19 @@ export function validateWeeklyDsrWork(employee, date, isWorking, statusAt = () =
     ? `Bloqueado: a semana de ${fmt(week.start)} a ${fmt(week.end)} precisa de ${week.required} DSR (${PORTARIA_SEMANA}). Este lançamento deixaria ${left} dia${left === 1 ? '' : 's'} para DSR.` : '';
 }
 
+// Máximo de 2 DSR em cada semana de segunda a domingo (regra da empresa: 2 folgas por semana, nem mais nem menos),
+// a partir de 14/12/2026. Confere o DSR que se quer lançar em `date`: bloqueia se a semana já tem 2 DSR lançados.
+// Feriado e férias não contam como DSR.
+export const MAX_DSR_SEMANA = 2;
+export function validateWeeklyDsrMax(employee, date, statusAt = () => '') {
+  const week = weekRequirement(date, pol(employee, date));
+  if (!week.required || date < week.start) return '';
+  const same = d => +d === +new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dsr = week.dates.filter(d => !same(d) && statusAt(employee.id, d) === 'F').length;
+  return dsr >= MAX_DSR_SEMANA
+    ? `Bloqueado: a semana de ${fmt(week.start)} a ${fmt(week.end)} já tem ${dsr} DSR. O máximo é ${MAX_DSR_SEMANA} em cada semana de segunda a domingo (escala 5×2). Para mudar o dia do DSR, limpe ou troque antes um dos DSR dessa semana.` : '';
+}
+
 // Regime compensatório (interno 'ciclo', migrações 024 e 027): o ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR em quaisquer dias dele.
 export function validateCycleDsrWork(employee, date, isWorking, statusAt = () => '') {
   const cycle = cycleRequirement(date, pol(employee, date));

@@ -16,7 +16,7 @@ const records = map => (id, key) => map[`${id}|${key}`] || '';
 const codeOn = (p, id, key) => p.codes[p.employees.findIndex(e => e.id === id)][p.days.findIndex(x => x.key === key)];
 const fillOn = (p, id, key) => p.fill[p.employees.findIndex(e => e.id === id)][p.days.findIndex(x => x.key === key)];
 
-test('padrão: normaliza, valida (1 a 5 dias) e descreve', () => {
+test('padrão: normaliza, valida (exatamente 5 dias de trabalho = 2 DSR por semana) e descreve', () => {
   setDsrPolicy(P16);
   assert.equal(normalizarDias([1, 1, 1, 1, 1, 0, 0]), '1111100');
   assert.equal(normalizarDias([true, false, true, false, true, false, false]), '1010100');
@@ -24,7 +24,8 @@ test('padrão: normaliza, valida (1 a 5 dias) e descreve', () => {
   assert.equal(diasTrabalho('0111110'), 5);
   assert.deepEqual(validarPadrao('1111100').erros, []);
   assert.match(validarPadrao('1111110').erros[0], /No máximo 5 dias/);
-  assert.match(validarPadrao('0000000').erros[0], /ao menos 1 dia/);
+  assert.match(validarPadrao('0000000').erros[0], /Marque 5 dias de trabalho: a escala 5×2 tem exatamente 2 DSR em cada semana \(com 0 dias, ficariam 7 DSR\)/);
+  assert.match(validarPadrao('1111000').erros[0], /ficariam 3 DSR/);   // 3 folgas na semana: não pode
   assert.equal(descreverPadrao('1111100'), 'Seg–Sex');
   assert.equal(descreverPadrao('0111110'), 'Ter–Sáb');
   assert.equal(descreverPadrao('1010100'), 'Seg, Qua, Sex');
@@ -45,7 +46,11 @@ test('Seg–Sex: trabalha nos dias marcados, feriado vira feriado e só preenche
   const registro = records({ 'b|2026-12-16': 'F', 'b|2026-12-21': 'F' });
   const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', '1111100']]), start: first.start, end: last.end, registro });
   assert.equal(codeOn(p, 'b', '2026-12-17'), 'T');            // quinta
-  assert.equal(codeOn(p, 'b', '2026-12-19'), 'F');            // sábado
+  // Semana 14–20/12: a quarta 16 já lançada como DSR + sábado e domingo do padrão = 3; no máximo 2, o sábado trabalha.
+  assert.equal(codeOn(p, 'b', '2026-12-19'), 'T');
+  assert.equal(codeOn(p, 'b', '2026-12-20'), 'F');            // o domingo continua DSR
+  assert.equal(codeOn(p, 'b', '2026-12-26'), 'T');            // idem na semana 21–27/12 (segunda 21 já lançada como DSR)
+  assert.equal(codeOn(p, 'b', '2027-01-02'), 'F');            // semana sem DSR lançado: sábado e domingo do padrão
   assert.equal(codeOn(p, 'b', '2026-12-25'), 'H');            // Natal (sexta) → feriado não trabalhado
   assert.equal(codeOn(p, 'b', '2026-12-16'), 'F');            // lançamento existente é mantido
   assert.equal(fillOn(p, 'b', '2026-12-16'), false);
@@ -161,8 +166,9 @@ test('ciclo inteiro: o modelo tem só os dias do ciclo (o primeiro, 13/12 a 15/0
   const ciclos = ciclosFuturos(d('2026-12-07'), 6);
   assert.equal(ciclos.length, 6);
   assert.deepEqual([dateKey(ciclos[5].start), dateKey(ciclos[5].end)], ['2027-05-16', '2027-06-15']);
-  // Modelo no ciclo 13/12/2026 a 15/01/2027 (34 dias, começa num domingo): Seg–Sex, mas a sexta 08/01 é folga.
-  const c1 = ciclos[0], dias = Array.from({ length: 34 }, (_, i) => { const x = new Date(2026, 11, 13 + i); return x.getDay() === 0 || x.getDay() === 6 || i === 26 ? '0' : '1'; }).join('');
+  // Modelo no ciclo 13/12/2026 a 15/01/2027 (34 dias, começa num domingo): Seg–Sex, mas a sexta 08/01 é folga e o
+  // sábado 09/01 é trabalho (a semana continua com 2 DSR).
+  const c1 = ciclos[0], dias = Array.from({ length: 34 }, (_, i) => { const x = new Date(2026, 11, 13 + i); return i !== 27 && (x.getDay() === 0 || x.getDay() === 6 || i === 26) ? '0' : '1'; }).join('');
   const modelo = { dias, inicio: '2026-12-13' };
   assert.deepEqual(normalizarModeloCiclo(modelo), modelo);
   assert.equal(normalizarModeloCiclo({ ...modelo, inicio: '2026-12-14' }), null);       // precisa ser o 1º dia do ciclo
@@ -180,13 +186,13 @@ test('ciclo inteiro: o modelo tem só os dias do ciclo (o primeiro, 13/12 a 15/0
   assert.equal(codeOn(p, 'b', '2027-01-07'), 'T');
   assert.equal(codeOn(p, 'b', '2027-01-08'), 'F');   // a folga marcada no modelo
   // Nos ciclos seguintes: sábado e domingo continuam folga; dias úteis trabalham (salvo o equivalente da sexta 08/01).
-  for (const k of ['2027-01-16', '2027-01-17', '2027-05-16', '2027-06-12']) assert.equal(codeOn(p, 'b', k), 'F', k);
-  for (const k of ['2027-01-18', '2027-03-16', '2027-06-14']) assert.equal(codeOn(p, 'b', k), 'T', k);
+  for (const k of ['2027-01-16', '2027-01-17', '2027-05-16', '2027-06-13']) assert.equal(codeOn(p, 'b', k), 'F', k);
+  for (const k of ['2027-01-18', '2027-03-16', '2027-06-14', '2027-06-12']) assert.equal(codeOn(p, 'b', k), 'T', k);   // 12/06 = sábado 09/01
   assert.ok(p.days.filter(x => x.inPeriod).every(x => x.date >= c1.start && x.date <= ciclos[5].end));
   const out = prepararPublicacao(p);
   assert.equal(out.bloqueados.length, 0, JSON.stringify(out.bloqueados));
   assert.equal(out.itens.length, p.days.filter(x => x.inPeriod).length);
-  assert.match(descreverModeloCiclo(modelo), /^Modelo do ciclo: 24 dias de trabalho e 10 de folga$/);
+  assert.match(descreverModeloCiclo(modelo), /^Modelo do ciclo: 25 dias de trabalho e 9 de folga$/);
 });
 
 test('ciclo inteiro: conferência do modelo nos dias gravados (7 seguidos, 6 avisa, 5 por semana na regra semanal)', () => {

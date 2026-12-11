@@ -1,10 +1,10 @@
 // Tela Padrão: dias de trabalho de cada funcionário e preenchimento automático dos próximos ciclos (migração 023).
 // Regras e projeção ficam em padrao-escala.js; aqui só a interface.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, normalizarDias, validarPadrao, descreverPadrao, ciclosFuturos,
-  projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=ciclo-mes';
+  projetarPadrao, prepararPublicacao } from './padrao-escala.js?v=maximo-2';
 import { journeys, saveSchedulePattern, saveScheduleBatch } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=visao-mensal';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=maximo-2';
 import { getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
 import { createNameMultiFilters } from './filtros-funcionarios.js?v=modalidades';
 
@@ -173,8 +173,8 @@ export function initPatternPage({ state, refresh, toast, explain }) {
     });
   };
 
-  $('#ptRule').textContent = 'Marque de ' + PADRAO_REGRAS.minDiasTrabalho + ' a ' + PADRAO_REGRAS.maxDiasTrabalho + ' dias: a escala 5×2 exige ' + PADRAO_REGRAS.dsrPorSemana +
-    ' DSR por semana. Ao aplicar, feriado vira feriado não trabalhado, mulher não trabalha 2 domingos seguidos e homem folga um domingo a cada 4 (comércio: 3).';
+  $('#ptRule').textContent = 'Marque ' + PADRAO_REGRAS.maxDiasTrabalho + ' dias de trabalho: a escala 5×2 tem exatamente ' + PADRAO_REGRAS.dsrPorSemana +
+    ' DSR em cada semana de segunda a domingo. Ao aplicar, feriado vira feriado não trabalhado, mulher não trabalha 2 domingos seguidos e homem folga um domingo a cada 4 (comércio: 3).';
   $('#ptApply').textContent = 'Aplicar nos próximos ' + PADRAO_REGRAS.ciclosAFrente + ' ciclos';
   fillDays(PADRAO_SUGERIDO);
   return { show: render, refreshData: render };

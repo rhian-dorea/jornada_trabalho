@@ -26,9 +26,9 @@ test('semana de segunda a domingo: regra de DSR, gerador e grades', () => {
   assert.match(fixa, /const monday = d => new Date\(d\.getFullYear\(\), d\.getMonth\(\), d\.getDate\(\) - \(d\.getDay\(\) \+ 6\) % 7\);/);
   assert.match(fixa, /const COLS = \[0, 1, 2, 3, 4, 5, 6\];/);
   assert.match(fixa, /for \(let w = monday\(c\.start\); w <= c\.end; w = addDays\(w, 7\)\) weeks\.push\(w\);/);
-  assert.match(fixa, /const faltaFolga = inside\.length === 7 && w >= CHANGE_DATE && inside\.length - n < 2;/);
+  assert.match(fixa, /const faltaFolga = inside\.length === 7 && w >= CHANGE_DATE && folgas !== 2;/);
   assert.doesNotMatch(fixa, /domingo a sábado|d\.getDate\(\) - d\.getDay\(\)/);
-  assert.match(read('js/app.js'), /escala-fixa\.js\?v=semana-segunda/);
+  assert.match(read('js/app.js'), /escala-fixa\.js\?v=[\w-]+/);
   // Calendário mensal começa na segunda; Tabela marca a semana nova na segunda.
   const app = read('js/app.js');
   assert.match(app, /\[1,2,3,4,5,6,0\]\.map\(i=>'<div class="h">'\+WD\[i\]/);
