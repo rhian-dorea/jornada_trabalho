@@ -1,5 +1,18 @@
 # Atualizações
 
+## 2026-12-11 — Sem "Regras quebradas" e login da diretoria (migração 034)
+
+- **Página de escalas:**
+  - Saíram o aviso "Regras quebradas em ..." e a tabela **Regras quebradas**.
+  - Na Tabela, o nome de quem está com DSR pendente não fica mais vermelho, e a coluna DSR do ciclo também não.
+  - A lista segue a ordem normal, sem pôr os pendentes primeiro.
+- **Login da diretoria (perfil `diretoria`):**
+  - Vê só a página **Escalas**, de todos os setores e de todos os gestores, nas visões Tabela, Mensal e Semanal.
+  - Usa os filtros de nome, função, cidade e gestores e extrai as planilhas.
+  - Não vê o filtro de DSR.
+  - Não tem Gerar escala, Padrão, Funcionários nem Jornada, e não lança nem altera nada. No banco, as funções que gravam recusam esse perfil.
+  - Precisa de `sql/034_login_diretoria.sql`. O login é criado com `sql/admin/criar_login_diretoria.sql`. Desfazer: `sql/034_rollback.sql`.
+
 ## 2026-12-11 — DSR automático no lugar do ⛔
 
 - Quando um dia ainda sem lançamento precisa ser de descanso pela regra, a Tabela mostrava ⛔ em vermelho. Isso acontece, por exemplo, quando falta DSR para fechar 2 na semana, no 2º domingo seguinte das mulheres ou para não passar de 7 dias seguidos.

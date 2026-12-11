@@ -14,7 +14,6 @@ import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, 
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
 import { initPatternPage } from './padrao-page.js?v=ciclo-14';
 import { initFixedDays, canFixDays } from './escala-fixa.js?v=ciclo-14';
-import { regrasQuebradas } from './regras-quebradas.js?v=ciclo-14';
 import { aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=ciclo-14';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
@@ -71,6 +70,7 @@ function showPage(nextPage){
   if(!user)return;
   page=nextPage;
   if((page==='generator'||page==='pattern')&&!canGenerate())page='schedule';
+  if(isDiretoria())page='schedule';
   for(const [name,id,button] of [['schedule','schedulePage','bSchedule'],['generator','generatorPage','bGenerate'],['employees','employeesPage','bEmployees'],['hours','hoursPage','bHours'],['pattern','patternPage','bPattern']]){
     $('#'+id).hidden=name!==page;
     $('#'+button).classList.toggle('active',name===page);
@@ -114,8 +114,10 @@ function journeyCell(e,days){
   const title='Jornada '+cols.jornada+' · almoço '+cols.inicioAlmoco+'–'+cols.fimAlmoco+' · '+cols.entrada+' às '+cols.saida+' · '+cols.vigencia;
   return '<td class="jr-col'+(over?' over':'')+(spans.every(x=>x.padrao)?' std':'')+'" title="'+esc(title+(over?' · '+AVISO_LIMITE_5X2:''))+'">'+esc(cols.jornada)+'</td>';
 }
-// Filtro por gestor na página de escalas (gerente e geral): vazio = todos; '' = funcionários sem gestor.
-const canFilterManagers=()=>(role==='gerente'||role==='geral')&&Boolean(S.managers);
+// Login da diretoria (034): só a página Escalas, só consulta e extrai planilhas; sem o filtro de DSR.
+const isDiretoria=()=>role==='diretoria';
+// Filtro por gestor na página de escalas (gerente, diretoria e geral): vazio = todos; '' = funcionários sem gestor.
+const canFilterManagers=()=>(role==='gerente'||role==='diretoria'||role==='geral')&&Boolean(S.managers);
 let managerFilter=new Set((()=>{try{return JSON.parse(localStorage.getItem('filtroGestores')||'[]')}catch{return[]}})());
 // Página de escalas (calendário, tabela, semana, análise de DSR, dia, férias e extrações): só funcionários ativos.
 // Desativado some de tudo, mesmo com lançamentos no período; volta ao ser reativado. Ele continua só na tela
@@ -168,8 +170,6 @@ const cycleAnalysis=(e,cycle)=>{
 };
 // Falta DSR no ciclo exibido (Tabela e Mensal: ciclo que começa no mês; Semanal: ciclo da semana).
 const dsrMissing=e=>cycleAnalysis(e,extractCycle()).dsr.missing>0;
-// Quem ainda precisa de ajuste no DSR vem primeiro; dentro de cada grupo, a ordem alfabética se mantém.
-const pendingFirst=list=>list.map((e,i)=>({e,i,p:dsrMissing(e)})).sort((a,b)=>b.p-a.p||a.i-b.i).map(x=>x.e);
 const visibleOn=()=>viewEmps();
 const teamColors=['#173b69','#2d5c91','#426e8c','#58628c','#3c7182'];
 function colorFor(e){
@@ -189,7 +189,7 @@ function renderMonthSummary(){
   const policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
   for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))dates.push(d);
   const period=policy.cycleStartDay===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
-  const entries=pendingFirst(viewEmps()).map(e=>{
+  const entries=viewEmps().map(e=>{
     const n={T:0,D:0,FE:0,F:0};
     for(const d of dates){const code=SHEET_CODE[info(e,d).c.split(' ')[0]];if(code in n)n[code]++}
     const spans=hoursIn(e,cycle.start,cycle.end);
@@ -260,6 +260,8 @@ for(const kind of Object.keys(SCOPE_FILTERS))$(SCOPE_FILTERS[kind].list).addEven
 });
 // Filtro de DSR com as contagens do ciclo exibido (sobre os demais filtros).
 function renderDsrFilter(){
+  // A diretoria não vê o filtro de DSR (quem está com DSR pendente ou semana sem 2 DSR).
+  $('#dsrFilter').hidden=isDiretoria();if(isDiretoria()){dsrFilter='all';return}
   const cycle=extractCycle(),base=filteredEmps(),pending=base.filter(dsrMissing).length;
   const select=$('#dsrFilter');
   select.options[0].textContent='DSR: todos ('+base.length+')';
@@ -280,9 +282,9 @@ $('#mfList').addEventListener('change',ev=>{
   render();
 });
 document.addEventListener('click',ev=>{for(const id of ['managerFilter','empFilter','roleFilter','cityFilter','extractMenu']){const d=$('#'+id+' details');if(d?.open&&!ev.target.closest('#'+id))d.open=false}});
-// Extrações (.xlsx): administrador, gestor, gerente e geral; o perfil funcionário só consulta na tela.
+// Extrações (.xlsx): administrador, gestor, gerente, diretoria e geral; o perfil funcionário só consulta na tela.
 // Saem os funcionários e o ciclo da visão atual, com os filtros de gestor e de funcionário aplicados.
-const canExtract=()=>['administrador','gestor','gerente','geral'].includes(role);
+const canExtract=()=>['administrador','gestor','gerente','diretoria','geral'].includes(role);
 // Tabela e Mensal: ciclo que começa no mês exibido (como a Tabela e a análise). Semanal: ciclo da semana exibida.
 const extractCycle=()=>mode==='w'?cycleFor(D):cycleStartingIn(D);
 // Nome do ciclo: o mês ("Dezembro 2026") quando o ciclo é o mês do calendário.
@@ -303,7 +305,7 @@ function filterInfo(){
   return 'Filtros: '+(parts.join(' · ')||'nenhum (todos os funcionários visíveis para o seu login)');
 }
 const extractStamp=()=>'Extraído em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' · '+$('#user').textContent;
-const cycleEmps=cycle=>{const days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);return pendingFirst(viewEmps())};
+const cycleEmps=cycle=>{const days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);return viewEmps()};
 // Na planilha, as mesmas letras da tela (o DSR automático sai como D).
 const extractCode=(e,d)=>SHEET_CODE[info(e,d).c.split(' ')[0]]??'';
 const EXTRACTIONS={
@@ -345,16 +347,14 @@ function render(){
   renderManagerFilter();renderScopeFilter('role');renderScopeFilter('city');renderEmpFilter();renderExtractMenu();renderDsrFilter();
   if(ativos().length&&!viewEmps().length){
     $('#ttl').textContent=MN[m]+' '+y;
-    $('#ruleBreaks').innerHTML='';
     $('#view').innerHTML='<div class="empty-state"><strong>Nenhum funcionário para os filtros escolhidos</strong><p>Mude a busca, a função, a cidade, a seleção de funcionários ou de gestores, ou clique em Limpar filtros.</p></div>';
-    $('#alerts').innerHTML='';return;
+    return;
   }
   if(!ativos().length){
     $('#ttl').textContent=MN[m]+' '+y;
-    $('#ruleBreaks').innerHTML='';
     $('#view').innerHTML=S.emps.length?'<div class="empty-state"><strong>Nenhum funcionário ativo</strong><p>Funcionários desativados não aparecem na escala. Para voltar, reative em Funcionários (filtro Desativados).</p></div>'
       :'<div class="empty-state"><strong>Equipe ainda não cadastrada</strong><p>Abra Funcionários para adicionar a primeira pessoa à escala.</p></div>';
-    $('#alerts').innerHTML='';return;
+    return;
   }
   if(mode==='m'){
     $('#ttl').textContent=MN[m]+' '+y;
@@ -394,7 +394,7 @@ function render(){
     const semanaDe=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+3)/7),sem0=semanaDe(days[0]);
     const wkCss=d=>((semanaDe(d)-sem0)%2?' wk-b':'')+(d.getDay()===1&&+d!==+days[0]?' wk-start':'');
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
-    const tEmps=pendingFirst(viewEmps());
+    const tEmps=viewEmps();
     let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento) <span>· passe o mouse para ver o detalhe</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th><th scope="col" class="jr-col" title="Jornada diária (sem o almoço)">Jornada</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
@@ -406,11 +406,11 @@ function render(){
     tEmps.forEach(e=>{
       const an=cycleAnalysis(e,cycle),offWeeks=weekCheck?weekDsr(e).filter(w=>weekCheck(w.n)):[];
       const offWeek=d=>offWeeks.find(w=>d>=w.start&&d<=w.end);
-      const rowCss=[e.ativo?'':'inactive',an.dsr.missing?'dsr-pending':''].filter(Boolean).join(' ');
-      h+='<tr'+(rowCss?' class="'+rowCss+'"':'')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado',an.dsr.missing?'Falta ajustar o DSR do ciclo':''].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>'+journeyCell(e,days);
+      // Sem destaque de quem está com DSR pendente (nome em vermelho): a Tabela mostra só a escala.
+      h+='<tr'+(e.ativo?'':' class="inactive"')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>'+journeyCell(e,days);
       days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'',off=offWeek(d);
         h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+(off?' wk-off':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:'')+(off?' · semana de '+fd(off.start).slice(0,5)+' a '+fd(off.end).slice(0,5)+' com '+off.n+' DSR (a regra é 2)':''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
-      h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
+      h+='<td class="dsr-col" title="'+esc(an.dsr.granted+' DSR no ciclo')+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
   }else{
@@ -444,35 +444,7 @@ function render(){
   }
   for(const [id,value] of [['tM','m'],['tT','t'],['tW','w']]){$('#'+id).className=mode===value?'on':'';$('#'+id).setAttribute('aria-pressed',String(mode===value))}
   $('.lg').hidden=mode==='t';
-  // Aviso logo embaixo da escala (Tabela, Mensal e Semanal): quem está quebrando regra no ciclo exibido; os detalhes
-  // ficam na tabela "Regras quebradas", logo abaixo dele.
-  const rb=renderRuleBreaks(),nomes=[...new Map(rb.rows.map(x=>[x.e.id,x.e.name])).values()];
-  $('#alerts').innerHTML=rb.rows.length?'<div class="d"><strong>Regras quebradas em '+esc(rb.period)+'</strong> · '
-    +[rb.comErro.size?rb.comErro.size+' funcionário(s) com erro':'',rb.comAviso.size?rb.comAviso.size+' só com aviso':''].filter(Boolean).join(' · ')
-    +': '+nomes.slice(0,5).map(n=>'<b>'+esc(n)+'</b>').join(', ')+(nomes.length>5?' e +'+(nomes.length-5)+' outro(s)':'')
-    +' · <a href="#ruleBreaks">ver os detalhes na tabela abaixo</a></div>':'';
 }
-// Tabela "Regras quebradas" (embaixo da escala): uma linha por funcionário e regra no ciclo exibido (o mês), com os
-// funcionários dos filtros. Confere 7 dias seguidos, mulher em 2 domingos seguidos, 1 DSR em domingo no mês, 2 DSR
-// por semana ou o mínimo do regime compensatório (erros) e domingos seguidos dos homens (aviso).
-function renderRuleBreaks(){
-  const cycle=extractCycle(),period=cycleName(cycle),rows=[];
-  viewEmps().forEach(e=>regrasQuebradas(e,cycle,{statusAt:st,isWorking:W,restrictionsAt:restReasonsOn,rules:S.settings.regras,dsr:cycleAnalysis(e,cycle).dsr}).forEach(x=>rows.push({e,...x})));
-  rows.sort((a,b)=>(a.nivel==='erro'?0:1)-(b.nivel==='erro'?0:1)||a.e.name.localeCompare(b.e.name,'pt-BR'));
-  const comErro=new Set(rows.filter(x=>x.nivel==='erro').map(x=>x.e.id)),comAviso=new Set(rows.filter(x=>!comErro.has(x.e.id)).map(x=>x.e.id));
-  const total=comErro.size+comAviso.size;
-  const head='<div class="month-summary-head"><div><span class="eyebrow">Conferência das regras</span><h3>Regras quebradas · '+esc(period)+'</h3></div><span class="month-summary-count'+(comErro.size?' rb-count-bad':'')+'">'+total+' funcionário'+(total===1?'':'s')+'</span></div>';
-  const note='<p class="month-summary-note">Confere 7 dias seguidos de trabalho, mulher em 2 domingos seguidos, 1 DSR em domingo no ciclo e 2 DSR em cada semana (a partir de 14/12/2026) e, como aviso, domingos seguidos dos homens. Semana ou ciclo ainda sem lançamento completo não entra na conta de DSR. Clique na data para abrir o dia.</p>';
-  const body=rows.map(x=>'<tr class="rb-'+x.nivel+'"><th scope="row"><span class="summary-name">'+esc(x.e.name)+'</span><small>'+esc([x.e.role,x.e.equipe].filter(Boolean).join(' · '))+'</small></th>'
-    +'<td><span class="rb-tag rb-'+x.nivel+'">'+(x.nivel==='erro'?'⛔ Erro':'⚠ Aviso')+'</span></td><td>'+esc(x.regra)+'</td>'
-    +'<td>'+(x.datas.length?x.datas.map(d=>'<button type="button" class="rb-date" data-rb-e="'+esc(x.e.id)+'" data-rb-d="'+key(d)+'" title="Abrir '+esc(x.e.name)+' em '+fd(d)+'">'+fd(d).slice(0,5)+'</button>').join(''):'—')+'</td>'
-    +'<td>'+esc(x.sugestao)+'</td></tr>').join('');
-  $('#ruleBreaks').innerHTML=head+note+(rows.length
-    ?'<div class="month-summary-scroll" role="region" aria-label="Regras quebradas" tabindex="0"><table class="rule-breaks-table"><thead><tr><th scope="col">Funcionário</th><th scope="col">Situação</th><th scope="col">Regra quebrada</th><th scope="col">Datas</th><th scope="col">Como corrigir</th></tr></thead><tbody>'+body+'</tbody></table></div>'
-    :'<p class="month-summary-empty rb-ok">✓ Ninguém quebrando as regras em '+esc(period)+' (funcionários dos filtros).</p>');
-  return {rows,comErro,comAviso,period};
-}
-$('#ruleBreaks').addEventListener('click',ev=>{const b=ev.target.closest('[data-rb-d]');if(b)openDay(b.dataset.rbD,b.dataset.rbE)});
 
 function bounds(){
   let first,last;
@@ -540,6 +512,8 @@ async function refresh(){
     applyBrand();
     $('#bGenerate').hidden=!canGenerate();$('#bPattern').hidden=!canGenerate();$('#bFixed').hidden=$('#bClear').hidden=!canFixDays(role)||!S.schedule?.installed;
     $('#bVacation').hidden=!S.vacationsInstalled;
+    // Diretoria: só a página Escalas (sem Funcionários e Jornada; Gerar escala, Padrão, Dias fixos e Limpar já ficam ocultos).
+    $('#bEmployees').hidden=$('#bHours').hidden=isDiretoria();if(isDiretoria()&&page!=='schedule')showPage('schedule');
     render();if(page==='employees')cfg();if(page==='generator')generator.refreshData();if(page==='hours')hoursPage.refreshData();if(page==='pattern')patternPage.refreshData();fixedDays.refreshData();
     if($('#ovDay').style.display==='flex')openDay($('#dB').dataset.d,$('#dB').dataset.employee||undefined);
     setSync('Sincronizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
@@ -962,7 +936,7 @@ async function showSession(){
     if(user?.id!==current.id){S={emps:[],rec:{},versions:{},empVersions:{}};page='schedule'}
     user=current;role=p.perfil;$('#user').textContent=`${p.nome} · ${p.perfil==='visualizacao'||p.perfil==='funcionario'?'funcionário':p.perfil}`;
     $('#main').hidden=false;$('#mainNav').hidden=false;$('#ovLogin').style.display='none';$('#loginError').textContent='';
-    $('#bReload').hidden=false;$('#bOut').hidden=false;showPage(page);
+    $('#bReload').hidden=false;$('#bOut').hidden=false;$('#bEmployees').hidden=$('#bHours').hidden=isDiretoria();showPage(page);
     await refresh();
   }catch(e){user=null;role=null;S={emps:[],rec:{},versions:{},empVersions:{}};$('#ovDay').style.display='none';$('#main').hidden=true;$('#mainNav').hidden=true;$('#ovLogin').style.display='flex';$('#loginError').textContent=explain(e);setSync('Acesso indisponível',true)}
 }

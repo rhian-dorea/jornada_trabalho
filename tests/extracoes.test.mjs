@@ -114,5 +114,5 @@ test('ExcelJS carregado com versão fixa e SRI; extrações só para perfis com 
   assert.match(source, /exceljs@4\.4\.0\/dist\/exceljs\.min\.js/);
   assert.match(source, /integrity: 'sha384-[A-Za-z0-9+/=]{64}'/);
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /const canExtract=\(\)=>\['administrador','gestor','gerente','geral'\]\.includes\(role\)/);
+  assert.match(app, /const canExtract=\(\)=>\['administrador','gestor','gerente','diretoria','geral'\]\.includes\(role\)/);
 });

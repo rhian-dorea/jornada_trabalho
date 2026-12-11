@@ -151,6 +151,14 @@ Para desfazer: `sql/032_rollback.sql`, que volta à função da 028.
 
 Sem a 033, o cadastro continua salvando normalmente enquanto a cidade não é alterada; ao mudar a cidade, o site pede esta migração. Para desfazer, execute `sql/033_rollback.sql`. As cidades já gravadas continuam no cadastro.
 
+## Migração 034 — login da diretoria
+
+1. No **SQL Editor**, execute `sql/034_login_diretoria.sql` inteiro. Ela acrescenta o perfil `diretoria`, que lê todos os setores como o gerente e não grava nada. Pode rodar mais de uma vez.
+2. Rode `sql/admin/verificar_migracoes.sql`: a coluna `034_login_diretoria` fica `true`.
+3. Crie o login com `sql/admin/criar_login_diretoria.sql`. O passo a passo está em `docs/LOGINS_E_GRUPOS.md`.
+
+Para desfazer: troque antes o perfil dos logins da diretoria e rode `sql/034_rollback.sql`.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.

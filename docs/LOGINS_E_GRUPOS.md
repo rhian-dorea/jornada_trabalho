@@ -14,6 +14,7 @@ Todos os comandos ficam em [`sql/admin/`](../sql/admin/). No **SQL Editor** do p
 | Cadastrar um login geral (todos os setores) | [criar_login_geral.sql](../sql/admin/criar_login_geral.sql) |
 | Passar um login existente para geral | [tornar_geral.sql](../sql/admin/tornar_geral.sql) |
 | Cadastrar um login gerente (todos os gestores, só consulta; requer a 020) | [criar_login_gerente.sql](../sql/admin/criar_login_gerente.sql) |
+| Cadastrar um login da diretoria (só a página Escalas, só consulta e extração; requer a 034) | [criar_login_diretoria.sql](../sql/admin/criar_login_diretoria.sql) |
 | Cadastrar feriados estaduais e municipais (requer a 017) | [cadastrar_feriados.sql](../sql/admin/cadastrar_feriados.sql) |
 | Ver quais migrações já estão aplicadas | [verificar_migracoes.sql](../sql/admin/verificar_migracoes.sql) |
 | Importar a planilha Matrícula → Gestor (requer a 018) | [importar_gestores.sql](../sql/admin/importar_gestores.sql) |
@@ -99,6 +100,18 @@ No aplicativo, a lista de funcionários mostra o gestor de cada pessoa, e a busc
 ## Login gerente
 
 Com a [migração 020](../sql/020_login_gerente.sql), o perfil `gerente` consulta escalas, a tabela do ciclo e a análise de DSR de todos os setores e de todos os gestores. Na página de escalas, o filtro **Gestores** escolhe todos, um ou vários gestores de uma vez (a escolha fica salva no navegador). O gerente não lança escala, não cadastra funcionários e não troca gestor. Crie a conta em **Authentication → Users** e execute [criar_login_gerente.sql](../sql/admin/criar_login_gerente.sql) com o e-mail e o nome. O login geral também tem o filtro por gestor.
+
+## Login da diretoria
+
+Com a [migração 034](../sql/034_login_diretoria.sql), o perfil `diretoria` vê só a página **Escalas**, com as escalas de todos os setores e de todos os gestores, nas visões Tabela, Mensal e Semanal.
+- Usa os filtros de nome, função, cidade e gestores e extrai as planilhas (.xlsx).
+- Não vê o filtro de DSR ("Falta ajustar o DSR", "Semana sem 2 DSR").
+- Não tem Gerar escala, Padrão, Funcionários nem Jornada.
+- Não lança, não limpa e não altera nada. No banco, as funções que gravam recusam esse perfil.
+
+Para criar o login:
+1. Crie a conta em *Authentication → Users*.
+2. Rode [criar_login_diretoria.sql](../sql/admin/criar_login_diretoria.sql) com o e-mail e o nome. Use uma cópia em `sql/admin/privado/`.
 
 ## Adicionar funcionários a um setor
 
