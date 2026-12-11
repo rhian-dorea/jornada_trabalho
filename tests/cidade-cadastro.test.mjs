@@ -8,7 +8,7 @@ const html = read('index.html'), app = read('js/app.js');
 
 test('Funcionários: campo Cidade no formulário, com sugestões das cidades já cadastradas', () => {
   assert.match(html, /<label for="fCity">Cidade \(opcional\)<\/label><input id="fCity" maxlength="80" list="fCityList"[^>]*><datalist id="fCityList"><\/datalist>/);
-  assert.match(html, /app\.js\?v=cidade/);
+  assert.match(html, /app\.js\?v=[\w-]+/);
   // Editar preenche a cidade; limpar o formulário apaga.
   assert.match(app, /\$\('#fCity'\)\.value=e\.municipio\|\|'';fillCityList\(\);/);
   assert.match(app, /function resetForm\(\)\{editId=null;for\(const id of \['fN','fM','fCity',/);

@@ -178,36 +178,28 @@ function daySummary(items){
   if(!list.length)return '<span class="day-empty">—</span>';
   return '<div class="day-counts">'+list.map(item=>'<span class="day-count '+item.css+'"><b>'+item.count+'</b> '+(item.count===1?item.one:item.many)+'</span>').join('')+'</div>';
 }
+// Resumo do período embaixo da escala (substitui a antiga Análise individual): por funcionário, os dias de trabalho,
+// DSR, feriado e férias do período exibido (as mesmas letras da Tabela) e a jornada de horário: carga, entrada,
+// almoço e saída. Com mais de uma vigência no período, os horários aparecem em sequência (antes → depois).
 function renderMonthSummary(){
-  // Análise pelo ciclo da escala que começa no mês exibido (padrão: o mês do calendário).
-  const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
-  for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
-  const nd=dates.filter(d=>d>=inicioDaRegra(cycle.start)).length,desde16=nd<dates.length?' (de 14/12, início da nova regra)':'';
-  const cycleTarget=activeCycleTarget(cycle.start,cycle.end),compensatorio=viewEmps().filter(e=>policyFor(e.id,cycle.start).regime==='ciclo').length;
-  const entries=viewEmps().map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
-  const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
-  const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+period+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
-  const weekly=policy.regime==='semanal'&&cycle.end>=new Date(2026,11,14);
-  const label=r=>r.required+' DSR de '+fd(r.from)+' a '+fd(r.to);
-  const targets=periodRanges(cycle.start,cycle.end,'enforced').map(label),goals=periodRanges(cycle.start,cycle.end,'goal').map(label);
-  const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 14/12/2026 (início da escala 5×2; Portaria MTE 2.041/2026, art. 4º, § 1º)'+(cycleTarget?'; a semana que termina depois do ciclo tem suas folgas completadas no ciclo seguinte':'; semanas que atravessam o fim do ciclo contam inteiras'):'',
-    targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':'Meta que bloqueia: ')+targets.join(' · '):'',
-    goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):'',
-    cycleTarget?'Regime compensatório: mínimo de '+cycleTarget+' DSR por pessoa, em qualquer dia do ciclo, sem mínimo por semana = '+nd+' dias'+desde16+' × 2 ÷ 7 = '+(nd*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo',
-    compensatorio&&!cycleTarget?compensatorio+' funcionário(s) neste ciclo no regime compensatório (escolhido em Gerar escala): para eles vale o mínimo de '+Math.ceil(nd*2/7)+' DSR no ciclo ('+nd+' dias'+desde16+' × 2 ÷ 7, arredondado para cima), sem mínimo por semana':''].filter(Boolean);
-  const note='<p class="month-summary-note">'+rules.join('. ')+'. Feriados ficam fora da contagem.</p>';
-  const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
-  const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
-    const detailKey=e.id+'|'+y+'-'+m;
-    const dsrRows=dsrDates.length?dsrDates.map(d=>{
-      const reasons=restReasonsOn(e,d);
-      return '<tr><td class="analysis-day'+(criticalRest(reasons)?' rule-alert':'')+'">'+fd(d)+'</td><td>'+esc(reasons.map(r=>r.short).join(' · ')||'DSR marcado')+'</td></tr>';
-    }).join(''):'<tr><td colspan="2" class="analysis-empty">Nenhum DSR neste período.</td></tr>';
-    const holidayRows=holidays.length?holidays.map(h=>'<tr><td>'+fd(h.date)+'</td><td>'+esc(h.holiday.nome)+'</td><td>'+esc(h.status==='T'?'Trabalhou':h.status==='H'?'Não trabalhou':'Sem lançamento')+'</td><td class="'+(criticalRest(h.reasons)?'analysis-reason-alert':'')+'">'+esc(h.reasons.map(r=>r.short).join(' · ')||'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="analysis-empty">Nenhum feriado neste período.</td></tr>';
-    return '<tr class="analysis-overview"><th scope="row"><span class="summary-name">'+esc(e.name)+'</span><small>'+esc([e.role,e.equipe,e.municipio].filter(Boolean).join(' · '))+'</small></th><td>'+s.worked+'</td><td>'+s.notWorked+'</td><td class="analysis-dsr-total">'+dsr.granted+'</td><td>'+esc(dsr.label)+'</td><td class="'+(dsr.missing?'analysis-missing':'')+'">'+dsr.missing+'</td><td>'+s.holidayOff+'</td><td><span class="analysis-state '+(dsr.compliant?'complete':'pending')+'">'+(dsr.compliant?'✓ Em dia':'⚠ Pendente')+'</span>'+(dsr.goalMissing?'<small class="analysis-goal">Meta da empresa: faltam '+dsr.goalMissing+'</small>':'')+'</td></tr>'+
-      '<tr class="analysis-detail-row"><td colspan="8"><details class="employee-analysis" data-analysis="'+esc(detailKey)+'"'+(expanded.has(detailKey)?' open':'')+'><summary>Consultar datas de '+esc(e.name)+'</summary><div class="analysis-detail-grid"><section><h4>Datas de DSR <span>'+dsr.granted+'</span></h4><table class="analysis-detail-table" aria-label="Datas de DSR de '+esc(e.name)+'"><thead><tr><th scope="col">Data</th><th scope="col">Motivo</th></tr></thead><tbody>'+dsrRows+'</tbody></table></section><section><h4>Feriados nacionais <span>'+holidays.length+'</span></h4><p class="analysis-detail-note">Feriados não entram no total de DSR.</p><table class="analysis-detail-table" aria-label="Feriados de '+esc(e.name)+'"><thead><tr><th scope="col">Data</th><th scope="col">Feriado</th><th scope="col">Situação</th><th scope="col">Motivo do descanso</th></tr></thead><tbody>'+holidayRows+'</tbody></table></section></div></details></td></tr>';
-  }).join('');
-  $('#monthSummary').innerHTML=title+note+(entries.length?'<div class="month-summary-scroll" role="region" aria-label="Resumo mensal por funcionário" tabindex="0"><table class="analysis-overview-table"><thead><tr><th scope="col">Funcionário</th><th scope="col">Trabalhou</th><th scope="col">Não trabalhou</th><th scope="col">DSR</th><th scope="col">Mínimo DSR</th><th scope="col">Faltam</th><th scope="col">Feriados sem<br>trabalho</th><th scope="col">Situação DSR</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="month-summary-empty">Nenhum funcionário cadastrado.</p>');
+  const policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
+  for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))dates.push(d);
+  const period=policy.cycleStartDay===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
+  const entries=pendingFirst(viewEmps()).map(e=>{
+    const n={T:0,D:0,FE:0,F:0};
+    for(const d of dates){const code=SHEET_CODE[info(e,d).c.split(' ')[0]];if(code in n)n[code]++}
+    const spans=hoursIn(e,cycle.start,cycle.end);
+    return {e,n,cols:colunasJornada(spans),padrao:spans.every(x=>x.padrao),over:spans.some(x=>x.carga>JORNADA_REGRAS.limite5x2)};
+  });
+  const ferias=entries.some(x=>x.n.F);
+  const title='<div class="month-summary-head"><div><span class="eyebrow">Resumo do período</span><h3>Dias e jornada de horário · '+esc(period)+'</h3></div><span class="month-summary-count">'+entries.length+' funcionário'+(entries.length===1?'':'s')+'</span></div>';
+  const note='<p class="month-summary-note">Contagem dos dias lançados no período: Trabalho (T), DSR (D) e Feriado não trabalhado (FE)'+(ferias?' e Férias (F)':'')+'. Jornada é a carga diária sem o almoço; o horário é o cadastrado na página Jornada (sem cadastro, o padrão).</p>';
+  const almoco=c=>c.inicioAlmoco==='—'?'—':c.inicioAlmoco+'–'+c.fimAlmoco;
+  const rows=entries.map(({e,n,cols,padrao,over})=>'<tr class="journey-summary-row"><th scope="row"><span class="summary-name">'+esc(e.name)+'</span><small>'+esc([e.role,e.equipe,e.municipio].filter(Boolean).join(' · '))+'</small></th>'
+    +'<td class="js-t">'+n.T+'</td><td class="js-d">'+n.D+'</td><td class="js-fe">'+n.FE+'</td>'+(ferias?'<td class="js-f">'+n.F+'</td>':'')
+    +'<td class="js-hours'+(over?' over':'')+'" title="'+esc('Carga diária sem o almoço'+(over?' · '+AVISO_LIMITE_5X2:''))+'">'+esc(cols.jornada)+'</td><td>'+esc(cols.entrada)+'</td><td title="'+esc('Almoço de '+cols.almoco)+'">'+esc(almoco(cols))+'</td><td>'+esc(cols.saida)+'</td>'
+    +'<td class="js-vig'+(padrao?' std':'')+'">'+esc(cols.vigencia)+'</td></tr>').join('');
+  $('#monthSummary').innerHTML=title+note+(entries.length?'<div class="month-summary-scroll" role="region" aria-label="Dias e jornada de horário por funcionário" tabindex="0"><table class="analysis-overview-table journey-summary-table"><thead><tr><th scope="col">Funcionário</th><th scope="col">Dias de<br>trabalho</th><th scope="col">DSR</th><th scope="col">Feriado</th>'+(ferias?'<th scope="col">Férias</th>':'')+'<th scope="col">Jornada</th><th scope="col">Entrada</th><th scope="col">Almoço</th><th scope="col">Saída</th><th scope="col">Vigência</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="month-summary-empty">Nenhum funcionário neste período.</p>');
 }
 function renderManagerFilter(){
   const box=$('#managerFilter');box.hidden=!canFilterManagers();if(box.hidden)return;

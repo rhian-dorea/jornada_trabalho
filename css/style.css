@@ -1375,3 +1375,11 @@ td.v { cursor: not-allowed; }
 .rb-date:hover, .rb-date:focus-visible { border-color: var(--navy); }
 .month-summary-count.rb-count-bad { background: var(--dgb); color: var(--dg); }
 .rb-ok { color: var(--ok); font-weight: 700; }
+
+/* Resumo do período (embaixo da escala): dias e jornada de horário por funcionário. */
+.journey-summary-table td { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.journey-summary-table td.js-d { font-weight: 700; color: var(--navy); }
+.journey-summary-table td.js-hours { font-weight: 700; }
+.journey-summary-table td.js-hours.over { color: var(--dg); }
+.journey-summary-table td.js-vig { font-size: 12px; color: var(--mut); }
+.journey-summary-table td.js-vig.std { font-style: italic; }
