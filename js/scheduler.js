@@ -5,7 +5,7 @@
 // não tem mínimo de 2 DSR e, no ciclo, a contagem de DSR recomeça na volta das férias.
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { dsrDepoisDasFerias } from './ferias.js?v=ferias';
-import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=regime-dsr';
+import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=ciclo-mes';
 
 export const MODELS = Object.freeze([
   { value: '1111100', label: 'Seg–Sex (folga sáb + dom)' },
@@ -23,10 +23,13 @@ export function vacationTarget(alvo, ferias, fimDeSemana = null) {
   const ultimo = ferias.lastIndexOf(true);
   return !alvo || ultimo < 0 ? alvo : fimDeSemana.slice(ultimo + 1).filter(Boolean).length;
 }
+// Dias do ciclo em que vale a nova regra (o alvo do ciclo conta só eles): todos, salvo em dezembro/2026 no mês do
+// calendário, quando 1 a 15/12 ainda seguem a regra antiga.
+export const naRegra = d => d.inPeriod && d.date >= CHANGE_DATE;
 // Alvo de uma pessoa na grade (dias com inPeriod = ciclo), com as férias dela e a regra de DSR da política.
 export const targetOfRow = (alvo, days, row, policy = getDsrPolicy()) => vacationTarget(alvo,
-  days.flatMap((d, i) => d.inPeriod ? [row[i] === 'V'] : []),
-  policy.regime === 'semanal' ? days.flatMap(d => d.inPeriod ? [d.dow >= 5] : []) : null);
+  days.flatMap((d, i) => naRegra(d) ? [row[i] === 'V'] : []),
+  policy.regime === 'semanal' ? days.flatMap(d => naRegra(d) ? [d.dow >= 5] : []) : null);
 
 const pad = n => String(n).padStart(2, '0');
 export const dateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -39,7 +42,7 @@ export function parseOps(value) {
   return Array.from({ length: 7 }, (_, i) => list[i] ? 1 : 0);
 }
 
-// Semanas completas (segunda a domingo) que cobrem o período [start, end] (ex.: ciclo de 16 a 15).
+// Semanas completas (segunda a domingo) que cobrem o período [start, end] (ex.: o mês do ciclo).
 // inPeriod marca os dias do período; os demais são só referência (não são publicados).
 export function buildPeriodDays(start, end) {
   const first = new Date(start.getFullYear(), start.getMonth(), start.getDate()), last = new Date(end.getFullYear(), end.getMonth(), end.getDate());
@@ -74,14 +77,16 @@ export function shuffled(list, seed) {
   return out;
 }
 
-// Ciclos inteiros dentro da grade a partir de 16/12/2026 (regras por ciclo): [{ start, end, idx, domingos }].
+// Ciclos inteiros dentro da grade com dias a partir de 16/12/2026 (regras por ciclo): [{ start, end, idx, domingos }].
+// No ciclo de transição (dezembro/2026 no mês do calendário), start é 16/12: as regras do ciclo contam a partir dele.
 export function ciclosDaGrade(days, policy = getDsrPolicy()) {
   const out = [];
   if (!days.length) return out;
   for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(addDays(c.end, 1), policy.cycleStartDay)) {
-    if (c.start < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
-    const idx = days.map((d, i) => i).filter(i => days[i].date >= c.start && days[i].date <= c.end);
-    out.push({ start: c.start, end: c.end, idx, domingos: idx.filter(i => days[i].dow === 6) });
+    if (c.end < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
+    const start = c.start < CHANGE_DATE ? CHANGE_DATE : c.start;
+    const idx = days.map((d, i) => i).filter(i => days[i].date >= start && days[i].date <= c.end);
+    out.push({ start, end: c.end, idx, domingos: idx.filter(i => days[i].dow === 6) });
   }
   return out;
 }
@@ -123,9 +128,10 @@ export function generateSchedule(options) {
     return { run: s.run, gap: s.sundays, lastW: s.sundays > 0 };
   });
   // Regra do domingo: domingos com DSR no período e o último domingo em que cada pessoa ainda pode folgar.
-  const inicio = days.find(d => d.inPeriod)?.date, regraDomingo = Boolean(inicio) && inicio >= CHANGE_DATE;
+  // No ciclo de transição (dezembro/2026), só os domingos a partir de 16/12.
+  const regraDomingo = days.some(naRegra);
   const domingosDsr = employees.map(() => 0);
-  const ultimoDomingo = employees.map(e => days.reduce((k, d, i) => d.inPeriod && d.dow === 6 && !fixed(e.id, d.key) && !holidayFor(d.date, e.municipio) ? i : k, -1));
+  const ultimoDomingo = employees.map(e => days.reduce((k, d, i) => naRegra(d) && d.dow === 6 && !fixed(e.id, d.key) && !holidayFor(d.date, e.municipio) ? i : k, -1));
   for (let w = 0; w < days.length / 7; w++) {
     const wk = days.slice(w * 7, w * 7 + 7);
     const allOld = wk.every(d => d.date < CHANGE_DATE), allNew = wk.every(d => d.date >= CHANGE_DATE);
@@ -197,7 +203,7 @@ export function generateSchedule(options) {
       s.run = run;
       const sunday = codes[pi][codes[pi].length - 1];
       if (isWork(sunday)) { s.gap++; s.lastW = true; } else { s.gap = 0; s.lastW = false; }
-      if (sunday === 'F' && wk[6].inPeriod) domingosDsr[pi]++;
+      if (sunday === 'F' && naRegra(wk[6])) domingosDsr[pi]++;
     });
   }
   return { employees, days, codes, ops: op, holidayOff, minPerDay, start, end, seed: semente };
@@ -229,7 +235,7 @@ export function applyPeriodGoal(result, ranges, fixed = () => null) {
  * Ajusta cada pessoa para fechar o ciclo com exatamente `target` DSR (alvo do Gerar escala: sábados + domingos do ciclo
  * na regra de 2 folgas por semana; ⌈dias × 2 ÷ 7⌉ no regime compensatório).
  * Regra semanal: nunca tira DSR de uma semana (2 por semana): só MOVE folgas entre a parte de dentro e a de
- * fora do ciclo nas semanas que atravessam a borda (ex.: 11–17/01 → as folgas de 11–15/01 vão para 16 e 17/01).
+ * fora do ciclo nas semanas que atravessam a borda (ex.: 28/12–03/01 → as folgas de 28 a 31/12 vão para 02 e 03/01).
  * Regime por ciclo (empresa): sem mínimo por semana, a folga a mais pode sair de qualquer semana.
  * Se faltar DSR e não houver o que mover, acrescenta uma folga (folga a mais é sempre permitida).
  * Não mexe em dias fixados, feriados, dias anteriores a 16/12/2026 nem faz trabalhar em dia sem operação;
@@ -248,7 +254,7 @@ export function fitCycleTarget(result, baseTarget, { fixed = () => null, history
     const row = codes[pi], startRun = seed(e.id, days[0].date, history).run;
     const target = targetOfRow(baseTarget, days, row, policy);
     const free = i => !fixed(e.id, days[i].key) && !holidayFor(days[i].date, e.municipio) && days[i].date >= CHANGE_DATE;
-    const count = () => days.reduce((n, d, i) => n + (d.inPeriod && row[i] === 'F' ? 1 : 0), 0);
+    const count = () => days.reduce((n, d, i) => n + (naRegra(d) && row[i] === 'F' ? 1 : 0), 0);
     const runOk = () => { let r = startRun; for (const c of row) { r = isWork(c) ? r + 1 : 0; if (r > 6) return false; } return true; };
     const trySwap = (fromList, toList) => {
       for (const a of fromList) for (const b of toList) {
@@ -425,14 +431,15 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   // Alvo do ciclo (Gerar escala): aviso só para quem ficou fora do alvo por ajuste manual. Quem passa do alvo
   // apenas porque os dias sem operação do ciclo (ex.: 5 domingos e 5 segundas no Ter–Sáb) já somam mais
   // não tem problema nenhum: fica "ok" e a conferência mostra uma nota informativa.
-  const offDays = days.filter(d => d.inPeriod && !op[d.dow] && !d.holiday).length;
+  // O alvo conta só os dias da nova regra (em dezembro/2026, de 16 a 31).
+  const offDays = days.filter(d => naRegra(d) && !op[d.dow] && !d.holiday).length;
   let aboveByOffDays = 0;
-  const periodDays = days.filter(d => d.inPeriod).length;
   const semanal = policy.regime === 'semanal';
-  const sabados = days.filter(d => d.inPeriod && d.dow === 5).length, domingos = days.filter(d => d.inPeriod && d.dow === 6).length;
+  const sabados = days.filter(d => naRegra(d) && d.dow === 5).length, domingos = days.filter(d => naRegra(d) && d.dow === 6).length;
   const regraAlvo = semanal ? `1 por sábado e domingo do ciclo: ${sabados} + ${domingos}` : 'fórmula dias × 2 ÷ 7';
-  if (cycleTarget) dsrCount.forEach((n, pi) => {
-    const vac = days.some((d, i) => d.inPeriod && codes[pi][i] === 'V'), target = targetOfRow(cycleTarget, days, codes[pi], policy);
+  const dsrRegra = codes.map(row => days.filter((d, i) => naRegra(d) && row[i] === 'F').length);
+  if (cycleTarget) dsrRegra.forEach((n, pi) => {
+    const vac = days.some((d, i) => naRegra(d) && codes[pi][i] === 'V'), target = targetOfRow(cycleTarget, days, codes[pi], policy);
     if (n === target || (vac && n > target)) return;   // com férias, DSR a mais antes das férias não é aviso
     if (n < target && policy.regime === 'ciclo') return;   // já é erro do ciclo
     if (n > target && offDays >= n) { aboveByOffDays++; return; }
@@ -443,7 +450,7 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
     // Ex.: "ficaram com 10 DSR; a fórmula deu 31 dias × 2 ÷ 7 = 8,86 → 9, mas está OK porque a operação não funciona aos sábados e domingos".
     const names = ['segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados', 'domingos'].filter((_, i) => !op[i]);
     const stopped = names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names.at(-1)}` : names[0];
-    const cycleDays = days.filter(d => d.inPeriod).length, formula = (cycleDays * 2 / 7).toFixed(2).replace('.', ',');
+    const cycleDays = days.filter(naRegra).length, formula = (cycleDays * 2 / 7).toFixed(2).replace('.', ',');
     const conta = semanal ? `A regra de 2 folgas por semana deu ${sabados} sábados + ${domingos} domingos = ${cycleTarget}` : `A fórmula deu ${cycleDays} dias × 2 ÷ 7 = ${formula} → ${cycleTarget}`;
     general.push({ level: 'info', text: `${aboveByOffDays} pessoa(s) ficaram com ${offDays} DSR no ciclo. ${conta}, mas está OK: a operação não funciona aos ${stopped}, e esses ${offDays} dias do ciclo já são folga. Nenhum deles vira trabalho.` });
   }
@@ -451,7 +458,7 @@ export function validateSchedule({ employees, days, codes, ops = '1111111', holi
   if (policy.jornadaMin > 504) general.push({ level: 'aviso', text: `Jornada acima de 8h24 por dia (${Math.floor(policy.jornadaMin / 60)}h${pad(policy.jornadaMin % 60)}): 5 dias passam de 42h por semana. Revise a jornada em config_escala.` });
   if (lowDays.some(Boolean)) general.push({ level: 'aviso', text: `${lowDays.filter(Boolean).length} dia(s) abaixo do mínimo de ${minPerDay} pessoas.` });
   const errors = issues.reduce((sum, list) => sum + list.filter(x => x.level === 'erro').length, 0);
-  return { issues, flags, coverage, lowDays, dsrCount, general, errors, publishable: errors === 0 };
+  return { issues, flags, coverage, lowDays, dsrCount, dsrRegra, general, errors, publishable: errors === 0 };
 }
 
 // Lançamentos do período para public.salvar_escala_lote (dias fora do período são só referência).

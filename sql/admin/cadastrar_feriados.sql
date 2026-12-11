@@ -7,7 +7,7 @@
 -- As datas municipais devem ser confirmadas pelo RH. Feriado não conta como DSR.
 
 -- 1. Conferir a configuração atual.
---    Padrão: regime_dsr = semanal, meta_dez_2026 = aviso, dia_inicio_ciclo = 16.
+--    Padrão: regime_dsr = semanal, meta_dez_2026 = aviso, dia_inicio_ciclo = 1 (mês do calendário, migração 028).
 select regras, feriados from public.config_escala;
 
 -- 2. Municípios cadastrados (use exatamente estes nomes nos feriados municipais).

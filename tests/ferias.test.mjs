@@ -3,17 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { diasDeFerias, voltaMinima, ultimoDia, validarFerias, indexarFerias, feriasNoDia, semDiasDeFerias, descreverFerias,
   definirFerias, deFerias, voltaPadrao, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from '../js/ferias.js?v=ferias';
-import { setDsrPolicy } from '../js/schedule-policy.js?v=regime-dsr';
+import { setDsrPolicy } from '../js/schedule-policy.js?v=ciclo-mes';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
-import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=regime-dsr';
-import { buildSchedule, fitCycleTarget, validateSchedule, toJourneyItems, vacationTarget, isWork } from '../js/scheduler.js?v=regime-dsr';
+import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyDsr, weeklyRestRestrictions } from '../js/monthly-dsr.js?v=ciclo-mes';
+import { buildSchedule, fitCycleTarget, validateSchedule, toJourneyItems, vacationTarget, isWork } from '../js/scheduler.js?v=ciclo-mes';
 import { LABELS } from '../js/xlsx-export.js';
 import { columnNames } from '../js/extracoes.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const d = (y, m, day) => new Date(y, m - 1, day);
 const key = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-const withPolicy = (value, fn) => () => { setDsrPolicy(value); setCompanyHolidays([]); try { return fn(); } finally { setDsrPolicy(); } };
+// Estes testes usam o ciclo de 16 a 15 (dia_inicio_ciclo = 16, ainda configurável); o mês do calendário, que é o padrão, está em ciclo-mes.test.mjs.
+const withPolicy = (value, fn) => () => { setDsrPolicy({ cycleStartDay: 16, ...value }); setCompanyHolidays([]); try { return fn(); } finally { setDsrPolicy(); } };
 const ana = { id: 'a', name: 'Ana', nome: 'Ana', sexo: 'F', sex: 'F' };
 
 test('férias: padrão de 30 dias, mínimo de 20, dias do início até a véspera da volta e sem cruzar outras férias', () => {

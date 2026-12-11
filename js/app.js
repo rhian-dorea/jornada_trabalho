@@ -1,19 +1,19 @@
-import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=regime-dsr';
+import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=ciclo-mes';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
-import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=regime-dsr';
+import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
-import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=regime-dsr';
-import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=regime-dsr';
+import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-mes';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=ciclo-mes';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=regime-dsr';
-import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios } from './schedule-policy.js?v=regime-dsr';
+import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-mes';
+import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=regime-dsr';
+import { initGenerator } from './generator-page.js?v=ciclo-mes';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
-import { initHoursPage } from './jornada-page.js?v=regime-dsr';
-import { initPatternPage } from './padrao-page.js?v=regime-dsr';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=regime-dsr';
+import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
+import { initPatternPage } from './padrao-page.js?v=ciclo-mes';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=ciclo-mes';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
 // frame-ancestors, e a CSP em <meta> não vale para isso). Dentro de um frame, esconde tudo e não inicia.
@@ -134,7 +134,7 @@ const viewEmps=()=>{
 // (⌈(dias da volta até o fim do ciclo) × 2 ÷ 7⌉).
 function cycleTargetFor(e,cycle){
   const target=activeCycleTarget(cycle.start,cycle.end,policyFor(e.id,cycle.start));if(!target)return target;
-  const flags=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))flags.push(vacationOn(e.id,d));
+  const flags=[];for(let d=inicioDaRegra(cycle.start);+d<=+cycle.end;d=add(d,1))flags.push(vacationOn(e.id,d));
   return dsrDepoisDasFerias(target,flags);
 }
 // Análise do ciclo por funcionário, guardada até o próximo render (os dados só mudam ao recarregar).
@@ -161,9 +161,10 @@ function daySummary(items){
   return '<div class="day-counts">'+list.map(item=>'<span class="day-count '+item.css+'"><b>'+item.count+'</b> '+(item.count===1?item.one:item.many)+'</span>').join('')+'</div>';
 }
 function renderMonthSummary(){
-  // Análise pelo ciclo da escala que começa no mês exibido (padrão: dia 16 ao dia 15 do mês seguinte).
+  // Análise pelo ciclo da escala que começa no mês exibido (padrão: o mês do calendário).
   const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
   for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
+  const nd=dates.filter(d=>d>=inicioDaRegra(cycle.start)).length,desde16=nd<dates.length?' (de 16/12, início da nova regra)':'';
   const cycleTarget=activeCycleTarget(cycle.start,cycle.end),compensatorio=viewEmps().filter(e=>policyFor(e.id,cycle.start).regime==='ciclo').length;
   const entries=viewEmps().filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
   const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
@@ -174,8 +175,8 @@ function renderMonthSummary(){
   const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º)'+(cycleTarget?'; a semana que termina depois do ciclo tem suas folgas completadas no ciclo seguinte':'; semanas que atravessam o fim do ciclo contam inteiras'):'',
     targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':'Meta que bloqueia: ')+targets.join(' · '):'',
     goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):'',
-    cycleTarget?'Regime compensatório: mínimo de '+cycleTarget+' DSR por pessoa, em qualquer dia do ciclo, sem mínimo por semana = '+dates.length+' dias × 2 ÷ 7 = '+(dates.length*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo',
-    compensatorio&&!cycleTarget?compensatorio+' funcionário(s) neste ciclo no regime compensatório (escolhido em Gerar escala): para eles vale o mínimo de '+Math.ceil(dates.length*2/7)+' DSR no ciclo ('+dates.length+' dias × 2 ÷ 7, arredondado para cima), sem mínimo por semana':''].filter(Boolean);
+    cycleTarget?'Regime compensatório: mínimo de '+cycleTarget+' DSR por pessoa, em qualquer dia do ciclo, sem mínimo por semana = '+nd+' dias'+desde16+' × 2 ÷ 7 = '+(nd*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo',
+    compensatorio&&!cycleTarget?compensatorio+' funcionário(s) neste ciclo no regime compensatório (escolhido em Gerar escala): para eles vale o mínimo de '+Math.ceil(nd*2/7)+' DSR no ciclo ('+nd+' dias'+desde16+' × 2 ÷ 7, arredondado para cima), sem mínimo por semana':''].filter(Boolean);
   const note='<p class="month-summary-note">'+rules.join('. ')+'. Feriados ficam fora da contagem.</p>';
   const expanded=new Set([...$('#monthSummary').querySelectorAll('details[open]')].map(el=>el.dataset.analysis));
   const rows=entries.map(({employee:e,summary:s,dsr,dsrDates,holidays})=>{
@@ -338,7 +339,7 @@ function render(){
   if(mode==='m'){
     $('#ttl').textContent=MN[m]+' '+y;
     const f=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),wks=Math.ceil((mondayOffset(f)+nd)/7);from=f;to=new Date(y,m,nd);
-    // Ciclos (16 a 15): tom e faixa em relevo próprios, alternando entre dois estilos; legenda fora dos dias.
+    // Ciclos (o mês do calendário ou o ciclo configurado): tom e faixa em relevo próprios, alternando entre dois estilos; legenda fora dos dias.
     const cycleOf=d=>{const c=cycleFor(d);return{...c,css:'cyc-'+((c.start.getFullYear()*12+c.start.getMonth())%2?'b':'a')}};
     let h='<div class="cycle-legend" aria-label="Ciclos da escala">'+[...new Map([...Array(wks*7)].map((_,i)=>cycleOf(add(f,i-mondayOffset(f)))).map(c=>[+c.start,c])).values()]
       .map(c=>'<span class="cycle-chip '+c.css+'"><i aria-hidden="true"></i>Ciclo '+fd(c.start).slice(0,5)+' a '+fd(c.end).slice(0,5)+'</span>').join('')+'</div>';
@@ -362,7 +363,7 @@ function render(){
     }
     $('#view').innerHTML=h+'</div>';
   }else if(mode==='t'){
-    // Tabela do ciclo no formato da planilha: só os dias do ciclo (16 a 15).
+    // Tabela do ciclo no formato da planilha: só os dias do ciclo (mês do calendário ou o ciclo configurado).
     const cycle=cycleStartingIn(D),s0=cycle.start,last=cycle.end;from=s0;to=last;
     $('#ttl').textContent='Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);

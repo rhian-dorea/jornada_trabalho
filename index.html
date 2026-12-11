@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap">
-<link rel="stylesheet" href="./css/style.css?v=regime-dsr">
+<link rel="stylesheet" href="./css/style.css?v=ciclo-mes">
 </head>
 <body>
 <header>
@@ -42,7 +42,7 @@
     <div id="genRegime" class="gen-regime" aria-label="Regras ativas"></div>
     <section class="panel gen-period" aria-labelledby="gPeriodT"><h3 id="gPeriodT">Período <small>vale para as duas modalidades</small></h3>
       <div class="gen-controls">
-        <div><label for="gCycle" id="gCycleLabel">Ciclo (dia 16 ao dia 15)</label><select id="gCycle"></select></div>
+        <div><label for="gCycle" id="gCycleLabel">Mês</label><select id="gCycle"></select></div>
         <div><label for="gFrom">Publicar a partir de</label><input id="gFrom" type="date"></div>
         <div class="gen-period-check"><label class="gen-check"><input type="checkbox" id="gHoliday" checked> Feriado = folga geral (não conta como DSR)</label></div>
       </div>
@@ -179,7 +179,7 @@
         <section id="gpAlerts" class="gen-alerts" aria-live="polite"></section>
       </div>
     </section>
-    <p class="gen-hint">A prévia mostra, em cada dia, quantos trabalham (e o pedido, se houver padrão de cobertura: ≥ mínima, = exata, ≤ máxima) e quantos folgam; por pessoa, o total de DSR e os sábados e domingos de folga. Nada é gravado antes de "Confirmar e publicar". Clique numa célula do mês para alternar trabalho ↔ DSR (ajuste manual só da modalidade aberta); o restante é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b class="vac-badge">F</b> férias (não muda nem é publicado) · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado · <span class="gen-legend-six" aria-hidden="true"></span> 6 dias de trabalho seguidos ou na mesma semana (aviso) · contorno tracejado: dia diferente do desenho do grupo · vermelho: erro que impede publicar. Ajuste que cria <b>7 dias seguidos de trabalho</b> ou <b>mulher em 2 domingos seguidos</b> é bloqueado. A grade mostra só os dias do ciclo; folgas da semana que cruza a borda (ex.: 16 e 17/01) contam no ciclo vizinho. Dias anteriores a "Publicar a partir de" aparecem esmaecidos e não são publicados: o que já está gravado neles é mantido.</p>
+    <p class="gen-hint">A prévia mostra, em cada dia, quantos trabalham (e o pedido, se houver padrão de cobertura: ≥ mínima, = exata, ≤ máxima) e quantos folgam; por pessoa, o total de DSR e os sábados e domingos de folga. Nada é gravado antes de "Confirmar e publicar". Clique numa célula do mês para alternar trabalho ↔ DSR (ajuste manual só da modalidade aberta); o restante é redistribuído. Legenda: <b>T</b> trabalho · <b>D</b> DSR · <b class="vac-badge">F</b> férias (não muda nem é publicado) · <b>◆</b> feriado não trabalhado · <b>T◆</b> trabalho em feriado · <span class="gen-legend-six" aria-hidden="true"></span> 6 dias de trabalho seguidos ou na mesma semana (aviso) · contorno tracejado: dia diferente do desenho do grupo · vermelho: erro que impede publicar. Ajuste que cria <b>7 dias seguidos de trabalho</b> ou <b>mulher em 2 domingos seguidos</b> é bloqueado. A grade mostra só os dias do ciclo; folgas da semana que cruza a borda (ex.: 02 e 03/01) contam no ciclo vizinho. Dias anteriores a "Publicar a partir de" aparecem esmaecidos e não são publicados: o que já está gravado neles é mantido.</p>
   </section>
   <section class="page-section" id="employeesPage" hidden>
     <div class="page-heading"><div><span class="eyebrow">Equipe</span><h2>Funcionários</h2><p>Consulte a equipe e mantenha os dados de cada pessoa atualizados.</p></div><div class="page-heading-actions"><span id="employeeCount" class="page-count"></span><button id="bExportEmployees" type="button" data-ex="employees" hidden>Exportar lista (.xlsx)</button><button id="bImport" hidden>Importar funcionários (.xlsx)</button><button id="bNewEmployee" class="p">+ Novo funcionário</button></div></div>
@@ -245,7 +245,7 @@
 <div class="employee-filters hours-filters hours-filters-3"><div><label for="fxSearch">Nome</label><input id="fxSearch" type="search" placeholder="Nome ou matrícula" autocomplete="off"></div><div><label for="fxRole">Função</label><select id="fxRole"></select></div><div><label for="fxSector">Setor</label><select id="fxSector"></select></div><div><label for="fxManager">Gestor</label><select id="fxManager"></select></div><div class="hours-bulk"><label class="gen-check"><input type="checkbox" id="fxAll"> Selecionar todos os exibidos</label><span id="fxSelCount" class="hours-sel"></span><button type="button" id="fxClearFilters" class="clear-filters" hidden>Limpar filtros</button></div></div>
 <div id="fxList" class="hours-list fixed-list" role="region" aria-label="Funcionários" tabindex="0"></div>
 <div id="fxFixedOnly">
-<div class="fixed-kind"><div class="fixed-kind-opts" role="radiogroup" aria-label="Tipo de dias fixos"><label class="gen-check"><input type="radio" name="fxKind" value="week" checked> Mesma semana sempre</label><label class="gen-check"><input type="radio" name="fxKind" value="cycle"> Ciclo inteiro (dia 16 ao dia 15)</label></div><div class="fixed-count"><label for="fxCount">Ciclos para frente</label><select id="fxCount"></select></div></div>
+<div class="fixed-kind"><div class="fixed-kind-opts" role="radiogroup" aria-label="Tipo de dias fixos"><label class="gen-check"><input type="radio" name="fxKind" value="week" checked> Mesma semana sempre</label><label class="gen-check"><input type="radio" name="fxKind" value="cycle"> Ciclo inteiro (o mês)</label></div><div class="fixed-count"><label for="fxCount">Ciclos para frente</label><select id="fxCount"></select></div></div>
 <fieldset id="fxDays" class="pattern-days fixed-days"></fieldset>
 <div id="fxCycleBox" class="fixed-cycle" hidden>
 <div class="fixed-cycle-tools"><div><label for="fxCopyEmp">Copiar lançamentos de</label><select id="fxCopyEmp"></select></div><div><label for="fxCopyCycle">do ciclo</label><select id="fxCopyCycle"></select></div><button type="button" id="fxCopy">Copiar</button><button type="button" id="fxCycleFill">Todas Seg–Sex</button></div>
@@ -265,6 +265,6 @@
 <div class="ov" id="ovLogin"><form class="box login-box" id="loginForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>CONTROLE JORNADA <span class="nowrap">R2 TELECOM</span></h2><span class="brand-accent" aria-hidden="true"></span><p>Entre com sua conta autorizada.</p></div><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><div class="login-actions"><button class="p" type="submit" id="bLogin">Entrar</button><button type="button" id="bReset">Recuperar senha</button></div><p id="loginError" role="alert"></p></form></div>
 <div class="ov" id="ovPassword"><form class="box login-box" id="passwordForm"><div class="login-brand"><img class="login-logo" src="./assets/logo-r2.png" alt="R2 Telecom"><h2>Definir nova senha</h2><span class="brand-accent" aria-hidden="true"></span></div><label for="newPassword">Nova senha</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required><div class="login-actions"><button class="p" type="submit">Salvar senha</button></div><p id="passwordError" role="alert"></p></form></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
-<script type="module" src="./js/app.js?v=regime-dsr"></script>
+<script type="module" src="./js/app.js?v=ciclo-mes"></script>
 </body>
 </html>

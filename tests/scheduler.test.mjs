@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateSchedule, buildSchedule, applyPeriodGoal, fitCycleTarget, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, buildMonthDays, buildPeriodDays } from '../js/scheduler.js';
-import { setDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, generationTarget, CHANGE_DATE } from '../js/schedule-policy.js?v=regime-dsr';
+import { setDsrPolicy, periodRanges, cycleFor, cycleDsrTarget, generationTarget, CHANGE_DATE } from '../js/schedule-policy.js?v=ciclo-mes';
 
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: `e${i}`, nome: `Pessoa ${i}`, sexo: i < women ? 'F' : 'M' }));
-const withPolicy = (value, fn) => () => { setDsrPolicy(value); try { fn(); } finally { setDsrPolicy(); } };
+// Estes testes usam o ciclo de 16 a 15 (dia_inicio_ciclo = 16, ainda configurável); o mês do calendário, que é o padrão, está em ciclo-mes.test.mjs.
+const withPolicy = (value, fn) => () => { setDsrPolicy({ cycleStartDay: 16, ...value }); try { fn(); } finally { setDsrPolicy({ cycleStartDay: 16 }); } };
+setDsrPolicy({ cycleStartDay: 16 });   // testes fora do withPolicy também usam o ciclo de 16 a 15
 const errors = v => v.issues.flat().filter(x => x.level === 'erro');
 const inRange = (days, i, from, to) => days[i].inPeriod && days[i].date.getDate() >= from && days[i].date.getDate() <= to;
 
@@ -131,7 +133,7 @@ test('jornada de 8h24 não gera aviso; 6 dias na semana estouram 42h; acima de 8
   // 5 dias de 8h24 cabem em 42h, sem erro de horas.
   const five = validateSchedule({ employees, days, codes: [days.map(d => d.holiday ? 'H' : d.dow >= 5 ? 'F' : 'T')] });
   assert.equal(errors(five).some(x => /limite 42h/.test(x.text)), false);
-  setDsrPolicy({ regime: 'compensatorio', jornadaMin: 510 });
+  setDsrPolicy({ cycleStartDay: 16, regime: 'compensatorio', jornadaMin: 510 });
   assert.ok(validateSchedule({ employees, days, codes }).general.some(x => /acima de 8h24/.test(x.text)));
 }));
 
@@ -330,7 +332,7 @@ test('conferência: 7 dias seguidos e mulher em 2 domingos seguidos são erro; s
 }));
 
 test('regime semanal: semana com 6 dias de trabalho já é erro (DSR e horas) e não repete o aviso; na 6×1 fica o aviso', () => {
-  setDsrPolicy();
+  setDsrPolicy({ cycleStartDay: 16 });
   const days = buildPeriodDays(new Date(2027, 0, 4), new Date(2027, 0, 10));
   const v = validateSchedule({ employees: [{ id: 'c', nome: 'Caio', sexo: 'M' }], days, codes: [['T', 'T', 'T', 'T', 'T', 'T', 'F']] });
   assert.ok(v.issues[0].some(x => x.level === 'erro' && /1 DSR/.test(x.text)));
@@ -344,7 +346,7 @@ test('regime semanal: semana com 6 dias de trabalho já é erro (DSR e horas) e 
 });
 
 test('6 dias seguidos de trabalho atravessando a semana: aviso e marcação; dentro da mesma semana, vale o da semana', () => {
-  setDsrPolicy();
+  setDsrPolicy({ cycleStartDay: 16 });
   // 04/01 a 17/01/2027. Quinta 07 a terça 12: 6 dias seguidos, com 2 folgas em cada semana.
   const days = buildPeriodDays(new Date(2027, 0, 4), new Date(2027, 0, 17));
   const row = s => [...s].map(c => c === 'T' ? 'T' : 'F');

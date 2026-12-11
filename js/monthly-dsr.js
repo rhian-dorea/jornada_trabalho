@@ -1,4 +1,4 @@
-import { weekDates, uses5x2, weekRequirement, cycleRequirement, enforcedPeriods, periodRanges, periodRule, policyFor } from './schedule-policy.js?v=regime-dsr';
+import { weekDates, uses5x2, weekRequirement, cycleRequirement, enforcedPeriods, periodRanges, periodRule, policyFor, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { isDsrDate } from './dsr-date.js?v=20261205-1';
 import { holidayOf } from './holidays.js?v=20261205-1';
 import { dsrDepoisDasFerias } from './ferias.js?v=ferias';
@@ -29,18 +29,20 @@ function countRange(employee, from, to, statusAt, restrictionsAt) {
 }
 
 /**
- * DSR de um período qualquer (mês do calendário ou ciclo de 16 a 15).
+ * DSR de um período qualquer (ciclo da escala: mês do calendário ou, se configurado, de 16 a 15).
  * Bloqueia: 2 DSR por semana (sem ACT/CCT) e metas por período que caibam inteiras no intervalo.
  * O total do período é informativo.
  */
 export function periodDsr(employee, start, end, statusAt, restrictionsAt, { cycleTarget = null } = {}) {
   const p = pol(employee, start);
-  let granted = 0, available = 0;
+  // grantedRegra: DSR nos dias do ciclo em que vale a nova regra (em dezembro/2026, de 16 a 31), comparados ao alvo do ciclo.
+  const desde = inicioDaRegra(start);
+  let granted = 0, available = 0, grantedRegra = 0;
   for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
     const status = statusAt(employee.id, d);
     if (holidayOf(employee, d) || status === 'T' || status === 'H' || status === VAC) continue;
     available++;
-    if (isDsrDate(employee, d, statusAt, restrictionsAt)) granted++;
+    if (isDsrDate(employee, d, statusAt, restrictionsAt)) { granted++; if (d >= desde) grantedRegra++; }
   }
   let required = 0, periodMissing = 0;
   for (const range of periodRanges(start, end, 'enforced', p)) {
@@ -58,9 +60,9 @@ export function periodDsr(employee, start, end, statusAt, restrictionsAt, { cycl
   let label = weeks.length && required ? `2/semana + ${required} (meta)` : weeks.length ? '2/semana' : String(required);
   if (cycleTarget) {
     // Regime compensatório: o mínimo é o alvo do ciclo (ex.: 9). A semana que termina depois do ciclo não entra
-    // inteira, porque suas folgas podem cair no ciclo seguinte (ex.: 16 e 17/01).
+    // inteira, porque suas folgas podem cair no ciclo seguinte (ex.: 02 e 03/01/2027).
     const inside = weeks.filter(week => week.end <= end).reduce((sum, week) => sum + week.missing, 0);
-    missing = Math.max(cycleTarget - granted, periodMissing + inside, 0);
+    missing = Math.max(cycleTarget - grantedRegra, periodMissing + inside, 0);
     required = cycleTarget;
     label = `${cycleTarget} no ciclo`;
   }
@@ -104,7 +106,7 @@ export function validateWeeklyDsrWork(employee, date, isWorking, statusAt = () =
 // Regime compensatório (interno 'ciclo', migrações 024 e 027): o ciclo precisa de ⌈dias × 2 ÷ 7⌉ DSR em quaisquer dias dele.
 export function validateCycleDsrWork(employee, date, isWorking, statusAt = () => '') {
   const cycle = cycleRequirement(date, pol(employee, date));
-  if (!cycle.required) return '';
+  if (!cycle.required || date < cycle.start) return '';
   const same = d => +d === +new Date(date.getFullYear(), date.getMonth(), date.getDate());
   const required = cycleRequired(cycle, employee, statusAt);
   const unavailable = cycle.dates.filter(d => same(d) || holidayOf(employee, d) || isWorking(employee.id, d) || ['H', VAC].includes(statusAt(employee.id, d))).length;
@@ -116,7 +118,7 @@ export function validateCycleDsrWork(employee, date, isWorking, statusAt = () =>
 // Regime compensatório: quando só restam os dias livres exigidos no ciclo, eles viram descanso obrigatório.
 export function cycleRestRestrictions(employee, date, statusAt) {
   const cycle = cycleRequirement(date, pol(employee, date));
-  if (!cycle.required || holidayOf(employee, date) || statusAt(employee.id, date)) return [];
+  if (!cycle.required || date < cycle.start || holidayOf(employee, date) || statusAt(employee.id, date)) return [];
   const required = cycleRequired(cycle, employee, statusAt);
   const free = cycle.dates.filter(d => !holidayOf(employee, d) && !['T', 'H', VAC].includes(statusAt(employee.id, d)));
   return free.length <= required ? [{

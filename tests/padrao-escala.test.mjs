@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizarDias, validarPadrao, descreverPadrao, diasTrabalho, ciclosFuturos, projetarPadrao, prepararPublicacao,
   contarMudancas, itensParaLimpar, validarPeriodoLimpeza, PADRAO_REGRAS, normalizarModeloCiclo, diaEquivalente, validarModeloCiclo,
-  descreverModeloCiclo, modeloDeLancamentos } from '../js/padrao-escala.js?v=regime-dsr';
-import { dateKey, isWork } from '../js/scheduler.js?v=regime-dsr';
-import { setDsrPolicy, DEFAULT_POLICY, cycleFor } from '../js/schedule-policy.js?v=regime-dsr';
+  descreverModeloCiclo, modeloDeLancamentos } from '../js/padrao-escala.js?v=ciclo-mes';
+import { dateKey, isWork } from '../js/scheduler.js?v=ciclo-mes';
+import { setDsrPolicy, DEFAULT_POLICY, cycleFor } from '../js/schedule-policy.js?v=ciclo-mes';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
+// Estes testes usam o ciclo de 16 a 15 (dia_inicio_ciclo = 16, ainda configurável); o mês do calendário, que é o padrão, está em ciclo-mes.test.mjs.
+const P16 = { ...DEFAULT_POLICY, cycleStartDay: 16 };
 
 const d = s => new Date(`${s}T12:00:00`);
 const ana = { id: 'a', name: 'Ana', sexo: 'F' }, bruno = { id: 'b', name: 'Bruno', sexo: 'M' };
@@ -15,7 +17,7 @@ const codeOn = (p, id, key) => p.codes[p.employees.findIndex(e => e.id === id)][
 const fillOn = (p, id, key) => p.fill[p.employees.findIndex(e => e.id === id)][p.days.findIndex(x => x.key === key)];
 
 test('padrão: normaliza, valida (1 a 5 dias) e descreve', () => {
-  setDsrPolicy(DEFAULT_POLICY);
+  setDsrPolicy(P16);
   assert.equal(normalizarDias([1, 1, 1, 1, 1, 0, 0]), '1111100');
   assert.equal(normalizarDias([true, false, true, false, true, false, false]), '1010100');
   assert.equal(normalizarDias('11111'), null);
@@ -30,7 +32,7 @@ test('padrão: normaliza, valida (1 a 5 dias) e descreve', () => {
 });
 
 test('3 ciclos depois do atual (16 a 15)', () => {
-  setDsrPolicy(DEFAULT_POLICY);
+  setDsrPolicy(P16);
   const list = ciclosFuturos(d('2026-12-07')).map(c => [dateKey(c.start), dateKey(c.end)]);
   assert.deepEqual(list, [['2026-12-16', '2027-01-15'], ['2027-01-16', '2027-02-15'], ['2027-02-16', '2027-03-15']]);
   // No próprio dia 16 o ciclo atual já é o novo: preenche os 3 seguintes a ele.
@@ -38,7 +40,7 @@ test('3 ciclos depois do atual (16 a 15)', () => {
 });
 
 test('Seg–Sex: trabalha nos dias marcados, feriado vira feriado e só preenche dias vazios', () => {
-  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  setDsrPolicy(P16); setCompanyHolidays([]);
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   const registro = records({ 'b|2026-12-16': 'F', 'b|2026-12-21': 'F' });
   const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', '1111100']]), start: first.start, end: last.end, registro });
@@ -59,7 +61,7 @@ test('Seg–Sex: trabalha nos dias marcados, feriado vira feriado e só preenche
 });
 
 test('domingo: mulher alterna, homem folga um domingo a cada 4', () => {
-  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  setDsrPolicy(P16); setCompanyHolidays([]);
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   const padroes = new Map([['a', '0011111'], ['b', '0011111']]); // Qua–Dom
   const p = projetarPadrao({ employees: [ana, bruno], padroes, start: first.start, end: last.end });
@@ -73,7 +75,7 @@ test('domingo: mulher alterna, homem folga um domingo a cada 4', () => {
 });
 
 test('feriado no dia de folga: a semana ganha outra folga para manter 2 DSR', () => {
-  setDsrPolicy(DEFAULT_POLICY);
+  setDsrPolicy(P16);
   setCompanyHolidays([{ data: '2027-01-23', nome: 'Feriado de teste' }]); // sábado
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   const p = projetarPadrao({ employees: [bruno], padroes: new Map([['b', '1111100']]), start: first.start, end: last.end });
@@ -88,7 +90,7 @@ test('feriado no dia de folga: a semana ganha outra folga para manter 2 DSR', ()
 });
 
 test('lançamento existente que quebra a regra bloqueia só aquela pessoa', () => {
-  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  setDsrPolicy(P16); setCompanyHolidays([]);
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   // Bruno já tem trabalho lançado no sábado e no domingo: a semana fica sem nenhum DSR.
   const registro = records({ 'b|2027-01-02': 'T', 'b|2027-01-03': 'T' });
@@ -99,14 +101,14 @@ test('lançamento existente que quebra a regra bloqueia só aquela pessoa', () =
 });
 
 test('quem não tem padrão fica de fora', () => {
-  setDsrPolicy(DEFAULT_POLICY);
+  setDsrPolicy(P16);
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   const p = projetarPadrao({ employees: [ana, bruno], padroes: new Map([['a', '1111100']]), start: first.start, end: last.end });
   assert.deepEqual(p.employees.map(e => e.id), ['a']);
 });
 
 test('dias fixos (sobrescrever): troca os lançamentos do período, mantém os de fora e conta as mudanças', () => {
-  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  setDsrPolicy(P16); setCompanyHolidays([]);
   const [first, , last] = ciclosFuturos(d('2026-12-07'));
   // Bruno tinha Seg–Sex lançado na semana de 04 a 10/01 e trabalho em 14 e 15/12 (ciclo atual, fora do período).
   const registro = records({ 'b|2027-01-04': 'T', 'b|2027-01-05': 'T', 'b|2027-01-06': 'T', 'b|2027-01-07': 'T', 'b|2027-01-08': 'T',
@@ -154,7 +156,7 @@ test('migração 023: limite de 5 dias e mesma permissão de lançar escala', ()
 });
 
 test('ciclo inteiro: o modelo tem só os dias do ciclo (16 a 15) e se repete pelo dia equivalente', () => {
-  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  setDsrPolicy(P16); setCompanyHolidays([]);
   const ciclos = ciclosFuturos(d('2026-12-07'), 6);
   assert.equal(ciclos.length, 6);
   assert.deepEqual([dateKey(ciclos[5].start), dateKey(ciclos[5].end)], ['2027-05-16', '2027-06-15']);
@@ -187,7 +189,7 @@ test('ciclo inteiro: o modelo tem só os dias do ciclo (16 a 15) e se repete pel
 });
 
 test('ciclo inteiro: conferência do modelo nos dias gravados (7 seguidos, 6 avisa, 5 por semana na regra semanal)', () => {
-  setDsrPolicy(DEFAULT_POLICY); setCompanyHolidays([]);
+  setDsrPolicy(P16); setCompanyHolidays([]);
   const c = ciclosFuturos(d('2026-12-07'), 1)[0], de = (fn) => ({ dias: Array.from({ length: 31 }, (_, i) => fn(new Date(2026, 11, 16 + i), i) ? '1' : '0').join(''), inicio: '2026-12-16' });
   const segSex = de(x => x.getDay() >= 1 && x.getDay() <= 5);
   assert.deepEqual(validarModeloCiclo(segSex, c.start, c.end), { erros: [], avisos: [] });
@@ -203,7 +205,7 @@ test('ciclo inteiro: conferência do modelo nos dias gravados (7 seguidos, 6 avi
   const v6 = validarModeloCiclo(seis, c.start, c.end);
   assert.match(v6.avisos[0], /6 dias seguidos/);
   assert.match(v6.erros[0], /no máximo 5/);
-  assert.deepEqual(validarModeloCiclo(seis, c.start, c.end, undefined, { ...DEFAULT_POLICY, regime: 'ciclo' }).erros, []);
+  assert.deepEqual(validarModeloCiclo(seis, c.start, c.end, undefined, { ...P16, regime: 'ciclo' }).erros, []);
 });
 
 test('ciclo inteiro: copiar os lançamentos de um ciclo vira o modelo (dia equivalente; trabalho = 1)', () => {

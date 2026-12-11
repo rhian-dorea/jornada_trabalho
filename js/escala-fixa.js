@@ -1,7 +1,7 @@
 // Dias fixos de trabalho (página Escalas): para os funcionários selecionados, grava nos próximos ciclos
 // (1 a 12, à escolha) os dias de trabalho, SOBRESCREVENDO o que já estiver lançado neles. Dois tipos:
 //  - "Mesma semana sempre": os mesmos dias da semana em todas as semanas;
-//  - "Ciclo inteiro": os dias do ciclo (do dia 16 ao dia 15) desenhados na grade ou copiados do que já está
+//  - "Ciclo inteiro": os dias do ciclo (o mês, do dia 1º ao último) desenhados na grade ou copiados do que já está
 //    lançado num ciclo; nos ciclos seguintes cada dia repete o dia equivalente do modelo (mesmo dia da semana,
 //    na mesma altura do ciclo). Os dois tipos têm prioridade sobre
 // o preenchimento da tela Padrão, que só ocupa dias vazios.
@@ -10,11 +10,11 @@
 // sem marcação. Dias passados não são apagados: o histórico é preservado.
 import { DIAS_SEMANA, PADRAO_REGRAS, PADRAO_SUGERIDO, CICLOS_MAX, normalizarDias, validarPadrao, descreverPadrao,
   ciclosFuturos, projetarPadrao, prepararPublicacao, contarMudancas, itensParaLimpar, validarPeriodoLimpeza,
-  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=regime-dsr';
-import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=regime-dsr';
+  validarModeloCiclo, descreverModeloCiclo, modeloDeLancamentos } from './padrao-escala.js?v=ciclo-mes';
+import { journeys, saveScheduleBatch, saveSchedulePattern } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
-import { chunkByEmployee, dateKey } from './scheduler.js?v=regime-dsr';
-import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=regime-dsr';
+import { chunkByEmployee, dateKey } from './scheduler.js?v=ciclo-mes';
+import { getDsrPolicy, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=ciclo-mes';
 import { createEmployeeFilters } from './filtros-funcionarios.js?v=modalidades';
 
 const $ = s => document.querySelector(s);
@@ -50,7 +50,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
   const cycles = (n = count()) => ciclosFuturos(new Date(), n);
   const kind = () => document.querySelector('input[name="fxKind"]:checked')?.value || 'week';
 
-  // Ciclo inteiro: modelo desenhado nos dias do 1º ciclo gravado (do dia 16 ao dia 15). A grade mostra só esses dias.
+  // Ciclo inteiro: modelo desenhado nos dias do 1º ciclo gravado (o mês do calendário). A grade mostra só esses dias.
   let modelo = null;
   // A grade é um calendário: cada linha vai de domingo a sábado e cada data cai na coluna do seu dia.
   const sunday = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
@@ -120,7 +120,7 @@ export function initFixedDays({ state, refresh, toast, explain }) {
     $('#fxDays').hidden = cyc; $('#fxCycleBox').hidden = !cyc;
     $('#fxT').textContent = clear ? 'Limpar escala' : 'Dias fixos de trabalho';
     $('#fxIntro').innerHTML = clear ? 'Escolha os funcionários e o período. Os lançamentos (Trabalho, DSR e Feriado) desses dias são <b>apagados</b> e os dias ficam sem marcação. Dias passados não são apagados.'
-      : cyc ? 'Escolha os funcionários e marque os dias do ciclo, do dia 16 ao dia 15 (ou copie do que já está lançado). O mesmo modelo se repete nos próximos ciclos, <b>substituindo o que já estiver lançado</b>.'
+      : cyc ? 'Escolha os funcionários e marque os dias do ciclo, ' + (getDsrPolicy().cycleStartDay === 1 ? 'do dia 1º ao último dia do mês' : 'do dia ' + getDsrPolicy().cycleStartDay + ' à véspera dele no mês seguinte') + ' (ou copie do que já está lançado). O mesmo modelo se repete nos próximos ciclos, <b>substituindo o que já estiver lançado</b>.'
       : 'Escolha os funcionários e os dias da semana em que trabalham. Os próximos ciclos são gravados com esses dias, <b>substituindo o que já estiver lançado</b>.';
     if (clear) {
       const err = validarPeriodoLimpeza($('#fxFrom').value, $('#fxTo').value, todayKey());
