@@ -6,6 +6,7 @@
 -- planilhas. Não vê o filtro de DSR, não lança escala, não cadastra funcionários e não altera nada.
 --
 -- Passo a passo
+-- 0. Rode antes a migração sql/034_login_diretoria.sql.
 -- 1. Se a conta ainda não existe, crie-a em Authentication → Users → Add user → Create new user
 --    (e-mail + senha; marque "Auto Confirm User").
 -- 2. Troque abaixo o e-mail e o nome da pessoa. Mantenha as aspas simples.
@@ -17,6 +18,12 @@
 -- - Se a conta estava ligada a um gestor, ela deixa de ser o login desse gestor.
 -- - 0 linhas no resultado: o e-mail não existe em Authentication → Users e nada foi gravado.
 begin;
+do $$begin
+  if not exists (select 1 from pg_constraint where conname = 'perfis_perfil_check'
+                 and pg_get_constraintdef(oid) like '%diretoria%') then
+    raise exception 'Rode antes a migração sql/034_login_diretoria.sql (ela cria o perfil diretoria).';
+  end if;
+end $$;
 create temp table alvo on commit drop as
 select u.id, u.email, btrim('Nome da pessoa') as nome
 from auth.users u

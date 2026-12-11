@@ -34,6 +34,8 @@ test('banco (034): perfil diretoria lê como o gerente; rollback, script de logi
   assert.match(rb, /check \(perfil in \('administrador','gestor','visualizacao','funcionario','geral','gerente'\)\)/);
   assert.doesNotMatch(rb.slice(rb.indexOf('alter table')), /'diretoria'/);
   const adm = read('sql/admin/criar_login_diretoria.sql');
+  // Sem a 034, o script para com um aviso claro (antes dava erro de restrição de perfis).
+  assert.match(adm, /Rode antes a migração sql\/034_login_diretoria\.sql \(ela cria o perfil diretoria\)\./);
   assert.match(adm, /ATENÇÃO \(repositório público\)/);
   assert.match(adm, /select id, nome, 'diretoria', true from alvo\r?\non conflict \(id\) do update set perfil = 'diretoria', ativo = true;/);
   assert.match(adm, /lower\(btrim\('pessoa@empresa\.com\.br'\)\)/);
