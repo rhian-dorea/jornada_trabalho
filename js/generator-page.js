@@ -7,7 +7,7 @@ import { deFerias } from './ferias.js?v=ferias';
 import { MODELS, parseOps, buildPeriodDays, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ciclo-mes';
 import { DIAS_SEMANA, MODOS_COBERTURA, SINAL_COBERTURA, PRIORIDADES, CONSECUTIVAS, normalizarCobertura, aplicarDiasUteis,
   conferirCobertura, conferirPreferencias, resumoFolgas, resumirAjustes, lerCoberturas, salvarCobertura, excluirCobertura } from './cobertura.js?v=ciclo-mes';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas } from './modalidades-escala.js?v=ciclo-mes';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas } from './modalidades-escala.js?v=equipe-setor';
 import { getDsrPolicy, cycleFor, generationTarget, cycleDsrTarget, weekendDays, CHANGE_DATE, REGIMES_DSR, policyDoRegime, escolhaDoRegime, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { CICLO_DO_SITE, REGIME_DO_SITE } from './settings.js?v=regra-semanal';
@@ -512,7 +512,7 @@ export function initGenerator(ctx) {
       grPeopleLabel: 'Equipes',
       grGridHint: 'Clique num dia para alternar <b>T</b> (trabalho) e <b>D</b> (DSR) da equipe inteira. A linha "Pessoas trabalhando" soma os funcionários das equipes que trabalham em cada dia e fica em destaque quando não chega ao mínimo do passo 4.',
       gpStep3Title: 'Quem é de cada equipe',
-      grAutoHint: 'Automática: os funcionários são divididos entre as equipes na ordem (o 1º na Equipe 1, o 2º na Equipe 2...). Escolha abaixo a equipe de cada um.' }
+      grAutoHint: 'Automática: todos do mesmo setor/equipe do cadastro ficam na mesma equipe e folgam juntos (setores em ordem alfabética: o 1º na Equipe 1, o 2º na Equipe 2...). Para dividir um setor entre equipes, escolha abaixo a equipe de cada um.' }
   };
   function textosDoModo() {
     const t = TEXTOS_GRUPO[GP.porEquipe ? 'equipe' : 'linha'];
@@ -587,8 +587,9 @@ export function initGenerator(ctx) {
     $('#grPoolInfo').textContent = team.length
       ? `${team.length} funcionário(s) neste grupo (filtros acima). Só eles entram na geração e na publicação; os outros não são alterados.`
       : 'Escolha os funcionários do grupo nos filtros acima.';
+    const auto = linhasAutomaticas(p, team, { porEquipe: eq });
     $('#grPick').innerHTML = team.map((e, k) => {
-      const linhaAuto = k % p.pessoas, escolhida = GP.linhas[e.id];
+      const linhaAuto = auto[k], escolhida = GP.linhas[e.id];
       const domingos = (e.sexo ?? e.sex) === 'F' && a.domingos[atrib[k].linha];
       const desl = eq ? '' : deslocTexto(atrib[k].desloc);
       return `<div><label for="grPick${k}">${esc(e.nome)}${e.sexo ? ' (' + esc(e.sexo) + ')' : ''}${domingos ? ` <span class="hours-tag" title="${eq ? 'Esta equipe' : 'Esta linha'} trabalha 2 domingos seguidos: para ela, um deles vira DSR (CLT art. 386).">domingos seguidos</span>` : ''}</label>`

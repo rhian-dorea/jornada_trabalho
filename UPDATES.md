@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-11 — Padrão de grupo "Por equipe": o setor inteiro folga junto
+
+- No Gerar escala → Padrão de grupo → **Por equipe**, a divisão automática alternava os funcionários entre as equipes do desenho (o 1º na Equipe 1, o 2º na Equipe 2...). Quem filtrava um setor e escolhia "Por equipe" ficava com metade do setor numa folga e metade na outra.
+- Agora a divisão automática segue o **setor/equipe do cadastro**: todos do mesmo setor ficam na mesma equipe do desenho e folgam nos mesmos dias. Com vários setores, eles vão para as equipes em ordem alfabética (o 1º setor na Equipe 1, o 2º na Equipe 2...).
+- Para dividir um setor entre equipes, escolha a equipe de cada funcionário no passo 3, como antes. Se o desenho tiver mais equipes que setores, as que sobram ficam sem ninguém e a tela avisa.
+- A equipe pode ficar diferente num dia só quando uma regra obrigatória pede (por exemplo, um lançamento já publicado no ciclo anterior).
+
 ## 2026-12-11 — Aviso de regras quebradas embaixo da escala
 
 - O aviso "Regras quebradas em …" saiu do topo da página de escalas e aparece logo depois da escala (Tabela, Mensal e Semanal), em cima da tabela "Regras quebradas". O link do aviso leva aos detalhes na tabela.
