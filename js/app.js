@@ -427,12 +427,13 @@ function render(){
   }
   for(const [id,value] of [['tM','m'],['tT','t'],['tW','w']]){$('#'+id).className=mode===value?'on':'';$('#'+id).setAttribute('aria-pressed',String(mode===value))}
   $('.lg').hidden=mode==='t';
-  // Aviso no topo: quem está quebrando regra no mês exibido; os detalhes ficam na tabela embaixo da escala.
+  // Aviso logo embaixo da escala (Tabela, Mensal e Semanal): quem está quebrando regra no ciclo exibido; os detalhes
+  // ficam na tabela "Regras quebradas", logo abaixo dele.
   const rb=renderRuleBreaks(),nomes=[...new Map(rb.rows.map(x=>[x.e.id,x.e.name])).values()];
   $('#alerts').innerHTML=rb.rows.length?'<div class="d"><strong>Regras quebradas em '+esc(rb.period)+'</strong> · '
     +[rb.comErro.size?rb.comErro.size+' funcionário(s) com erro':'',rb.comAviso.size?rb.comAviso.size+' só com aviso':''].filter(Boolean).join(' · ')
     +': '+nomes.slice(0,5).map(n=>'<b>'+esc(n)+'</b>').join(', ')+(nomes.length>5?' e +'+(nomes.length-5)+' outro(s)':'')
-    +' · <a href="#ruleBreaks">ver a tabela embaixo da escala</a></div>':'';
+    +' · <a href="#ruleBreaks">ver os detalhes na tabela abaixo</a></div>':'';
 }
 // Tabela "Regras quebradas" (embaixo da escala): uma linha por funcionário e regra no ciclo exibido (o mês), com os
 // funcionários dos filtros. Confere 7 dias seguidos, mulher em 2 domingos seguidos, 1 DSR em domingo no mês, 2 DSR

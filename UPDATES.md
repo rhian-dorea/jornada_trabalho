@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-11 — Aviso de regras quebradas embaixo da escala
+
+- O aviso "Regras quebradas em …" saiu do topo da página de escalas e aparece logo depois da escala (Tabela, Mensal e Semanal), em cima da tabela "Regras quebradas". O link do aviso leva aos detalhes na tabela.
+
 ## 2026-12-11 — Escala mais rápida para abrir (migração 029)
 
 - A página de escalas às vezes não abria, com "Não foi possível carregar a escala" e "canceling statement due to statement timeout". O banco cancelava a leitura dos lançamentos porque conferia a permissão em cada lançamento, uma a uma.

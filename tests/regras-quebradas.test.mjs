@@ -104,10 +104,12 @@ test('regime compensatório: DSR do ciclo abaixo do mínimo (31 × 2 ÷ 7 → 9)
   assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDate() === 31 ? 'F' : fimDeSemana(d))).some(x => /DSR no ciclo/.test(x.regra)));
 }));
 
-test('página de escalas: tabela "Regras quebradas" embaixo da escala e aviso no topo', () => {
+test('página de escalas: aviso e tabela "Regras quebradas" embaixo da escala', () => {
   const html = read('index.html'), app = read('js/app.js'), css = read('css/style.css');
-  // A tabela fica entre a escala (#view) e a análise individual (#monthSummary).
-  assert.match(html, /<div id="view"><\/div>\s*<section id="ruleBreaks" class="month-summary rule-breaks"[^>]*><\/section>\s*<section id="monthSummary"/);
+  // Logo depois da escala (#view): o aviso (#alerts), a tabela e a análise individual (#monthSummary); nada no topo.
+  assert.match(html, /<div id="view"><\/div>\s*<section class="alerts" id="alerts"[^>]*><\/section>\s*<section id="ruleBreaks" class="month-summary rule-breaks"[^>]*><\/section>\s*<section id="monthSummary"/);
+  assert.ok(html.indexOf('id="alerts"') > html.indexOf('id="view"'), 'aviso embaixo da escala');
+  assert.match(css, /\.schedule-panel \.alerts:not\(:empty\) \+ \.rule-breaks \{ margin-top: 10px; \}/);
   assert.match(html, /app\.js\?v=[\w-]+/);
   assert.match(html, /style\.css\?v=[\w-]+/);
   assert.match(app, /import \{ regrasQuebradas \} from '\.\/regras-quebradas\.js\?v=regras-quebradas';/);
@@ -116,8 +118,8 @@ test('página de escalas: tabela "Regras quebradas" embaixo da escala e aviso no
   assert.match(app, /<th scope="col">Funcionário<\/th><th scope="col">Situação<\/th><th scope="col">Regra quebrada<\/th><th scope="col">Datas<\/th><th scope="col">Como corrigir<\/th>/);
   // Clicar na data abre o dia do funcionário.
   assert.match(app, /\$\('#ruleBreaks'\)\.addEventListener\('click',ev=>\{const b=ev\.target\.closest\('\[data-rb-d\]'\);if\(b\)openDay\(b\.dataset\.rbD,b\.dataset\.rbE\)\}\);/);
-  // Aviso no topo da escala aponta para a tabela.
+  // O aviso aponta para a tabela logo abaixo dele.
   assert.match(app, /<strong>Regras quebradas em '\+esc\(rb\.period\)\+'<\/strong>/);
-  assert.match(app, /<a href="#ruleBreaks">ver a tabela embaixo da escala<\/a>/);
+  assert.match(app, /<a href="#ruleBreaks">ver os detalhes na tabela abaixo<\/a>/);
   assert.match(css, /\.rb-tag\.rb-erro \{ background: var\(--dgb\); color: var\(--dg\); \}/);
 });
