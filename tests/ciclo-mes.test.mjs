@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setDsrPolicy, getDsrPolicy, cycleFor, cycleStartingIn, generationTarget, activeCycleTarget, cycleRequirement, policyDoRegime,
-  inicioDaRegra } from '../js/schedule-policy.js?v=ciclo-mes';
+  inicioDaRegra } from '../js/schedule-policy.js?v=ciclo-14';
 import { buildPeriodDays, ciclosDaGrade, validateSchedule } from '../js/scheduler.js?v=ciclo-mes';
 import { validateCycleDsrWork, periodDsr } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { gerarAutomatica } from '../js/modalidades-escala.js?v=ciclo-mes';
@@ -38,10 +38,11 @@ test('ciclo padrão: do dia 16 ao dia 15; com dia_inicio_ciclo = 1, o mês do ca
   assert.deepEqual(c(date(2027, 2, 15)), ['2027-02-01', '2027-02-28']);
   assert.deepEqual(c(date(2028, 2, 29)), ['2028-02-01', '2028-02-29']);
   assert.deepEqual([k(cycleStartingIn(date(2027, 3, 31)).start), k(cycleStartingIn(date(2027, 3, 31)).end)], ['2027-03-01', '2027-03-31']);
-  // Ciclo de 16 a 15 (o do site): o primeiro da nova escala vai do domingo 13/12 a 15/01; o anterior, de 16/11 a 12/12.
-  assert.deepEqual([k(cycleFor(date(2026, 12, 20), 16).start), k(cycleFor(date(2026, 12, 20), 16).end)], ['2026-12-13', '2027-01-15']);
-  assert.deepEqual([k(cycleFor(date(2026, 12, 12), 16).start), k(cycleFor(date(2026, 12, 12), 16).end)], ['2026-11-16', '2026-12-12']);
-  // As regras novas continuam contando da segunda 14/12 (o domingo 13/12 fecha a semana de 07 a 13/12, da regra antiga).
+  // Ciclo de 16 a 15 (o do site): o primeiro da nova escala vai da segunda 14/12 a 15/01; o anterior, de 16/11 a 13/12.
+  assert.deepEqual([k(cycleFor(date(2026, 12, 20), 16).start), k(cycleFor(date(2026, 12, 20), 16).end)], ['2026-12-14', '2027-01-15']);
+  assert.deepEqual([k(cycleFor(date(2026, 12, 13), 16).start), k(cycleFor(date(2026, 12, 13), 16).end)], ['2026-11-16', '2026-12-13']);
+  assert.deepEqual([k(cycleFor(date(2026, 12, 14), 16).start), k(cycleFor(date(2026, 12, 14), 16).end)], ['2026-12-14', '2027-01-15']);
+  // As regras novas contam da segunda 14/12, o mesmo dia em que o ciclo começa.
   assert.equal(+inicioDaRegra(cycleFor(date(2026, 12, 20), 16).start), +date(2026, 12, 14));
 });
 

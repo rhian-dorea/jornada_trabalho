@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-mes';
+import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-14';
 import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=ciclo-mes';
 import { normalizarCobertura, aplicarDiasUteis, coberturaPorDia, verificarViabilidade, conferirCobertura, conferirPreferencias,
   resumoFolgas, lerCoberturas, salvarCobertura, excluirCobertura } from '../js/cobertura.js?v=ciclo-mes';

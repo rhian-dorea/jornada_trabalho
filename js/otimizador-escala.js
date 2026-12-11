@@ -9,8 +9,8 @@
 // Não mexe em dias fixados (ajustes manuais, férias, lançamentos mantidos), feriados, dias sem operação (que são
 // sempre folga), dias antes de "Publicar a partir de" nem dias anteriores a 14/12/2026. Função pura.
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { isWork, parseOps, seed as historico, shuffled, ciclosDaGrade, faltaDomingoDsr } from './scheduler.js?v=maximo-2';
-import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
+import { isWork, parseOps, seed as historico, shuffled, ciclosDaGrade, faltaDomingoDsr } from './scheduler.js?v=ciclo-14';
+import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-14';
 
 export const PESOS = Object.freeze({
   regra: 1e6, proibida: 1e4, cobertura: 1000, domingos: 800, desenho: 300, semanaSeis: 250, seisSeguidos: 40,

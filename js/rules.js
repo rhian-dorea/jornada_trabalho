@@ -1,4 +1,4 @@
-import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
+import { CHANGE_DATE, getDsrPolicy } from './schedule-policy.js?v=ciclo-14';
 
 const next = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 const label = date => `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}/${String(date.getFullYear()).slice(-2)}`;

@@ -1,21 +1,21 @@
-import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=maximo-2';
+import { analyzeEmployeePeriod } from './employee-month-analysis.js?v=ciclo-14';
 import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
-import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-mes';
-import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=regra-semanal';
+import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-14';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=ciclo-14';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
-import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateWeeklyDsrMax, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=maximo-2';
-import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
+import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateWeeklyDsrMax, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-14';
+import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-14';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=maximo-2';
+import { initGenerator } from './generator-page.js?v=ciclo-14';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
-import { initPatternPage } from './padrao-page.js?v=maximo-2';
-import { initFixedDays, canFixDays } from './escala-fixa.js?v=maximo-2';
-import { regrasQuebradas } from './regras-quebradas.js?v=maximo-2';
-import { aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=visao-mensal';
+import { initPatternPage } from './padrao-page.js?v=ciclo-14';
+import { initFixedDays, canFixDays } from './escala-fixa.js?v=ciclo-14';
+import { regrasQuebradas } from './regras-quebradas.js?v=ciclo-14';
+import { aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=ciclo-14';
 
 // Clickjacking: o site não pode ser aberto dentro de outra página (o GitHub Pages não permite o cabeçalho
 // frame-ancestors, e a CSP em <meta> não vale para isso). Dentro de um frame, esconde tudo e não inicia.
@@ -124,7 +124,9 @@ let roleFilter=new Set(),cityFilter=new Set();
 const byScope=()=>byManager().filter(e=>(!roleFilter.size||roleFilter.has(e.role||''))&&(!cityFilter.size||cityFilter.has(e.municipio||'')));
 // Filtro por funcionário (todos os perfis): seleção na lista e/ou nome digitado; vale só para a página de escalas.
 let nameFilter=new Set(),nameQuery='';
-// Filtro de DSR (todos os perfis): 'pending' = falta ajustar o DSR do ciclo exibido; 'ok' = DSR em dia.
+// Filtro de DSR (todos os perfis): 'pending' = falta ajustar o DSR do ciclo exibido; 'ok' = DSR em dia;
+// 'week-ne' / 'week-lt' / 'week-gt' = alguma semana (segunda a domingo) do ciclo exibido com DSR diferente de 2,
+// menos de 2 ou mais de 2.
 let dsrFilter='all';
 const filteredEmps=()=>{
   let list=byScope();
@@ -134,8 +136,18 @@ const filteredEmps=()=>{
 };
 const viewEmps=()=>{
   const list=filteredEmps();
-  return dsrFilter==='all'?list:list.filter(e=>dsrMissing(e)===(dsrFilter==='pending'));
+  if(dsrFilter==='all')return list;
+  if(WEEK_FILTERS[dsrFilter])return list.filter(e=>weekDsr(e).some(w=>WEEK_FILTERS[dsrFilter](w.n)));
+  return list.filter(e=>dsrMissing(e)===(dsrFilter==='pending'));
 };
+// DSR lançados (D) em cada semana de segunda a domingo da regra 5×2 no ciclo exibido. A regra é 2 por semana: nem
+// mais nem menos. Feriado e férias não contam como DSR; a semana com férias fica de fora. A semana que cruza o início
+// ou o fim do ciclo é contada inteira (os dados carregados vão de segunda a domingo).
+const WEEK_FILTERS={'week-ne':n=>n!==2,'week-lt':n=>n<2,'week-gt':n=>n>2};
+const weekDsr=e=>cycleAnalysis(e,extractCycle()).dsr.weeks.filter(w=>!w.vacation).map(w=>{
+  let n=0;for(let d=w.start;+d<=+w.end;d=add(d,1))if(st(e.id,d)==='F')n++;
+  return {start:w.start,end:w.end,n};
+});
 // Mínimo de DSR do ciclo da pessoa: com férias no ciclo, a contagem recomeça na volta
 // (⌈(dias da volta até o fim do ciclo) × 2 ÷ 7⌉).
 function cycleTargetFor(e,cycle){
@@ -257,6 +269,8 @@ function renderDsrFilter(){
   select.options[0].textContent='DSR: todos ('+base.length+')';
   select.options[1].textContent='Falta ajustar o DSR ('+pending+')';
   select.options[2].textContent='DSR em dia ('+(base.length-pending)+')';
+  for(const [i,kind] of [[3,'week-ne'],[4,'week-lt'],[5,'week-gt']])
+    select.options[i].textContent=select.options[i].dataset.label+' ('+base.filter(e=>weekDsr(e).some(w=>WEEK_FILTERS[kind](w.n))).length+')';
   select.value=dsrFilter;select.classList.toggle('on',dsrFilter!=='all');
   select.title='Situação do DSR em '+cycleName(cycle)+' ('+fd(cycle.start)+' a '+fd(cycle.end)+')';
 }
@@ -289,7 +303,7 @@ function filterInfo(){
   if(cityFilter.size)parts.push('Cidades: '+[...cityFilter].map(v=>v||'Sem município').join(', '));
   if(nameFilter.size){const names=[...nameFilter].map(id=>S.byId?.get(id)?.name).filter(Boolean);parts.push('Funcionários: '+(names.length>5?names.slice(0,5).join(', ')+' e mais '+(names.length-5):names.join(', ')))}
   const typed=$('#empFilterText').value.trim();if(typed)parts.push('Busca: "'+typed+'"');
-  if(dsrFilter!=='all')parts.push(dsrFilter==='pending'?'DSR: falta ajustar':'DSR: em dia');
+  if(dsrFilter!=='all')parts.push({pending:'DSR: falta ajustar',ok:'DSR: em dia','week-ne':'DSR: semana sem 2','week-lt':'DSR: semana com menos de 2','week-gt':'DSR: semana com mais de 2'}[dsrFilter]);
   return 'Filtros: '+(parts.join(' · ')||'nenhum (todos os funcionários visíveis para o seu login)');
 }
 const extractStamp=()=>'Extraído em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' · '+$('#user').textContent;
@@ -391,12 +405,15 @@ function render(){
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
     h+='<th scope="col" class="dsr-col" title="DSR no '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+(cycleTarget?' / meta do ciclo':'')+'">DSR '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+'</th></tr></thead><tbody>';
     if(!tEmps.length)h+='<tr><td class="empty" colspan="'+(days.length+4)+'">Nenhum funcionário neste ciclo.</td></tr>';
+    // Com o filtro de semana, os dias da semana fora da regra (DSR diferente de 2) ficam destacados.
+    const weekCheck=WEEK_FILTERS[dsrFilter];
     tEmps.forEach(e=>{
-      const an=cycleAnalysis(e,cycle);
+      const an=cycleAnalysis(e,cycle),offWeeks=weekCheck?weekDsr(e).filter(w=>weekCheck(w.n)):[];
+      const offWeek=d=>offWeeks.find(w=>d>=w.start&&d<=w.end);
       const rowCss=[e.ativo?'':'inactive',an.dsr.missing?'dsr-pending':''].filter(Boolean).join(' ');
       h+='<tr'+(rowCss?' class="'+rowCss+'"':'')+'><th scope="row" class="nm employee-row-header" title="'+esc([e.name,e.role,e.equipe,e.ativo?'':'Desativado',an.dsr.missing?'Falta ajustar o DSR do ciclo':''].filter(Boolean).join(' · '))+'">'+esc(e.name)+'</th><td class="sx-col">'+esc(e.sex||'')+'</td>'+journeyCell(e,days);
-      days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'';
-        h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
+      days.forEach(d=>{const o=info(e,d),code=SHEET_CODE[o.c.split(' ')[0]]??'',off=offWeek(d);
+        h+='<td class="c '+o.c+colCss(d)+(holidayOf(e,d)?' holiday-col':'')+(o.detail?' has-note':'')+(off?' wk-off':'')+'" data-e="'+e.id+'" data-d="'+key(d)+'" tabindex="0" role="button" title="'+esc(fd(d)+' · '+o.t+(o.detail?' · '+o.detail:'')+(off?' · semana de '+fd(off.start).slice(0,5)+' a '+fd(off.end).slice(0,5)+' com '+off.n+' DSR (a regra é 2)':''))+'" aria-label="'+esc(e.name)+' em '+key(d)+': '+esc(o.t)+(o.detail?' · '+esc(o.detail):'')+'">'+code+'</td>'});
       h+='<td class="dsr-col'+(an.dsr.missing?' pending':'')+'" title="'+esc(an.dsr.granted+' DSR no ciclo · mínimo: '+an.dsr.label+(an.dsr.missing?' · faltam '+an.dsr.missing:''))+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
@@ -483,6 +500,9 @@ function explain(error){
   if(!error)return 'Erro desconhecido.';
   if(error.code==='40001')return 'Conflito de edição. Os dados foram atualizados; revise e tente novamente.';
   if(error.code==='42501')return 'Acesso negado ou sessão expirada. Verifique suas permissões.';
+  // Conta do regime compensatório (dias × 2 ÷ 7) vinda do banco: a migração 030, que deixa só 2 folgas por semana,
+  // ainda não foi aplicada no Supabase.
+  if(error.code==='23514'&&/regime compensatório/.test(error.message||''))return error.message+' Essa conta não vale mais (a regra é 2 folgas por semana), mas o banco ainda a usa: aplique sql/030_so_2_folgas_por_semana.sql no Supabase (SQL Editor) e tente de novo.';
   if(error.code==='23514')return error.message;
   // 57014: o banco cancelou a consulta por tempo ("canceling statement due to statement timeout").
   if(error.code==='57014'||/statement timeout/i.test(error.message||''))return 'O banco demorou demais para responder e cancelou a leitura. Clique em Atualizar. Se continuar, aplique sql/029_leitura_rapida_jornadas.sql no Supabase.';

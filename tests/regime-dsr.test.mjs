@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setDsrPolicy, getDsrPolicy, activeCycleTarget, generationTarget, weekendDays, cycleFor, REGIMES_DSR, escolhaDoRegime, policyDoRegime,
-  setRegimesFuncionarios, regimeGravado, policyFor } from '../js/schedule-policy.js?v=ciclo-mes';
+  setRegimesFuncionarios, regimeGravado, policyFor } from '../js/schedule-policy.js?v=ciclo-14';
 import { validateWeeklyDsrWork, validateCycleDsrWork, weeklyRestRestrictions, periodDsr } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { validateSchedule } from '../js/scheduler.js?v=ciclo-mes';
 import { gerarAutomatica, gerarPorGrupo } from '../js/modalidades-escala.js?v=ciclo-mes';

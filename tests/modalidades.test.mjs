@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-mes';
+import { setDsrPolicy, activeCycleTarget } from '../js/schedule-policy.js?v=ciclo-14';
 import { buildPeriodDays, generateSchedule, validateSchedule, isWork, faltaDomingoDsr, ciclosDaGrade } from '../js/scheduler.js?v=ciclo-mes';
 import { conferirCobertura, verificarViabilidade } from '../js/cobertura.js?v=ciclo-mes';
 import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas, desviosDoDesenho } from '../js/modalidades-escala.js?v=ciclo-mes';

@@ -4,14 +4,14 @@
 // (ciclo, "Publicar a partir de" e "Feriado = folga geral") e as regras obrigatórias. Também importa a planilha de ativos.
 import { journeys, saveScheduleBatch, importEmployees, mySectors, setDsrRegime } from './data.js?v=ciclo-mes';
 import { deFerias } from './ferias.js?v=ferias';
-import { MODELS, parseOps, buildPeriodDays, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=maximo-2';
+import { MODELS, parseOps, buildPeriodDays, validateSchedule, toJourneyItems, chunkByEmployee, compareSchedules, isWork, dateKey } from './scheduler.js?v=ciclo-14';
 import { DIAS_SEMANA, MODOS_COBERTURA, SINAL_COBERTURA, PRIORIDADES, CONSECUTIVAS, normalizarCobertura, aplicarDiasUteis,
-  conferirCobertura, conferirPreferencias, resumoFolgas, resumirAjustes, lerCoberturas, salvarCobertura, excluirCobertura } from './cobertura.js?v=maximo-2';
-import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas } from './modalidades-escala.js?v=maximo-2';
-import { getDsrPolicy, cycleFor, generationTarget, cycleDsrTarget, weekendDays, CHANGE_DATE, REGIMES_DSR, policyDoRegime, escolhaDoRegime, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
+  conferirCobertura, conferirPreferencias, resumoFolgas, resumirAjustes, lerCoberturas, salvarCobertura, excluirCobertura } from './cobertura.js?v=ciclo-14';
+import { gerarAutomatica, gerarPorGrupo, atribuirLinhas, linhasAutomaticas } from './modalidades-escala.js?v=ciclo-14';
+import { getDsrPolicy, cycleFor, generationTarget, cycleDsrTarget, weekendDays, CHANGE_DATE, REGIMES_DSR, policyDoRegime, escolhaDoRegime, inicioDaRegra } from './schedule-policy.js?v=ciclo-14';
 import { holidayFor } from './holidays.js?v=20261205-1';
-import { CICLO_DO_SITE, REGIME_DO_SITE } from './settings.js?v=regra-semanal';
-import { escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=visao-mensal';
+import { CICLO_DO_SITE, REGIME_DO_SITE } from './settings.js?v=ciclo-14';
+import { escolherVisao, aoMudarVisao, opcoesVisao, visaoAtual } from './visao-ciclo.js?v=ciclo-14';
 import { loadSheetJS, scheduleRows, downloadWorkbook } from './xlsx-export.js?v=ferias';
 import { parseSheets, workbookSheets, pendingSex, importPayload } from './roster-import.js?v=20261205-1';
 import { createMultiFilters, filtrarFuncionarios, SEM } from './filtros-funcionarios.js?v=modalidades';
@@ -35,13 +35,13 @@ export function initGenerator(ctx) {
   const G = { rec: {}, roster: null, busy: false };
 
   // ───── Período (comum) ─────
-  // Ciclos da escala (dia 16 ao dia 15). O primeiro da nova escala vai de 13/12/2026 a 15/01/2027: a nova regra vale de 14/12 em diante.
+  // Ciclos da escala (dia 16 ao dia 15). O primeiro da nova escala vai de 14/12/2026 a 15/01/2027, quando a nova regra começa.
   const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   function fillCycles() {
     const select = $('#gCycle'), current = select.value, today = new Date(), startDay = getDsrPolicy().cycleStartDay;
     const first = cycleFor(today < CHANGE_DATE ? today : CHANGE_DATE, startDay).start, options = [];
-    // Um ciclo depois do outro (o primeiro da nova escala vai de 13/12/2026 a 15/01/2027).
+    // Um ciclo depois do outro (o primeiro da nova escala vai de 14/12/2026 a 15/01/2027).
     for (let i = 0, d = first; i < 14; i++) {
       const { start, end } = cycleFor(d, startDay);
       d = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);

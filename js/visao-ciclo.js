@@ -1,7 +1,7 @@
-import { getDsrPolicy, setDsrPolicy } from './schedule-policy.js?v=ciclo-mes';
+import { getDsrPolicy, setDsrPolicy } from './schedule-policy.js?v=ciclo-14';
 
 // Visão do período, escolhida em Escalas e em Gerar escala (a mesma escolha vale nas duas páginas e fica gravada no
-// navegador): o ciclo da escala, do dia 16 ao dia 15 do mês seguinte (o primeiro vai de 13/12/2026 a 15/01/2027),
+// navegador): o ciclo da escala, do dia 16 ao dia 15 do mês seguinte (o primeiro vai de 14/12/2026 a 15/01/2027),
 // ou o mês do calendário, do dia 1º ao último dia. A visão muda só o período mostrado e gerado: a regra continua
 // 2 folgas em cada semana de segunda a domingo, contadas a partir de 14/12/2026.
 export const VISOES_CICLO = Object.freeze({

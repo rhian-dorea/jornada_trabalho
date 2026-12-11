@@ -5,7 +5,7 @@
 // não tem mínimo de 2 DSR e, no ciclo, a contagem de DSR recomeça na volta das férias.
 import { holidayFor } from './holidays.js?v=20261205-1';
 import { dsrDepoisDasFerias } from './ferias.js?v=ferias';
-import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=ciclo-mes';
+import { CHANGE_DATE, dsrPeriods, periodRanges, getDsrPolicy, weeklyHourLimit, cycleFor, cycleDsrTarget } from './schedule-policy.js?v=ciclo-14';
 
 export const MODELS = Object.freeze([
   { value: '1111100', label: 'Seg–Sex (folga sáb + dom)' },

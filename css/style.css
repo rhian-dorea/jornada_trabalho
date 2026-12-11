@@ -875,6 +875,8 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 /* Semanas alternadas: a semana "b" ganha um véu de cor (mantém fim de semana, feriado, T e D visíveis) e cada
    segunda-feira tem uma linha à esquerda. */
 .cycle-sheet th.day-col.wk-b, .cycle-sheet td.c.wk-b { background-image: linear-gradient(var(--wk-tint), var(--wk-tint)); }
+/* Filtro "semana sem 2 DSR": dias da semana fora da regra com contorno vermelho. */
+.cycle-sheet td.c.wk-off { box-shadow: inset 0 0 0 2px var(--dg); }
 .cycle-sheet th.day-col.wk-start, .cycle-sheet td.c.wk-start { border-left: 2px solid var(--wk-line); }
 .cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a, #14408c); }
 .cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a, #14408c); }

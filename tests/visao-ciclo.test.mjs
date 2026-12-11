@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { VISOES_CICLO, visaoAtual, diaDaVisao, aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao } from '../js/visao-ciclo.js?v=visao-mensal';
-import { getDsrPolicy, setDsrPolicy, cycleFor, cycleStartingIn, generationTarget, DEFAULT_POLICY } from '../js/schedule-policy.js?v=ciclo-mes';
+import { VISOES_CICLO, visaoAtual, diaDaVisao, aplicarVisao, escolherVisao, aoMudarVisao, opcoesVisao } from '../js/visao-ciclo.js?v=ciclo-14';
+import { getDsrPolicy, setDsrPolicy, cycleFor, cycleStartingIn, generationTarget, DEFAULT_POLICY } from '../js/schedule-policy.js?v=ciclo-14';
 import { scheduleConfigFrom } from '../js/settings.js?v=regra-semanal';
 import { gerarAutomatica, gerarPorGrupo } from '../js/modalidades-escala.js?v=ciclo-mes';
 import { validateSchedule, isWork } from '../js/scheduler.js?v=ciclo-mes';
@@ -16,10 +16,10 @@ const faixa = c => `${dm(c.start)} a ${dm(c.end)}`;
 test('visão do período: ciclo (16 a 15, o padrão) ou mês do calendário; a regra não muda', () => {
   assert.equal(VISOES_CICLO.ciclo.dia, 16);
   assert.equal(VISOES_CICLO.mes.dia, 1);
-  // Sem escolha gravada: ciclo de 16 a 15, com o primeiro de 13/12/2026 a 15/01/2027.
+  // Sem escolha gravada: ciclo de 16 a 15, com o primeiro de 14/12/2026 a 15/01/2027.
   assert.equal(visaoAtual(), 'ciclo');
   assert.equal(getDsrPolicy().cycleStartDay, 16);
-  assert.equal(faixa(cycleStartingIn(new Date(2026, 11, 1))), '13/12/2026 a 15/01/2027');
+  assert.equal(faixa(cycleStartingIn(new Date(2026, 11, 1))), '14/12/2026 a 15/01/2027');
   assert.match(opcoesVisao(), /<option value="ciclo" selected>Ciclo \(dia 16 ao dia 15\)<\/option><option value="mes">Mês \(dia 1 ao último dia\)<\/option>/);
 
   const avisos = [], parar = aoMudarVisao(v => avisos.push(v));
@@ -55,8 +55,10 @@ test('tela: a opção de visão aparece em Escalas e em Gerar escala, com a mesm
   assert.match(html, /<button id="td">Hoje<\/button><label class="visao-ciclo"><span>Visão<\/span><select id="visaoCiclo"/);
   assert.match(html, /<label for="gVisao">Visão<\/label><select id="gVisao"/);
   // Mesmo módulo (mesma versão) nas duas páginas: a escolha é uma só.
-  assert.match(app, /from '\.\/visao-ciclo\.js\?v=visao-mensal'/);
-  assert.match(page, /from '\.\/visao-ciclo\.js\?v=visao-mensal'/);
+  // Módulo com estado (a visão escolhida): o mesmo endereço nas duas páginas.
+  const tag = src => src.match(/from '\.\/visao-ciclo\.js(\?v=[\w-]+)'/)?.[1];
+  assert.ok(tag(app));
+  assert.equal(tag(page), tag(app));
   // Escalas: a política do banco recebe a visão; ao trocar, recarrega o período.
   assert.match(app, /setDsrPolicy\(aplicarVisao\(schedule\.policy\)\)/);
   assert.match(app, /\$\('#visaoCiclo'\)\.onchange=ev=>escolherVisao\(ev\.target\.value\);/);

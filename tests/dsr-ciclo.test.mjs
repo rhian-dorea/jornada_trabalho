@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRequirement, weekRequirement } from '../js/schedule-policy.js?v=ciclo-mes';
+import { setDsrPolicy, getDsrPolicy, normalizePolicy, activeCycleTarget, cycleRequirement, weekRequirement } from '../js/schedule-policy.js?v=ciclo-14';
 import { setCompanyHolidays } from '../js/holidays.js?v=20261205-1';
 import { validateCycleDsrWork, validateWeeklyDsrWork, cycleRestRestrictions } from '../js/monthly-dsr.js?v=ciclo-mes';
 import { buildPeriodDays, buildSchedule, fitCycleTarget, validateSchedule, isWork } from '../js/scheduler.js?v=ciclo-mes';

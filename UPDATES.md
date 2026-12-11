@@ -1,5 +1,16 @@
 # Atualizações
 
+## 2026-12-11 — Primeiro ciclo de 14/12 a 15/01 e filtro de semanas sem 2 folgas
+
+- **Primeiro ciclo:** vai da segunda **14/12/2026** a 15/01/2027, e não mais do domingo 13/12. O ciclo anterior vai de 16/11 a 13/12/2026, e os seguintes continuam do dia 16 ao dia 15. Valem para a Tabela, as Regras quebradas, o Gerar escala, o Padrão, os Dias fixos e as extrações.
+- **Filtro de folgas por semana (página de escalas):** o seletor de DSR ganhou três opções:
+  - "Semana sem 2 DSR (menos ou mais)";
+  - "Semana com menos de 2 DSR";
+  - "Semana com mais de 2 DSR".
+- O filtro mostra quem tem, no ciclo exibido, alguma semana de segunda a domingo nessa situação. Cada opção mostra quantas pessoas se encaixam.
+- Na Tabela, os dias da semana fora da regra ficam com contorno vermelho. Ao passar o mouse aparece, por exemplo, "semana de 14/12 a 20/12 com 3 DSR (a regra é 2)".
+- Só contam as folgas lançadas (D). Feriado e férias não contam, e a semana com férias fica de fora.
+
 ## 2026-12-11 — No máximo 2 folgas por semana (migração 031)
 
 - A regra é **2 folgas (DSR) em cada semana de segunda a domingo, nem mais nem menos**, a partir de 14/12/2026. Antes só o mínimo de 2 era conferido. Feriado não trabalhado e férias não contam como folga.

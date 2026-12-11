@@ -1,4 +1,4 @@
-import { normalizePolicy } from './schedule-policy.js?v=ciclo-mes';
+import { normalizePolicy } from './schedule-policy.js?v=ciclo-14';
 
 // Linha de public.config_escala (migração 017). Sem a tabela, vale o padrão legal sem ACT/CCT.
 // O ciclo da escala é sempre do dia 16 ao dia 15 do mês seguinte (decisão da empresa): a chave dia_inicio_ciclo do
