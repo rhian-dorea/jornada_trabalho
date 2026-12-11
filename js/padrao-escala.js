@@ -184,7 +184,7 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
       if (d.dow === 6) sundays = isWork(code) ? sundays + 1 : 0;
       row.push(code);
     });
-    // Regra semanal (2 DSR, só dias a partir de 16/12/2026): feriado não conta como DSR.
+    // Regra semanal (2 DSR, só dias a partir de 14/12/2026): feriado não conta como DSR.
     if (policy.regime === 'semanal') {
       for (let w = 0; w < days.length / 7; w++) {
         const idx = [0, 1, 2, 3, 4, 5, 6].map(k => w * 7 + k).filter(i => days[i].date >= CHANGE_DATE);
@@ -204,7 +204,7 @@ export function projetarPadrao({ employees, padroes, start, end, registro = () =
     if (policy.regime === 'ciclo') {
       for (let c = cycleFor(days[0].date, policy.cycleStartDay); c.start <= days.at(-1).date; c = cycleFor(new Date(c.end.getFullYear(), c.end.getMonth(), c.end.getDate() + 1), policy.cycleStartDay)) {
         if (c.end < CHANGE_DATE || c.start < days[0].date || c.end > days.at(-1).date) continue;
-        const s = c.start < CHANGE_DATE ? CHANGE_DATE : c.start;   // dezembro/2026: conta de 16/12 em diante
+        const s = c.start < CHANGE_DATE ? CHANGE_DATE : c.start;   // dezembro/2026: conta de 14/12 em diante
         const idx = days.map((d, i) => i).filter(i => days[i].date >= s && days[i].date <= c.end);
         let dsr = idx.filter(i => row[i] === 'F').length;
         const alvo = vacationTarget(cycleDsrTarget(s, c.end), idx.map(i => row[i] === 'V'));

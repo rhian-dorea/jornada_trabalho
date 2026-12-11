@@ -1,5 +1,13 @@
 # Atualizações
 
+## 2026-12-11 — Só 2 folgas por semana, a partir de 14/12/2026
+
+- A regra de DSR do site passa a ser só **2 folgas em cada semana de segunda a domingo**. Ela começa na segunda-feira **14/12/2026**, junto com a escala 5×2 e o DSR em domingo (1 por ciclo); a semana de 14 a 20/12 conta inteira.
+- Só o primeiro ciclo muda de início: vai de **14/12/2026 a 15/01/2027**. O ciclo anterior fica de 16/11 a 13/12/2026, ainda na regra antiga (6×1), e os seguintes continuam do dia 16 ao dia 15.
+- Sai a conta de dias × 2 ÷ 7, arredondada para cima: o Gerar escala não tem mais a opção "Regime compensatório" nem a "Meta dez/26 (1+1+5)", e a Tabela, a análise de DSR e a tabela "Regras quebradas" conferem todo mundo pela regra de 2 folgas por semana, mesmo quem tinha outra regra gravada.
+- Se a configuração do banco ainda estiver com o regime compensatório ou com a meta de dezembro obrigatória, o Gerar escala mostra um aviso vermelho com o comando para ajustar no Supabase.
+- O banco continua conferindo a semana só a partir de 16/12 (migração 027). Em 14 e 15/12 só o site cobra a regra; nada muda no banco nesta atualização.
+
 ## 2026-12-11 — Ciclo de volta ao dia 16 ao dia 15
 
 - A empresa manteve o ciclo **do dia 16 ao dia 15 do mês seguinte**. O site volta a usar esse ciclo em tudo: Gerar escala, calendário (Tabela, Mensal e Semanal), análise individual, tabela "Regras quebradas", Dias fixos, Padrão e extrações. O primeiro ciclo da nova regra é 16/12/2026 a 15/01/2027.

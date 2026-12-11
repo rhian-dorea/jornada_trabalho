@@ -3,12 +3,12 @@ import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-mes';
-import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=ciclo-16';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=regra-semanal';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-mes';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=ciclo-16';
+import { initGenerator } from './generator-page.js?v=regra-semanal';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
@@ -169,7 +169,7 @@ function renderMonthSummary(){
   // Análise pelo ciclo da escala que começa no mês exibido (padrão: o mês do calendário).
   const y=D.getFullYear(),m=D.getMonth(),policy=getDsrPolicy(),cycle=cycleStartingIn(D),dates=[];
   for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
-  const nd=dates.filter(d=>d>=inicioDaRegra(cycle.start)).length,desde16=nd<dates.length?' (de 16/12, início da nova regra)':'';
+  const nd=dates.filter(d=>d>=inicioDaRegra(cycle.start)).length,desde16=nd<dates.length?' (de 14/12, início da nova regra)':'';
   const cycleTarget=activeCycleTarget(cycle.start,cycle.end),compensatorio=viewEmps().filter(e=>policyFor(e.id,cycle.start).regime==='ciclo').length;
   const entries=viewEmps().map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
   const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
@@ -177,7 +177,7 @@ function renderMonthSummary(){
   const weekly=policy.regime==='semanal'&&cycle.end>=new Date(2026,11,14);
   const label=r=>r.required+' DSR de '+fd(r.from)+' a '+fd(r.to);
   const targets=periodRanges(cycle.start,cycle.end,'enforced').map(label),goals=periodRanges(cycle.start,cycle.end,'goal').map(label);
-  const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 16/12/2026 (Portaria MTE 2.041/2026, art. 4º, § 1º)'+(cycleTarget?'; a semana que termina depois do ciclo tem suas folgas completadas no ciclo seguinte':'; semanas que atravessam o fim do ciclo contam inteiras'):'',
+  const rules=[weekly?'Regra: 2 DSR em cada semana de segunda a domingo a partir de 14/12/2026 (início da escala 5×2; Portaria MTE 2.041/2026, art. 4º, § 1º)'+(cycleTarget?'; a semana que termina depois do ciclo tem suas folgas completadas no ciclo seguinte':'; semanas que atravessam o fim do ciclo contam inteiras'):'',
     targets.length?(policy.regime==='compensatorio'?'Regime compensatório (ACT/CCT): ':'Meta que bloqueia: ')+targets.join(' · '):'',
     goals.length?'Meta da empresa (aviso, não bloqueia): '+goals.join(' · '):'',
     cycleTarget?'Regime compensatório: mínimo de '+cycleTarget+' DSR por pessoa, em qualquer dia do ciclo, sem mínimo por semana = '+nd+' dias'+desde16+' × 2 ÷ 7 = '+(nd*2/7).toFixed(2).replace('.',',')+', arredondado para cima':'O total de DSR do ciclo é informativo',
@@ -444,7 +444,7 @@ function renderRuleBreaks(){
   const comErro=new Set(rows.filter(x=>x.nivel==='erro').map(x=>x.e.id)),comAviso=new Set(rows.filter(x=>!comErro.has(x.e.id)).map(x=>x.e.id));
   const total=comErro.size+comAviso.size;
   const head='<div class="month-summary-head"><div><span class="eyebrow">Conferência das regras</span><h3>Regras quebradas · '+esc(period)+'</h3></div><span class="month-summary-count'+(comErro.size?' rb-count-bad':'')+'">'+total+' funcionário'+(total===1?'':'s')+'</span></div>';
-  const note='<p class="month-summary-note">Confere 7 dias seguidos de trabalho, mulher em 2 domingos seguidos, 1 DSR em domingo no ciclo (a partir de 16/12/2026), 2 DSR por semana ou o mínimo do regime compensatório e, como aviso, domingos seguidos dos homens. Semana ou ciclo ainda sem lançamento completo não entra na conta de DSR. Clique na data para abrir o dia.</p>';
+  const note='<p class="month-summary-note">Confere 7 dias seguidos de trabalho, mulher em 2 domingos seguidos, 1 DSR em domingo no ciclo e 2 DSR em cada semana (a partir de 14/12/2026) e, como aviso, domingos seguidos dos homens. Semana ou ciclo ainda sem lançamento completo não entra na conta de DSR. Clique na data para abrir o dia.</p>';
   const body=rows.map(x=>'<tr class="rb-'+x.nivel+'"><th scope="row"><span class="summary-name">'+esc(x.e.name)+'</span><small>'+esc([x.e.role,x.e.equipe].filter(Boolean).join(' · '))+'</small></th>'
     +'<td><span class="rb-tag rb-'+x.nivel+'">'+(x.nivel==='erro'?'⛔ Erro':'⚠ Aviso')+'</span></td><td>'+esc(x.regra)+'</td>'
     +'<td>'+(x.datas.length?x.datas.map(d=>'<button type="button" class="rb-date" data-rb-e="'+esc(x.e.id)+'" data-rb-d="'+key(d)+'" title="Abrir '+esc(x.e.name)+' em '+fd(d)+'">'+fd(d).slice(0,5)+'</button>').join(''):'—')+'</td>'
@@ -491,7 +491,7 @@ async function refresh(){
     const [emps,periodRecords,p,settings,todayRecords,scheduleRow,managerRows,hourRows,patternRows,vacationRows,regimeRows]=await Promise.all([employees(),journeys(start,end),profile(user.id),companySettings().catch(optional),
       todayKey>=start&&todayKey<=end?Promise.resolve([]):journeys(todayKey,todayKey),scheduleConfig().catch(optional),managers().catch(optional),workHours().catch(optional),schedulePatterns().catch(optional),vacations().catch(optional),dsrRegimes().catch(optional)]);
     const schedule=scheduleConfigFrom(scheduleRow);
-    setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);setRegimesFuncionarios(regimeRows||[]);
+    setDsrPolicy(schedule.policy);setCompanyHolidays(schedule.feriados);setRegimesFuncionarios([]);/* só 2 folgas por semana: as regras de DSR gravadas por funcionário (027) não valem no site */
     const records=periodRecords.concat(todayRecords);
     if(seq!==loadSeq)return;
     definirFerias(vacationRows||[]);

@@ -80,23 +80,25 @@ test('compensatório: mínimo mensal reserva o número exigido em meses de 28, 2
 
 test('metas proporcionais incluem as duas pontas do período e fevereiro bissexto', () => {
   assert.equal(requiredMonthlyDsr(date(2026,11,30)),4);
-  for(const day of [1,15,16,31]) assert.equal(requiredMonthlyDsr(date(2026,12,day)),7);
+  // Dezembro/2026 (escala 5×2 a partir de 14/12): 1 (1–7) + 1 (8–13) + 6 (14–31: 18 dias × 2 ÷ 7 → 6).
+  for(const day of [1,13,14,31]) assert.equal(requiredMonthlyDsr(date(2026,12,day)),8);
   assert.equal(requiredMonthlyDsr(date(2027,2,1)),8);
   for(const d of [date(2028,2,1),date(2027,4,1),date(2027,1,1)]) assert.equal(requiredMonthlyDsr(d),9);
 });
 
-test('compensatório: dezembro exige 1 + 1 + 5 por período e permite descanso adicional no dia 15', compensatorio(() => {
-  const month=date(2026,12,1), rests=new Set([7,14,16,17,18,19,31]);
+test('compensatório: dezembro exige 1 + 1 + 6 por período (1–7, 8–13, 14–31) e permite descanso adicional', compensatorio(() => {
+  const month=date(2026,12,1), rests=new Set([7,13,14,16,17,18,19,31]);
   const read=(_id,d)=>rests.has(d.getDate())?'F':'';
   const result=()=>monthlyDsr(employee,month,read,()=>[]);
   assert.equal(result().missing,0);
-  rests.delete(14); rests.add(15); rests.add(25);
-  assert.equal(result().granted,7);
+  rests.delete(13); rests.add(30);   // 25/12 é feriado: não conta como DSR
+  assert.equal(result().granted,8);
   assert.equal(result().missing,1);
   assert.equal(result().compliant,false);
-  const work=(_id,d)=>![7,14,15,16,17,18,19,31].includes(d.getDate());
-  for (const day of [7,14,31]) assert.match(validateMonthlyDsrWork(employee,date(2026,12,day),work),/Bloqueado/);
-  assert.equal(validateMonthlyDsrWork(employee,date(2026,12,15),work),'');
+  // Com um DSR a mais em 14–31 (dia 15), qualquer dia desse período pode virar trabalho; 7 e 13 não.
+  const work=(_id,d)=>![7,13,14,15,16,17,18,19,31].includes(d.getDate());
+  for (const day of [7,13]) assert.match(validateMonthlyDsrWork(employee,date(2026,12,day),work),/Bloqueado/);
+  for (const day of [15,31]) assert.equal(validateMonthlyDsrWork(employee,date(2026,12,day),work),'');
 }));
 
 test('9 DSR mais um feriado não trabalhado são 10 dias sem trabalho, sem DSR extra', () => {

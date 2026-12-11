@@ -37,7 +37,7 @@ test('caso 1: cinco folgas em 16–20/12 não liberam a semana do Natal sem DSR'
   finally { setDsrPolicy(); }
 });
 
-test('caso 2: seg–sex com 4 DSR em 16–31/12 é legal; a meta da empresa só avisa', () => {
+test('caso 2: seg–sex com 4 DSR em 14–31/12 é legal; a meta da empresa (módulo, sem uso no site) só avisa', () => {
   const map = segSex();
   map.delete(k(date(2026, 12, 31)));
   assert.equal(validateWeeklyDsrWork(person, date(2026, 12, 31), working(map), reader(map)), '');
@@ -46,7 +46,8 @@ test('caso 2: seg–sex com 4 DSR em 16–31/12 é legal; a meta da empresa só 
   const result = monthlyDsr(person, date(2026, 12, 1), reader(map), () => []);
   assert.equal(result.compliant, true);
   assert.equal(result.label, '2/semana');
-  assert.deepEqual(result.goal.filter(g => g.start === 16).map(g => [g.start, g.end, g.granted, g.required]), [[16, 31, 4, 5]]);
+  // Meta proporcional da transição: de 14 a 31/12 (18 dias × 2 ÷ 7 → 6).
+  assert.deepEqual(result.goal.filter(g => g.start === 14).map(g => [g.start, g.end, g.granted, g.required]), [[14, 31, 4, 6]]);
 });
 
 test('meta da empresa obrigatória bloqueia o seg–sex com mensagem de política interna', withPolicy({ metaDez: 'obrigatoria' }, () => {
@@ -54,7 +55,7 @@ test('meta da empresa obrigatória bloqueia o seg–sex com mensagem de polític
   map.delete(k(date(2026, 12, 31)));
   const message = validateMonthlyDsrWork(person, date(2026, 12, 31), working(map), reader(map));
   assert.match(message, /meta da empresa \(política interna, não exigida pela Portaria\)/);
-  assert.match(message, /5 DSR entre os dias 16 e 31/);
+  assert.match(message, /6 DSR entre os dias 14 e 31/);
   assert.equal(validateWeeklyDsrWork(person, date(2026, 12, 31), working(map), reader(map)), '');
 }));
 
@@ -75,11 +76,13 @@ test('sem ACT: sexto dia na semana é bloqueado e os dias restantes viram descan
   assert.deepEqual(weeklyRestRestrictions(person, date(2027, 1, 9), reader(map)), []);
 });
 
-test('semana da transição conta só os dias a partir de 16/12', () => {
+test('a escala 5×2 começa na segunda 14/12: a semana de 14 a 20/12 conta inteira (2 DSR)', () => {
   const map = new Map([14, 15, 16, 17, 18].map(d => [k(date(2026, 12, d)), 'T']));
   assert.equal(validateWeeklyDsrWork(person, date(2026, 12, 14), working(map), reader(map)), '');
-  assert.match(validateWeeklyDsrWork(person, date(2026, 12, 19), working(map), reader(map)), /16\/12\/26 a 20\/12\/26/);
-  assert.equal(weeklyDsr(person, date(2026, 12, 15), reader(map), () => []).start.getDate(), 16);
+  assert.match(validateWeeklyDsrWork(person, date(2026, 12, 19), working(map), reader(map)), /14\/12\/26 a 20\/12\/26/);
+  assert.equal(weeklyDsr(person, date(2026, 12, 15), reader(map), () => []).start.getDate(), 14);
+  // A semana anterior (07 a 13/12) ainda é da regra antiga (6×1): sem mínimo semanal.
+  assert.equal(weeklyDsr(person, date(2026, 12, 10), reader(map), () => []).required, 0);
 });
 
 test('feriados da empresa (estaduais e municipais) entram no calendário e não contam como DSR', () => {
@@ -142,28 +145,29 @@ test('feriado municipal vale só para quem trabalha no município', () => {
   } finally { setCompanyHolidays([]); }
 });
 
-test('análise do ciclo: 2 folgas por semana não tem alvo; regime compensatório pede 9 em 16/12–15/01 (não 10), e sem alvo antes da 5×2', async () => {
+test('análise do ciclo: 2 folgas por semana não tem alvo; o regime compensatório (módulo, sem uso no site) pede 10 em 14/12–15/01, e sem alvo antes da 5×2', async () => {
   const { periodDsr } = await import('../js/monthly-dsr.js?v=ciclo-mes');
   const { activeCycleTarget, cycleFor, policyDoRegime } = await import('../js/schedule-policy.js?v=ciclo-mes');
   // Ciclo de 16 a 15 (dia_inicio_ciclo = 16); o mês do calendário está em ciclo-mes.test.mjs.
   const { start, end } = cycleFor(date(2026, 12, 20), 16);
   assert.equal(activeCycleTarget(start, end), null);                     // 2 folgas por semana: sem fórmula no ciclo
   const compensatorio = policyDoRegime('compensatorio'), target = activeCycleTarget(start, end, compensatorio);
-  assert.equal(target, 9);                                               // 31 dias × 2 ÷ 7 = 8,86 → 9 (arredondado para cima)
+  assert.deepEqual([start.getDate(), end.getDate()], [14, 15]);          // primeiro ciclo: 14/12/2026 a 15/01/2027
+  assert.equal(target, 10);                                              // 33 dias × 2 ÷ 7 = 9,43 → 10 (arredondado para cima)
   assert.equal(activeCycleTarget(...Object.values(cycleFor(date(2026, 11, 20), 16)), compensatorio), null);
-  // Ciclo vazio: faltam 9 (antes mostrava 10 = 2 × 5 semanas, contando 16 e 17/01 do ciclo seguinte).
+  // Ciclo vazio: faltam 10.
   const empty = periodDsr(person, start, end, () => '', () => [], { cycleTarget: target });
-  assert.deepEqual([empty.required, empty.missing, empty.label, empty.compliant], [9, 9, '9 no ciclo', false]);
-  // Seg–Sex legal (8 DSR no ciclo): falta 1 para o mínimo do regime compensatório.
+  assert.deepEqual([empty.required, empty.missing, empty.label, empty.compliant], [10, 10, '10 no ciclo', false]);
+  // Seg–Sex legal (8 DSR no ciclo): faltam 2 para o mínimo do regime compensatório.
   const map = new Map();
   for (let d = date(2026, 12, 14); d <= date(2027, 1, 17); d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))
     map.set(k(d), holidayFor(d) ? 'H' : [0, 6].includes(d.getDay()) ? 'F' : 'T');
   const segSexCycle = periodDsr(person, start, end, reader(map), () => [], { cycleTarget: target });
-  assert.deepEqual([segSexCycle.granted, segSexCycle.missing], [8, 1]);
-  // Com 9 no ciclo (uma folga a mais em 30/12), fica em dia mesmo com as folgas de 16 e 17/01 fora do ciclo.
-  map.set(k(date(2026, 12, 30)), 'F');
-  const nine = periodDsr(person, start, end, reader(map), () => [], { cycleTarget: target });
-  assert.deepEqual([nine.granted, nine.missing, nine.compliant], [9, 0, true]);
+  assert.deepEqual([segSexCycle.granted, segSexCycle.missing], [8, 2]);
+  // Com 10 no ciclo (folgas a mais em 29 e 30/12), fica em dia mesmo com as folgas de 16 e 17/01 fora do ciclo.
+  map.set(k(date(2026, 12, 29)), 'F'); map.set(k(date(2026, 12, 30)), 'F');
+  const ten = periodDsr(person, start, end, reader(map), () => [], { cycleTarget: target });
+  assert.deepEqual([ten.granted, ten.missing, ten.compliant], [10, 0, true]);
   // Sem o alvo (2 folgas por semana), vale a regra semanal: 10 no ciclo vazio (5 semanas tocam o ciclo).
   assert.equal(periodDsr(person, start, end, () => '', () => []).missing, 10);
 });

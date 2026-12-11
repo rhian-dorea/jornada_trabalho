@@ -4,14 +4,20 @@ import { normalizePolicy } from './schedule-policy.js?v=ciclo-mes';
 // O ciclo da escala é sempre do dia 16 ao dia 15 do mês seguinte (decisão da empresa): a chave dia_inicio_ciclo do
 // banco não é lida pelo site (com a migração 028 aplicada ela vale 1 no banco; sql/028_rollback.sql a volta para 16).
 export const CICLO_DO_SITE = 16;
+// Regra de DSR do site: sempre 2 folgas em cada semana de segunda a domingo (Portaria MTE 2.041/2026, art. 4º, § 1º).
+// A empresa não usa o regime compensatório (dias × 2 ÷ 7) nem a meta de dezembro/2026 (1+1+5): regime_dsr e
+// meta_dez_2026 do banco não são lidos pelo site (só servem para avisar quando o banco está diferente).
+export const REGIME_DO_SITE = 'semanal';
 export function scheduleConfigFrom(row) {
   const rules = row?.regras || {};
   return {
     installed: Boolean(row),
-    policy: normalizePolicy({ regime: rules.regime_dsr, metaDez: rules.meta_dez_2026, comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: CICLO_DO_SITE }),
+    policy: normalizePolicy({ regime: REGIME_DO_SITE, metaDez: 'off', comercio: rules.comercio, jornadaMin: rules.jornada_min, cycleStartDay: CICLO_DO_SITE }),
     feriados: Array.isArray(row?.feriados) ? row.feriados : [],
     // Ciclo gravado no banco (dia_inicio_ciclo), só para avisar quando difere do site (ex.: 1 com a migração 028).
-    cicloDoBanco: Number.isInteger(Number(rules.dia_inicio_ciclo)) && rules.dia_inicio_ciclo !== null ? Number(rules.dia_inicio_ciclo) : null
+    cicloDoBanco: Number.isInteger(Number(rules.dia_inicio_ciclo)) && rules.dia_inicio_ciclo !== null ? Number(rules.dia_inicio_ciclo) : null,
+    // Regra e meta gravadas no banco: o banco confere os lançamentos por elas (ex.: regime compensatório ou meta obrigatória).
+    regimeDoBanco: rules.regime_dsr ?? null, metaDoBanco: rules.meta_dez_2026 ?? null
   };
 }
 

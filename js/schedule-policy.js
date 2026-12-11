@@ -1,5 +1,7 @@
 // Importe este módulo sempre como './schedule-policy.js?v=ciclo-mes': o regime ativo é estado do módulo.
-export const CHANGE_DATE = new Date(2026, 11, 16);
+// Início da escala 5×2 na empresa: segunda-feira 14/12/2026 (a semana de 14 a 20/12 já tem 2 folgas). A Portaria MTE
+// 2.041/2026 vale de 16/12/2026; a empresa começa na segunda da mesma semana.
+export const CHANGE_DATE = new Date(2026, 11, 14);
 export const STAGE_40H = new Date(2027, 11, 16);
 export const uses5x2 = date => date >= CHANGE_DATE;
 
@@ -67,8 +69,7 @@ export function dsrPeriods(date) {
   const proportional = { start, end, required: Math.ceil((end - start + 1) * 2 / 7) };
   return transition ? [
     { start: 1, end: 7, required: 1 },
-    { start: 8, end: 14, required: 1 },
-    { start: 15, end: 15, required: 0 },
+    { start: 8, end: start - 1, required: 1 },
     proportional
   ] : [proportional];
 }
@@ -95,8 +96,8 @@ export function weekDates(date) {
   return Array.from({length:7},(_,i)=>new Date(start.getFullYear(),start.getMonth(),start.getDate()+i));
 }
 
-// Semana de segunda a domingo (Portaria art. 12, § 4º). Na semana de 14 a 20/12/2026
-// contam apenas os dias a partir de 16/12. Sem exigência no regime compensatório.
+// Semana de segunda a domingo (Portaria art. 12, § 4º), a partir da semana de 14 a 20/12/2026 (inteira).
+// Sem exigência no regime compensatório.
 export function weekRequirement(date, current = policy) {
   const all = weekDates(date), end = all[6];
   if (current.regime !== 'semanal' || end < CHANGE_DATE) return { start: all[0], end, required: 0, dates: all };
@@ -107,10 +108,17 @@ export function weekRequirement(date, current = policy) {
 export const weeklyHourLimit = date => date < CHANGE_DATE ? 44 : date < STAGE_40H ? 42 : 40;
 
 // Ciclo da escala que contém a data: de startDay até a véspera de startDay no mês seguinte.
+// Ciclo de 16 a 15: o primeiro ciclo da nova escala começa junto com ela, na segunda 14/12/2026, e vai até 15/01/2027;
+// o ciclo anterior termina em 13/12/2026. Os demais seguem do dia 16 ao dia 15.
 export function cycleFor(date, startDay = policy.cycleStartDay) {
   const y = date.getFullYear(), m = date.getMonth();
   const startMonth = date.getDate() >= startDay ? m : m - 1;
-  return { start: new Date(y, startMonth, startDay), end: new Date(y, startMonth + 1, startDay - 1) };
+  let start = new Date(y, startMonth, startDay), end = new Date(y, startMonth + 1, startDay - 1);
+  if (startDay === 16 && start.getFullYear() === 2026 && (start.getMonth() === 10 || start.getMonth() === 11)) {
+    if (start.getMonth() === 11 || date >= CHANGE_DATE) { start = new Date(CHANGE_DATE); end = new Date(2027, 0, 15); }
+    else end = new Date(2026, 11, 13);
+  }
+  return { start, end };
 }
 // Ciclo que começa no mês da data (usado pelo calendário mensal).
 export const cycleStartingIn = (date, startDay = policy.cycleStartDay) => cycleFor(new Date(date.getFullYear(), date.getMonth(), startDay), startDay);

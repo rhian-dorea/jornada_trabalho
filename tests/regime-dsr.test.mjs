@@ -33,11 +33,11 @@ test('a fórmula só existe no regime compensatório; 2 folgas por semana conta 
   assert.equal(activeCycleTarget(start, end, sem), null);
   assert.deepEqual(weekendDays(start, end), { sabados: 5, domingos: 5 });
   assert.equal(generationTarget(start, end, sem), 10);                                          // 16/01–15/02/2027: 5 + 5
-  assert.equal(generationTarget(date(2026, 12, 16), date(2027, 1, 15), sem), 8);                 // 4 sábados + 4 domingos
+  assert.equal(generationTarget(date(2026, 12, 14), date(2027, 1, 15), sem), 8);                 // 1º ciclo (14/12–15/01): 4 sábados + 4 domingos
   assert.equal(generationTarget(date(2027, 2, 16), date(2027, 3, 15), sem), 8);                  // 28 dias: 4 + 4
   assert.deepEqual(weekendDays(date(2027, 5, 16), date(2027, 6, 15)), { sabados: 4, domingos: 5 });
   assert.equal(generationTarget(date(2027, 5, 16), date(2027, 6, 15), sem), 9);                  // 4 sábados + 5 domingos
-  assert.equal(generationTarget(date(2026, 11, 16), date(2026, 12, 15), sem), null);             // antes de 16/12/2026
+  assert.equal(generationTarget(date(2026, 11, 16), date(2026, 12, 13), sem), null);             // ciclo antes de 14/12/2026
   // Regime compensatório: a fórmula, que é também o mínimo do ciclo no calendário e no banco.
   assert.equal(generationTarget(start, end, policyDoRegime('compensatorio')), 9);
   assert.equal(activeCycleTarget(start, end, policyDoRegime('compensatorio')), 9);              // 8,86 → 9
@@ -148,7 +148,8 @@ test('tela Gerar escala: a regra de DSR em cada modalidade, usada na geração, 
   const html = read('index.html'), js = read('js/generator-page.js');
   for (const px of ['g', 'gp']) {
     assert.match(html, new RegExp(`<input type="radio" name="${px}Regime" value="semanal" checked><span><b>2 folgas por semana</b>`));
-    assert.match(html, new RegExp(`<input type="radio" name="${px}Regime" value="compensatorio"><span><b>Regime compensatório</b>`));
+    // A empresa não usa o regime compensatório: a opção não aparece mais.
+    assert.doesNotMatch(html, new RegExp(`name="${px}Regime" value="compensatorio"`));
     assert.match(html, new RegExp(`id="${px}RegimeHint"`));
   }
   assert.ok(html.indexOf('name="gRegime"') < html.indexOf('id="gStep2"'), 'Escala automática: regra antes do passo 2');
@@ -174,7 +175,8 @@ test('tela Gerar escala: a regra de DSR em cada modalidade, usada na geração, 
   assert.match(read('js/data.js'), /db\.rpc\('definir_regime_dsr', \{ p_funcionarios: employeeIds, p_ciclo: cycleStart, p_regime: regime \}\)/);
   // O calendário carrega a regra de cada um (opcional sem a migração).
   assert.match(read('js/app.js'), /dsrRegimes\(\)\.catch\(optional\)/);
-  assert.match(read('js/app.js'), /setRegimesFuncionarios\(regimeRows\|\|\[\]\)/);
+  // Só 2 folgas por semana no site: as regras gravadas por funcionário não valem.
+  assert.match(read('js/app.js'), /setRegimesFuncionarios\(\[\]\);/);
 });
 
 test('migração 027: regra por funcionário e ciclo, gatilho pela regra de cada um e reversão', () => {

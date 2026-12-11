@@ -3,7 +3,7 @@ import { calendarStatus, isDsrDate } from './dsr-date.js?v=20261205-1';
 import { periodDsr } from './monthly-dsr.js?v=ciclo-mes';
 import { summarizeEmployeeMonth } from './monthly-summary.js?v=ferias';
 
-// Análise de um período: mês do calendário ou ciclo da escala (ex.: 16/12 a 15/01).
+// Análise de um período: mês do calendário ou ciclo da escala (ex.: 16/01 a 15/02).
 export function analyzeEmployeePeriod(employee, start, end, statusAt, reasonsAt, options = {}) {
   const dates = [];
   for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) dates.push(d);

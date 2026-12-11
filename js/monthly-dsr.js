@@ -92,7 +92,7 @@ export function validateMonthlyDsrWork(employee, date, isWorking, statusAt = () 
   return `Bloqueado: ${employee.name} precisa de ${required} DSR entre os dias ${start} e ${end}. ${left}`;
 }
 
-// Sem ACT/CCT: 2 DSR em cada semana de segunda a domingo, a partir de 16/12/2026.
+// Sem ACT/CCT: 2 DSR em cada semana de segunda a domingo, a partir de 14/12/2026.
 export function validateWeeklyDsrWork(employee, date, isWorking, statusAt = () => '') {
   const week = weekRequirement(date, pol(employee, date));
   if (!week.required || date < week.start || vacDays(employee, week.dates, statusAt)) return '';

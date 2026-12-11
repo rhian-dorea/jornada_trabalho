@@ -53,20 +53,20 @@ test('operação contínua: mulher nunca em 2 domingos seguidos; homem folga um 
   }
 });
 
-test('Seg–Sex em dez/26: 4 DSR em 16–31 + Natal; a versão "meta da empresa" acrescenta uma folga em 28–31', () => {
+test('Seg–Sex em dez/26: 4 DSR em 14–31 + Natal; a versão "meta da empresa" (módulo, sem uso no site) acrescenta duas folgas em 28–31', () => {
   const employees = team(12);
   const law = buildSchedule({ employees, year: 2026, month: 11, ops: '1111100' });
   law.codes.forEach(row => assert.equal(law.days.filter((d, i) => inRange(law.days, i, 16, 31) && row[i] === 'F').length, 4));
   const check = validateSchedule({ ...law, ops: '1111100' });
   assert.deepEqual(errors(check), []);
-  assert.ok(check.issues.every(list => list.some(x => x.level === 'aviso' && /meta da empresa: 5 DSR de 16\/12 a 31\/12 \(tem 4\)/.test(x.text))));
+  assert.ok(check.issues.every(list => list.some(x => x.level === 'aviso' && /meta da empresa: 6 DSR de 14\/12 a 31\/12 \(tem 4\)/.test(x.text))));
   const goal = applyPeriodGoal(law, periodRanges(law.start, law.end, 'company'));
-  assert.equal(goal.added, employees.length);
+  assert.equal(goal.added, 2 * employees.length);
   goal.codes.forEach((row, pi) => row.forEach((c, i) => {
     if (c !== law.codes[pi][i]) { assert.equal(c, 'F'); assert.ok(inRange(goal.days, i, 28, 31)); }
   }));
   const diff = compareSchedules(law, goal);
-  assert.equal(diff.extraFolgas, employees.length);
+  assert.equal(diff.extraFolgas, 2 * employees.length);
   assert.ok(diff.days.every(d => d.date.getDate() >= 28 && d.other < d.base));
   // A folga extra é distribuída: nenhum dia de 28 a 31 recebe todas.
   assert.ok(diff.days.length >= 3);
@@ -164,27 +164,28 @@ test('Seg–Sex com folga manual na quarta: sábado e domingo continuam de folga
   assert.deepEqual(result.codes[0].slice(i - 2, i + 5), ['T', 'T', 'F', 'T', 'T', 'F', 'F']);
 });
 
-test('ciclo de 16 a 15: 16/12/2026 a 15/01/2027, com a semana 11–17/01 dividida entre ciclos', () => {
+test('primeiro ciclo da escala 5×2: 14/12/2026 a 15/01/2027 (depois 16 a 15), com a semana 11–17/01 dividida entre ciclos', () => {
   const { start, end } = cycleFor(new Date(2026, 11, 20));
-  assert.deepEqual([start.getDate(), start.getMonth(), end.getDate(), end.getMonth(), end.getFullYear()], [16, 11, 15, 0, 2027]);
+  assert.deepEqual([start.getDate(), start.getMonth(), end.getDate(), end.getMonth(), end.getFullYear()], [14, 11, 15, 0, 2027]);
+  assert.deepEqual(Object.values(cycleFor(new Date(2026, 11, 13))).map(d => d.getDate()), [16, 13]);   // ciclo anterior: 16/11 a 13/12
   assert.equal(cycleFor(new Date(2027, 0, 15)).start.getMonth(), 11);
   assert.equal(cycleFor(new Date(2027, 0, 16)).start.getMonth(), 0);
   assert.deepEqual(Object.values(cycleFor(new Date(2027, 1, 20), 1)).map(d => d.getDate()), [1, 28]);
   const employees = team(12, 3);
   const law = buildSchedule({ employees, start, end, ops: '1111100' });
-  assert.equal(law.days.filter(d => d.inPeriod).length, 31);
+  assert.equal(law.days.filter(d => d.inPeriod).length, 33);
   assert.equal(law.days[0].key, '2026-12-14');
   assert.equal(law.days.at(-1).key, '2027-01-17');
   // Seg–Sex no ciclo: 8 DSR (19, 20, 26, 27/12 e 2, 3, 9, 10/01), com Natal e 1º/1 como feriado.
   const check = validateSchedule({ ...law, ops: '1111100' });
   assert.ok(check.dsrCount.every(n => n === 8));
   assert.deepEqual(errors(check), []);
-  // A meta da empresa de dezembro (5 em 16–31/12) cabe inteira no ciclo e continua como aviso.
-  assert.ok(check.issues.every(list => list.some(x => /meta da empresa: 5 DSR de 16\/12 a 31\/12/.test(x.text))));
+  // A meta da empresa de dezembro (6 em 14–31/12, módulo sem uso no site) cabe inteira no ciclo e continua como aviso.
+  assert.ok(check.issues.every(list => list.some(x => /meta da empresa: 6 DSR de 14\/12 a 31\/12/.test(x.text))));
   // Publica só os dias do ciclo.
   const items = toJourneyItems(law);
-  assert.equal(items.length, 12 * 31);
-  assert.ok(items.every(x => x.data >= '2026-12-16' && x.data <= '2027-01-15'));
+  assert.equal(items.length, 12 * 33);
+  assert.ok(items.every(x => x.data >= '2026-12-14' && x.data <= '2027-01-15'));
 });
 
 test('ciclo seguinte respeita a semana dividida já publicada (11–15/01) e fecha 2 DSR em 16–17/01', () => {
@@ -248,14 +249,15 @@ test('2 folgas por semana: a semana 11–17/01 tem o sábado e o domingo no cicl
   assertWeekly(fitted);
 });
 
-test('2 folgas por semana com a meta de dezembro: 5 em 16–31/12 e 8 no ciclo', () => {
+test('2 folgas por semana com a meta de dezembro (módulo, sem uso no site): 6 em 14–31/12 e 8 no ciclo', () => {
   const { start, end } = cycleFor(new Date(2026, 11, 20));
   const law = fitCycleTarget(generateSchedule({ employees: team(10, 4), start, end, ops: '1111111' }), 8);
-  const goals = periodRanges(start, end, 'company').filter(r => r.from.getMonth() === 11 && r.from.getDate() === 16);
+  const goals = periodRanges(start, end, 'company').filter(r => r.from.getMonth() === 11 && r.from.getDate() === 14);
   const meta = fitCycleTarget(applyPeriodGoal(law, goals), 8, { protect: goals });
   meta.codes.forEach(row => {
-    assert.equal(meta.days.filter((d, i) => d.inPeriod && row[i] === 'F').length, 8);
-    assert.ok(meta.days.filter((d, i) => d.inPeriod && d.date.getMonth() === 11 && row[i] === 'F').length >= 5);
+    // Com 6 em 14–31/12, a geração pode precisar de uma folga a mais que os 8 sábados e domingos do ciclo.
+    assert.ok([8, 9].includes(meta.days.filter((d, i) => d.inPeriod && row[i] === 'F').length));
+    assert.ok(meta.days.filter((d, i) => d.inPeriod && d.date.getMonth() === 11 && row[i] === 'F').length >= 6);
   });
   assert.deepEqual(errors(validateSchedule({ ...meta, ops: '1111111', cycleTarget: 8 })), []);
 });
@@ -275,7 +277,7 @@ test('ciclo de 28 dias (16/02–15/03/2027) fecha com 8 nas duas regras; folga f
   assert.ok(check.issues[0].some(x => x.level === 'aviso' && /o alvo é 8 \(1 por sábado e domingo do ciclo: 4 \+ 4\)/.test(x.text)));
 });
 
-test('Seg–Sex com 2 folgas por semana: as folgas são exatamente os sábados e domingos do ciclo (8 em 16/12–15/01; 10 em 16/01–15/02)', () => {
+test('Seg–Sex com 2 folgas por semana: as folgas são exatamente os sábados e domingos do ciclo (8 em 14/12–15/01; 10 em 16/01–15/02)', () => {
   const employees = [{ id: 'adm', nome: 'ADM', sexo: 'M' }];
   for (const [c, alvo] of [[cycleFor(new Date(2026, 11, 20)), 8], [cycleFor(new Date(2027, 0, 20)), 10]]) {
     assert.equal(generationTarget(c.start, c.end), alvo);
@@ -283,7 +285,7 @@ test('Seg–Sex com 2 folgas por semana: as folgas são exatamente os sábados e
     const check = validateSchedule({ ...r, ops: '1111100', cycleTarget: alvo });
     assert.equal(check.dsrCount[0], alvo);
     r.days.forEach((d, i) => { if (d.inPeriod && !d.holiday) assert.equal(r.codes[0][i], d.dow >= 5 ? 'F' : 'T', d.key); });
-    assert.deepEqual(check.issues[0].filter(x => !/meta da empresa: 5 DSR de 16\/12/.test(x.text)), []);   // a meta de dezembro só avisa
+    assert.deepEqual(check.issues[0].filter(x => !/meta da empresa: 6 DSR de 14\/12/.test(x.text)), []);   // a meta de dezembro só avisa
     assert.deepEqual(check.general.filter(x => x.level === 'info'), []);
   }
 });
