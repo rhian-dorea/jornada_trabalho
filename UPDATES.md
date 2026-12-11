@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-11 — DSR automático no lugar do ⛔
+
+- Quando um dia ainda sem lançamento precisa ser de descanso pela regra, a Tabela mostrava ⛔ em vermelho. Isso acontece, por exemplo, quando falta DSR para fechar 2 na semana, no 2º domingo seguinte das mulheres ou para não passar de 7 dias seguidos.
+- Agora esse dia aparece como **D** (DSR automático), com contorno tracejado. Ao passar o mouse, aparecem o motivo e o aviso "ainda sem lançamento".
+- Esse dia já contava como DSR nas regras. Agora conta também na coluna DSR da tabela "Dias e jornada de horário", no filtro de semanas e na planilha extraída, que traz D.
+- No banco, o dia continua sem lançamento até alguém lançar o DSR.
+
 ## 2026-12-11 — Tabela "Dias e jornada de horário" no lugar da Análise individual
 
 - Na página de escalas, embaixo da escala e das Regras quebradas, a antiga **Análise individual** deu lugar à tabela **Dias e jornada de horário**. Ela vale para o período exibido (ciclo ou mês) e para os funcionários dos filtros.

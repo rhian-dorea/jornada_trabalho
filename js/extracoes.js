@@ -36,7 +36,7 @@ const hoursCells = (hoursOf, e) => { if (!hoursOf) return []; const h = hoursOf(
 
 /**
  * Escala do ciclo (aba Tabela): matrícula, funcionário, sexo, setor, gestor, ciclo, um dia por coluna e DSR do ciclo.
- * Cada dia traz T, D (DSR), F (férias) ou FE; no descanso obrigatório (⛔ na tela), codeAt devolve o motivo por extenso.
+ * Cada dia traz T, D (DSR, inclusive o automático da tela), F (férias) ou FE.
  */
 export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf, hoursOf }) {
   const days = cycleDays(cycle), label = cycleLabel(cycle);
