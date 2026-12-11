@@ -20,6 +20,16 @@ test('lançar em lote: caixas por pessoa, marcar todos e Trabalho/DSR/Limpar par
   // Um lote só no banco; se o banco recusar, grava um por um para salvar o que for possível.
   assert.match(app, /try\{await saveScheduleBatch\(items,true\);ok=items\.length\}/);
   assert.match(app, /for\(const it of items\)\{try\{await saveScheduleBatch\(\[it\],true\);ok\+\+\}catch\(error\)\{failed\.push/);
-  assert.match(app, /situacao:v===''\?null:v==='T'\?'trabalho':holidayOf\(e,date\)\?'feriado':'folga'/);
+  assert.match(app, /situacao:v===''\?null:v==='T'\?'trabalho':v==='H'\|\|holidayOf\(e,date\)\?'feriado':'folga'/);
   assert.match(app, /if\(newDay\)\{\$\('#dSearch'\)\.value='';\$\('#dFilter'\)\.value='all';dayPick\.clear\(\);/);
+});
+
+test('feriado: opção FE na janela do dia e no lote, para voltar a marcar o feriado depois de limpar', () => {
+  const app = read('js/app.js'), html = read('index.html');
+  assert.match(app, /const HOLIDAY_OPTION=\['H','FE','Feriado','Feriado não trabalhado','seg-h'\];/);
+  // Só no dia que é feriado para a pessoa (cidade/estado); ocupa o lugar do DSR.
+  assert.match(app, /const options=\(holidayOf\(e,d\)\?DAY_OPTIONS\.map\(o=>o\[0\]==='F'\?HOLIDAY_OPTION:o\):DAY_OPTIONS\)\.map\(/);
+  assert.match(app, /if\(v==='H'\)return !holidayOf\(e,date\)\?'não é feriado para este funcionário'/);
+  assert.ok(html.includes('<button type="button" class="db-h" id="dBatchH" data-batch="H" disabled hidden>Feriado (FE) para os marcados</button>'));
+  assert.match(app, /\$\('#dBatchH'\)\.hidden=!emps\.some\(e=>holidayOf\(e,d\)\);/);
 });
