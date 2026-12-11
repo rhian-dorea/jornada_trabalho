@@ -1,5 +1,12 @@
 # Atualizações
 
+## 2026-12-11 — Cidade no cadastro do funcionário (migração 033)
+
+- Em **Funcionários**, o formulário de cadastro e de edição ganhou o campo **Cidade (opcional)**, com sugestões das cidades já cadastradas. Dá para trocar a cidade de um funcionário ou digitar uma nova. Antes, a cidade só entrava pela importação da planilha.
+- A cidade decide o feriado municipal da pessoa e o filtro **Cidade** das escalas.
+- A busca da lista de funcionários também procura pela cidade.
+- Precisa da migração `sql/033_municipio_no_cadastro.sql` no Supabase. Sem ela, o cadastro salva normalmente enquanto a cidade não muda; ao mudar a cidade, o site pede a migração.
+
 ## 2026-12-11 — Banco conta a semana de 14 a 20/12 inteira (migração 032)
 
 - O banco cobrava as 2 folgas da semana de 14 a 20/12/2026 contando só a partir de 16/12. O site conta de segunda a domingo. A publicação do Gerar escala falhava com "Bloqueado: a semana de 16/12/26 a 20/12/26 precisa de 2 DSR ... Restariam 1 dias para DSR" quando a folga caía em 14 ou 15/12.

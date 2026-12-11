@@ -20,7 +20,7 @@ test('032: semana inteira de segunda a domingo a partir de 14/12; o resto da fun
   const t = read('tests/semana_desde_14_12.sql');
   assert.match(t, /Falha: folga em 14\/12 não contou na semana de 14 a 20\/12/);
   assert.match(t, /semana de 14\/12\/26 a 20\/12\/26 precisa de 2 DSR/);
-  assert.match(read('sql/admin/verificar_migracoes.sql'), /as "032_semana_desde_14_12";/);
+  assert.match(read('sql/admin/verificar_migracoes.sql'), /as "032_semana_desde_14_12"[,;]/);
   assert.match(read('docs/CONFIGURACAO_SUPABASE.md'), /## Migração 032 — semana de 14 a 20\/12 inteira no banco/);
   assert.match(read('js/app.js'), /aplique sql\/032_semana_desde_14_12\.sql no Supabase \(SQL Editor\) e publique de novo/);
 });

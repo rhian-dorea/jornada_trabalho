@@ -506,6 +506,8 @@ function explain(error){
   // Semana de 14 a 20/12/2026 contada só de 16/12 no banco: a migração 032 ainda não foi aplicada no Supabase.
   if(error.code==='23514'&&/semana de 16\/12\/26 a 20\/12\/26 precisa de 2 DSR/.test(error.message||''))return error.message+' O banco ainda conta essa semana só a partir de 16/12 (uma folga em 14 ou 15/12 não entra). A regra é a semana inteira, de 14 a 20/12: aplique sql/032_semana_desde_14_12.sql no Supabase (SQL Editor) e publique de novo.';
   if(error.code==='23514')return error.message;
+  // Banco sem a 033: salvar_funcionario ainda não recebe a cidade (p_municipio).
+  if(error.code==='PGRST202'&&/salvar_funcionario/.test(error.message||''))return 'Para salvar a cidade, rode a migração sql/033_municipio_no_cadastro.sql no Supabase (passo a passo em docs/CONFIGURACAO_SUPABASE.md). Sem ela, o restante do cadastro salva normalmente se a cidade não for alterada.';
   // 57014: o banco cancelou a consulta por tempo ("canceling statement due to statement timeout").
   if(error.code==='57014'||/statement timeout/i.test(error.message||''))return 'O banco demorou demais para responder e cancelou a leitura. Clique em Atualizar. Se continuar, aplique sql/029_leitura_rapida_jornadas.sql no Supabase.';
   return error.message || 'Falha de conexão. Tente novamente.';
@@ -693,9 +695,10 @@ function employeesShown(){
   const query=$('#empSearch').value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
   const status=$('#empStatus').value;
   return S.emps.filter(e=>(status==='all'||status==='active'&&e.ativo||status==='inactive'&&!e.ativo)&&
-    (!query||[e.name,e.role,e.equipe,e.matricula,e.gestor].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query))));
+    (!query||[e.name,e.role,e.equipe,e.matricula,e.municipio,e.gestor].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query))));
 }
 function renderEmployees(){
+  fillCityList();
   const visible=employeesShown();
   $('#employeeCount').textContent=visible.length+' de '+S.emps.length+' funcionário'+(S.emps.length===1?'':'s');
   $('#list').innerHTML=visible.length?visible.map(e=>'<div class="employee-item'+(e.ativo?'':' inactive')+'"><span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><div class="employee-item-info"><b>'+esc(e.name)+'</b><small>'+esc([e.role,e.equipe,e.municipio,e.gestor&&'Gestor: '+e.gestor].filter(Boolean).join(' · ')||'Sem cargo ou equipe')+'</small></div><span class="employee-state '+(e.ativo?'active':'')+'">'+(e.ativo?'Ativo':'Desativado')+'</span>'+(canManageEmployees()?'<button data-ed="'+e.id+'">Editar</button>':'')+'</div>').join(''):'<div class="empty">Nenhum funcionário encontrado.</div>';
@@ -762,7 +765,9 @@ function selectRole(value){
   else{$('#fR').value='__other__';$('#fROther').value=value}
   updateOtherRoleVisibility();
 }
-function resetForm(){editId=null;for(const id of ['fN','fM','fE','fROther','fEOther'])$('#'+id).value='';$('#fR').value='';$('#fESel').value='';$('#fG').value='';updateOtherSectorVisibility();$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
+// Sugestões do campo Cidade: as cidades já cadastradas (a pessoa também pode digitar uma nova).
+function fillCityList(){$('#fCityList').replaceChildren(...[...new Set(S.emps.map(e=>(e.municipio||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(c=>new Option(c)))}
+function resetForm(){editId=null;for(const id of ['fN','fM','fCity','fE','fROther','fEOther'])$('#'+id).value='';$('#fR').value='';$('#fESel').value='';$('#fG').value='';updateOtherSectorVisibility();$('#fS').value='M';$('#fA').value='true';$('#bAdd').textContent='Adicionar';$('#fT').textContent='Adicionar funcionário';$('#bCan').hidden=true;updateOtherRoleVisibility()}
 $('#view').addEventListener('click',ev=>{
   if(ev.target.id==='retryLoad'){refresh();return}
   const act=ev.target.closest('[data-act]');
@@ -925,7 +930,7 @@ $('#list').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-ed]');if(!b||!canManageEmployees())return;
   const e=S.emps.find(x=>x.id===b.dataset.ed);if(!e)return;
   editId=e.id;$('#fN').value=e.nome;$('#fS').value=e.sexo;selectRole(canonicalRole(e.cargo));
-  $('#fM').value=e.matricula||'';selectSector(e.equipe||'');configureManagerField(e.gestor_id||'');$('#fA').value=String(e.ativo);
+  $('#fM').value=e.matricula||'';$('#fCity').value=e.municipio||'';fillCityList();selectSector(e.equipe||'');configureManagerField(e.gestor_id||'');$('#fA').value=String(e.ativo);
   $('#bAdd').textContent='Salvar alterações';$('#fT').textContent='Editar funcionário';$('#bCan').hidden=false;$('#fN').focus();
 });
 $('#bAdd').onclick=async()=>{
@@ -937,10 +942,14 @@ $('#bAdd').onclick=async()=>{
   const cargo=canonicalRole($('#fR').value==='__other__'?$('#fROther').value:$('#fR').value);
   if($('#fR').value==='__other__'&&!cargo){toast('Informe o novo cargo.');return}
   if(cargo.length>40){toast('O cargo deve ter até 40 caracteres.');return}
+  const cidade=$('#fCity').value.trim();
+  if(cidade.length>80){toast('A cidade deve ter até 80 caracteres.');return}
   if(editId&&!active&&S.emps.find(e=>e.id===editId)?.ativo&&!confirm(`Desativar ${name}? O histórico será preservado.`))return;
   const payload={p_id:editId,p_nome:name,p_sexo:$('#fS').value,p_cargo:cargo,
     p_matricula:$('#fM').value.trim()||null,p_equipe:setor||null,p_ativo:active,
     p_versao:editId?S.empVersions[editId]:null};
+  // Cidade (033): só vai ao banco quando muda ('' = sem cidade). Sem mudança, o cadastro salva também no banco sem a 033.
+  if(cidade!==(editId?(S.emps.find(e=>e.id===editId)?.municipio||'').trim():''))payload.p_municipio=cidade;
   const managerId=$('#fG').value||null;
   await mutate(async()=>{
     const saved=await saveEmployee(payload);
