@@ -1,5 +1,13 @@
 # Atualizações
 
+## 2026-12-11 — Tabela "Regras quebradas" na página de escalas
+
+- Embaixo da escala (Tabela, Mensal e Semanal) aparece a tabela **Regras quebradas** do mês exibido, com os funcionários dos filtros. Cada linha mostra o funcionário, se é erro ou aviso, a regra, as datas e como corrigir. Clicar numa data abre o lançamento daquele dia.
+- Regras conferidas: 7 ou mais dias seguidos de trabalho; mulher em 2 domingos seguidos (CLT, art. 386); nenhum DSR em domingo no mês (a partir de 16/12/2026; feriado não conta); semana com menos de 2 DSR (regra de 2 folgas por semana) ou DSR do mês abaixo do mínimo (regime compensatório). Homem com 4 domingos seguidos trabalhados (comércio: 3) aparece como aviso.
+- Semana ou mês ainda sem lançamento completo não entra na conta de DSR, e quem está de férias ou de feriado em todos os domingos não é cobrado pelo DSR em domingo.
+- O aviso no topo da escala agora resume quem está quebrando regra no mês e leva até a tabela.
+- É só um aviso na tela: o banco continua bloqueando o que já bloqueava, e nada novo passa a ser bloqueado.
+
 ## 2026-12-11 — Correção: escala não abria ("cycle is not defined")
 
 - Depois da atualização que esconde os funcionários desativados, o filtro de DSR da página de escalas usava o ciclo sem defini-lo: a escala ficava carregando, com "Falha de conexão" e o aviso "cycle is not defined". Não era o banco nem a migração 028.

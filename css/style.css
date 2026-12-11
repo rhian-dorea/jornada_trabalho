@@ -1335,3 +1335,16 @@ td.v { cursor: not-allowed; }
 @media (max-width: 1250px) { .gen-steps > .gen-step:first-child .gen-controls.gen-controls-1 { grid-template-columns: minmax(0, 320px); } }
 @media (max-width: 860px) { .gen-period .gen-controls, .gen-steps-2 { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .gen-modes { width: 100%; } .gen-modes button { flex: 1; padding: 8px 10px; } }
+
+/* Tabela "Regras quebradas" embaixo da escala (página de escalas). */
+.rule-breaks .rule-breaks-table { min-width: 860px; }
+.rule-breaks td { font-weight: 600; vertical-align: top; text-align: left; }
+.rule-breaks td:nth-child(3) { min-width: 260px; }
+.rule-breaks td:last-child { min-width: 200px; color: var(--mut); }
+.rb-tag { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+.rb-tag.rb-erro { background: var(--dgb); color: var(--dg); }
+.rb-tag.rb-aviso { background: var(--warn-bg); color: var(--warn); }
+.rb-date { margin: 0 4px 4px 0; padding: 3px 7px; border: 1px solid var(--bd); border-radius: 6px; background: var(--card); color: var(--navy); font-size: 11px; font-weight: 750; cursor: pointer; }
+.rb-date:hover, .rb-date:focus-visible { border-color: var(--navy); }
+.month-summary-count.rb-count-bad { background: var(--dgb); color: var(--dg); }
+.rb-ok { color: var(--ok); font-weight: 700; }
