@@ -1,4 +1,4 @@
-// Conferência das regras na página de escalas: quem está quebrando alguma regra no ciclo exibido (o mês).
+// Conferência das regras na página de escalas: quem está quebrando alguma regra no ciclo exibido (do dia 16 ao dia 15).
 // Importe sempre como './regras-quebradas.js?v=regras-quebradas'. Os módulos com estado (schedule-policy, holidays)
 // são importados com as mesmas versões do app.js.
 //
@@ -51,7 +51,7 @@ export function regrasQuebradas(employee, cycle, { statusAt, isWorking, restrict
     const possiveis = domingos.filter(d => !holidayOf(employee, d) && statusAt(id, d) !== 'V');
     const temDsr = domingos.some(d => isDsrDate(employee, d, statusAt, restrictionsAt));
     if (!temDsr && possiveis.length && possiveis.every(lancado))
-      out.push({ nivel: 'erro', regra: 'Nenhum DSR em domingo no mês (mínimo 1 por ciclo; feriado não conta)',
+      out.push({ nivel: 'erro', regra: 'Nenhum DSR em domingo no ciclo (mínimo 1 por ciclo; feriado não conta)',
         datas: possiveis.filter(d => statusAt(id, d) === 'T'), sugestao: 'Troque um DSR de dia de semana por um desses domingos.' });
   }
 
@@ -67,9 +67,9 @@ export function regrasQuebradas(employee, cycle, { statusAt, isWorking, restrict
     const faltaCiclo = compensatorio ? dsr.missing : dsr.periodMissing || 0;
     if (faltaCiclo > 0 && (compensatorio || !semanasFaltando) && dias(inicioDaRegra(cycle.start), cycle.end).every(lancado))
       out.push({ nivel: 'erro', regra: compensatorio
-        ? `Faltam ${faltaCiclo} DSR no mês (regime compensatório: mínimo de ${dsr.required})`
+        ? `Faltam ${faltaCiclo} DSR no ciclo (regime compensatório: mínimo de ${dsr.required})`
         : `Faltam ${faltaCiclo} DSR no período (regime compensatório da empresa)`,
-        datas: [], sugestao: `Troque ${faltaCiclo} dia${faltaCiclo === 1 ? '' : 's'} de trabalho por DSR no mês.` });
+        datas: [], sugestao: `Troque ${faltaCiclo} dia${faltaCiclo === 1 ? '' : 's'} de trabalho por DSR no ciclo.` });
   }
 
   if (porTipo.aviso.length) {

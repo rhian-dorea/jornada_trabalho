@@ -1,5 +1,5 @@
-// Tabela "Regras quebradas" da página de escalas: quem quebra regra no mês exibido. Dados fictícios.
-// Março/2027: começa numa segunda, 31 dias, domingos 07, 14, 21 e 28, sem feriado nacional.
+// Tabela "Regras quebradas" da página de escalas: quem quebra regra no ciclo exibido. Dados fictícios.
+// Ciclo de teste de 01 a 31/03/2027 (passado direto à conferência): começa numa segunda, domingos 07, 14, 21 e 28, sem feriado nacional.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -49,11 +49,11 @@ test('mulher em 2 domingos seguidos: erro com o segundo domingo', comPolitica({}
   assert.deepEqual(conferir(beto, code), []);
 }));
 
-test('sem DSR em domingo no mês: erro com os domingos trabalhados; homem com 4 domingos seguidos: aviso', comPolitica({}, () => {
+test('sem DSR em domingo no ciclo: erro com os domingos trabalhados; homem com 4 domingos seguidos: aviso', comPolitica({}, () => {
   // Trabalha todos os domingos; DSR no sábado e na quarta (2 por semana). Antes de março, folgava no domingo.
   const code = d => d.getMonth() + 1 !== 3 ? fimDeSemana(d) : d.getDay() === 6 || d.getDay() === 3 ? 'F' : 'T';
   const r = conferir(beto, code);
-  const semDomingo = r.find(x => /Nenhum DSR em domingo no mês/.test(x.regra));
+  const semDomingo = r.find(x => /Nenhum DSR em domingo no ciclo/.test(x.regra));
   assert.ok(semDomingo, 'erro do domingo');
   assert.equal(semDomingo.nivel, 'erro');
   assert.deepEqual(semDomingo.datas.map(dm), ['07/03', '14/03', '21/03', '28/03']);
@@ -69,9 +69,9 @@ test('sem DSR em domingo no mês: erro com os domingos trabalhados; homem com 4 
 test('domingo ainda sem lançamento ou de férias: não cobra o DSR em domingo', comPolitica({}, () => {
   const trabalha = d => d.getMonth() + 1 !== 3 ? fimDeSemana(d) : d.getDay() === 6 || d.getDay() === 3 ? 'F' : 'T';
   // O domingo 28 ainda está vazio: pode virar o DSR.
-  assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDate() === 28 ? '' : trabalha(d))).some(x => /domingo no mês/.test(x.regra)));
+  assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDate() === 28 ? '' : trabalha(d))).some(x => /domingo no ciclo/.test(x.regra)));
   // De férias em todos os domingos: não há domingo possível.
-  assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDay() === 0 ? 'V' : trabalha(d))).some(x => /domingo no mês/.test(x.regra)));
+  assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDay() === 0 ? 'V' : trabalha(d))).some(x => /domingo no ciclo/.test(x.regra)));
 }));
 
 test('7 dias seguidos de trabalho e semana com menos de 2 DSR: erros', comPolitica({}, () => {
@@ -92,23 +92,23 @@ test('semana ainda sem lançamento completo: não conta como DSR faltando', comP
   assert.deepEqual(conferir(beto, code), []);
 }));
 
-test('regime compensatório: DSR do mês abaixo do mínimo (31 × 2 ÷ 7 → 9) é erro; sem mínimo por semana', comPolitica(
+test('regime compensatório: DSR do ciclo abaixo do mínimo (31 × 2 ÷ 7 → 9) é erro; sem mínimo por semana', comPolitica(
   policyDoRegime('compensatorio', { ...getDsrPolicy(), cycleStartDay: 1 }), () => {
   // 8 DSR no mês (os sábados e domingos), com uma semana sem DSR nenhum: só falta 1 no mês.
   const oito = d => (d.getMonth() + 1 === 3 && d.getDate() >= 15 && d.getDate() <= 19 ? 'T' : fimDeSemana(d));
   const r = conferir(beto, d => (d.getMonth() + 1 === 3 && (d.getDate() === 20 || d.getDate() === 21) ? 'T' : d.getMonth() + 1 === 3 && d.getDate() === 31 ? 'F' : oito(d)));
-  const mes = r.find(x => /Faltam \d+ DSR no mês \(regime compensatório: mínimo de 9\)/.test(x.regra));
+  const mes = r.find(x => /Faltam \d+ DSR no ciclo \(regime compensatório: mínimo de 9\)/.test(x.regra));
   assert.ok(mes, JSON.stringify(r.map(x => x.regra)));
   assert.ok(!r.some(x => /^Semana de/.test(x.regra)), 'sem mínimo por semana');
   // 9 DSR: certo.
-  assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDate() === 31 ? 'F' : fimDeSemana(d))).some(x => /DSR no mês/.test(x.regra)));
+  assert.ok(!conferir(beto, d => (d.getMonth() + 1 === 3 && d.getDate() === 31 ? 'F' : fimDeSemana(d))).some(x => /DSR no ciclo/.test(x.regra)));
 }));
 
 test('página de escalas: tabela "Regras quebradas" embaixo da escala e aviso no topo', () => {
   const html = read('index.html'), app = read('js/app.js'), css = read('css/style.css');
   // A tabela fica entre a escala (#view) e a análise individual (#monthSummary).
   assert.match(html, /<div id="view"><\/div>\s*<section id="ruleBreaks" class="month-summary rule-breaks"[^>]*><\/section>\s*<section id="monthSummary"/);
-  assert.match(html, /app\.js\?v=regras-quebradas/);
+  assert.match(html, /app\.js\?v=(regras-quebradas|ciclo-16)/);
   assert.match(html, /style\.css\?v=regras-quebradas/);
   assert.match(app, /import \{ regrasQuebradas \} from '\.\/regras-quebradas\.js\?v=regras-quebradas';/);
   assert.match(app, /function renderRuleBreaks\(\)\{/);
