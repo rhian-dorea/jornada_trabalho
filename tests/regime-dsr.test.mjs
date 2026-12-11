@@ -23,7 +23,8 @@ setDsrPolicy({ cycleStartDay: 16 });   // testes fora do withPolicy também usam
 const start = date(2027, 1, 16), end = date(2027, 2, 15);
 const team = (n, women = 0) => Array.from({ length: n }, (_, i) => ({ id: 'e' + i, nome: 'Pessoa ' + i, sexo: i < women ? 'F' : 'M' }));
 const ativa = g => g.lista[g.ativa].result;
-const dsr = r => r.codes.map(row => r.days.filter((d, i) => d.inPeriod && row[i] === 'F').length);
+// DSR nos dias da regra nova (de 14/12/2026; o domingo 13/12, no primeiro ciclo, ainda é da regra antiga).
+const dsr = r => r.codes.map(row => r.days.filter((d, i) => d.inPeriod && d.date >= new Date(2026, 11, 14) && row[i] === 'F').length);
 const semanas = r => r.codes.map(row => Array.from({ length: r.days.length / 7 }, (_, w) => row.slice(w * 7, w * 7 + 7).filter(c => c === 'F').length));
 
 test('a fórmula só existe no regime compensatório; 2 folgas por semana conta os sábados e domingos do ciclo', () => {

@@ -145,15 +145,15 @@ test('feriado municipal vale só para quem trabalha no município', () => {
   } finally { setCompanyHolidays([]); }
 });
 
-test('análise do ciclo: 2 folgas por semana não tem alvo; o regime compensatório (módulo, sem uso no site) pede 10 em 14/12–15/01, e sem alvo antes da 5×2', async () => {
+test('análise do ciclo: 2 folgas por semana não tem alvo; o regime compensatório (módulo, sem uso no site) pede 10 em 14/12–15/01 (o ciclo começa em 13/12), e sem alvo antes da 5×2', async () => {
   const { periodDsr } = await import('../js/monthly-dsr.js?v=ciclo-mes');
   const { activeCycleTarget, cycleFor, policyDoRegime } = await import('../js/schedule-policy.js?v=ciclo-mes');
   // Ciclo de 16 a 15 (dia_inicio_ciclo = 16); o mês do calendário está em ciclo-mes.test.mjs.
   const { start, end } = cycleFor(date(2026, 12, 20), 16);
   assert.equal(activeCycleTarget(start, end), null);                     // 2 folgas por semana: sem fórmula no ciclo
   const compensatorio = policyDoRegime('compensatorio'), target = activeCycleTarget(start, end, compensatorio);
-  assert.deepEqual([start.getDate(), end.getDate()], [14, 15]);          // primeiro ciclo: 14/12/2026 a 15/01/2027
-  assert.equal(target, 10);                                              // 33 dias × 2 ÷ 7 = 9,43 → 10 (arredondado para cima)
+  assert.deepEqual([start.getDate(), end.getDate()], [13, 15]);          // primeiro ciclo: 13/12/2026 a 15/01/2027
+  assert.equal(target, 10);                                              // conta de 14/12: 33 dias × 2 ÷ 7 = 9,43 → 10
   assert.equal(activeCycleTarget(...Object.values(cycleFor(date(2026, 11, 20), 16)), compensatorio), null);
   // Ciclo vazio: faltam 10.
   const empty = periodDsr(person, start, end, () => '', () => [], { cycleTarget: target });

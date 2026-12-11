@@ -34,13 +34,13 @@ export function initGenerator(ctx) {
   const G = { rec: {}, roster: null, busy: false };
 
   // ───── Período (comum) ─────
-  // Ciclos da escala (dia 16 ao dia 15). O primeiro da nova escala vai de 14/12/2026 a 15/01/2027: a nova regra vale de 14/12 em diante.
+  // Ciclos da escala (dia 16 ao dia 15). O primeiro da nova escala vai de 13/12/2026 a 15/01/2027: a nova regra vale de 14/12 em diante.
   const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   function fillCycles() {
     const select = $('#gCycle'), current = select.value, today = new Date(), startDay = getDsrPolicy().cycleStartDay;
     const first = cycleFor(today < CHANGE_DATE ? today : CHANGE_DATE, startDay).start, options = [];
-    // Um ciclo depois do outro (o primeiro da nova escala vai de 14/12/2026 a 15/01/2027).
+    // Um ciclo depois do outro (o primeiro da nova escala vai de 13/12/2026 a 15/01/2027).
     for (let i = 0, d = first; i < 14; i++) {
       const { start, end } = cycleFor(d, startDay);
       d = new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1);
