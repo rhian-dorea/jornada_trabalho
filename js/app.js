@@ -112,7 +112,11 @@ function journeyCell(e,days){
 // Filtro por gestor na página de escalas (gerente e geral): vazio = todos; '' = funcionários sem gestor.
 const canFilterManagers=()=>(role==='gerente'||role==='geral')&&Boolean(S.managers);
 let managerFilter=new Set((()=>{try{return JSON.parse(localStorage.getItem('filtroGestores')||'[]')}catch{return[]}})());
-const byManager=()=>canFilterManagers()&&managerFilter.size?S.emps.filter(e=>managerFilter.has(e.gestor_id||'')):S.emps;
+// Página de escalas (calendário, tabela, semana, análise de DSR, dia, férias e extrações): só funcionários ativos.
+// Desativado some de tudo, mesmo com lançamentos no período; volta ao ser reativado. Ele continua só na tela
+// Funcionários (filtro "Desativados"), para poder ser reativado.
+const ativos=()=>S.emps.filter(e=>e.ativo);
+const byManager=()=>canFilterManagers()&&managerFilter.size?ativos().filter(e=>managerFilter.has(e.gestor_id||'')):ativos();
 // Filtros por função e por cidade (município do cadastro), todos os perfis: vazio = todas; '' = sem função / sem município.
 let roleFilter=new Set(),cityFilter=new Set();
 const byScope=()=>byManager().filter(e=>(!roleFilter.size||roleFilter.has(e.role||''))&&(!cityFilter.size||cityFilter.has(e.municipio||'')));
@@ -148,7 +152,7 @@ const cycleAnalysis=(e,cycle)=>{
 const dsrMissing=e=>cycleAnalysis(e,extractCycle()).dsr.missing>0;
 // Quem ainda precisa de ajuste no DSR vem primeiro; dentro de cada grupo, a ordem alfabética se mantém.
 const pendingFirst=list=>list.map((e,i)=>({e,i,p:dsrMissing(e)})).sort((a,b)=>b.p-a.p||a.i-b.i).map(x=>x.e);
-const visibleOn=d=>viewEmps().filter(e=>e.ativo||st(e.id,d));
+const visibleOn=()=>viewEmps();
 const teamColors=['#173b69','#2d5c91','#426e8c','#58628c','#3c7182'];
 function colorFor(e){
   let hash=0;for(const ch of String(e.equipe||e.role))hash=(hash*31+ch.charCodeAt(0))>>>0;
@@ -166,7 +170,7 @@ function renderMonthSummary(){
   for(let d=cycle.start;d<=cycle.end;d=add(d,1))dates.push(d);
   const nd=dates.filter(d=>d>=inicioDaRegra(cycle.start)).length,desde16=nd<dates.length?' (de 16/12, início da nova regra)':'';
   const cycleTarget=activeCycleTarget(cycle.start,cycle.end),compensatorio=viewEmps().filter(e=>policyFor(e.id,cycle.start).regime==='ciclo').length;
-  const entries=viewEmps().filter(e=>e.ativo||dates.some(d=>st(e.id,d))).map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
+  const entries=viewEmps().map(e=>({employee:e,...cycleAnalysis(e,cycle)}));
   const period=policy.cycleStartDay===1?MN[m]+' '+y:'Ciclo '+fd(cycle.start)+' a '+fd(cycle.end);
   const title='<div class="month-summary-head"><div><span class="eyebrow">Análise individual</span><h3>DSR e feriados · '+period+'</h3></div><span class="month-summary-count">'+entries.length+' funcionários</span></div>';
   const weekly=policy.regime==='semanal'&&cycle.end>=new Date(2026,11,14);
@@ -203,8 +207,8 @@ function renderManagerFilter(){
     +options.map(([id,nome])=>'<label><input type="checkbox" data-mf="'+esc(id)+'"'+(managerFilter.has(id)?' checked':'')+'> '+esc(nome)+' <small>'+(counts.get(id)||0)+'</small></label>').join('');
 }
 function renderEmpFilter(){
-  for(const id of [...nameFilter])if(!S.byId?.has(id))nameFilter.delete(id);
-  const pool=byScope().filter(e=>e.ativo||nameFilter.has(e.id)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  for(const id of [...nameFilter])if(!S.byId?.get(id)?.ativo)nameFilter.delete(id);
+  const pool=byScope().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   const chosen=pool.filter(e=>nameFilter.has(e.id));
   $('#efLabel').textContent=!nameFilter.size?'Todos':nameFilter.size===1?(S.byId.get([...nameFilter][0])?.name||'1 funcionário'):nameFilter.size+' funcionários';
   $('#clearFilters').hidden=!nameFilter.size&&!nameQuery&&dsrFilter==='all'&&!roleFilter.size&&!cityFilter.size&&!(canFilterManagers()&&managerFilter.size);
@@ -246,8 +250,7 @@ for(const kind of Object.keys(SCOPE_FILTERS))$(SCOPE_FILTERS[kind].list).addEven
 });
 // Filtro de DSR com as contagens do ciclo exibido (sobre os demais filtros).
 function renderDsrFilter(){
-  const cycle=extractCycle(),days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);
-  const base=filteredEmps().filter(e=>e.ativo||days.some(d=>st(e.id,d))),pending=base.filter(dsrMissing).length;
+  const base=filteredEmps(),pending=base.filter(dsrMissing).length;
   const select=$('#dsrFilter');
   select.options[0].textContent='DSR: todos ('+base.length+')';
   select.options[1].textContent='Falta ajustar o DSR ('+pending+')';
@@ -288,7 +291,7 @@ function filterInfo(){
   return 'Filtros: '+(parts.join(' · ')||'nenhum (todos os funcionários visíveis para o seu login)');
 }
 const extractStamp=()=>'Extraído em '+new Date().toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+' · '+$('#user').textContent;
-const cycleEmps=cycle=>{const days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);return pendingFirst(viewEmps().filter(e=>e.ativo||days.some(d=>st(e.id,d))))};
+const cycleEmps=cycle=>{const days=[];for(let d=cycle.start;+d<=+cycle.end;d=add(d,1))days.push(d);return pendingFirst(viewEmps())};
 // Na planilha, o descanso obrigatório (⛔ na tela) sai com o motivo por extenso.
 const extractCode=(e,d)=>{const o=info(e,d),c=o.c.split(' ')[0];return c==='blocked'?o.detail||'Descanso obrigatório':SHEET_CODE[c]??''};
 const EXTRACTIONS={
@@ -328,14 +331,15 @@ function render(){
   const t=today();let y=D.getFullYear(),m=D.getMonth(),from,to;
   renderMonthSummary();
   renderManagerFilter();renderScopeFilter('role');renderScopeFilter('city');renderEmpFilter();renderExtractMenu();renderDsrFilter();
-  if(S.emps.length&&!viewEmps().length){
+  if(ativos().length&&!viewEmps().length){
     $('#ttl').textContent=MN[m]+' '+y;
     $('#view').innerHTML='<div class="empty-state"><strong>Nenhum funcionário para os filtros escolhidos</strong><p>Mude a busca, a função, a cidade, a seleção de funcionários ou de gestores, ou clique em Limpar filtros.</p></div>';
     $('#alerts').innerHTML='';return;
   }
-  if(!S.emps.length){
+  if(!ativos().length){
     $('#ttl').textContent=MN[m]+' '+y;
-    $('#view').innerHTML='<div class="empty-state"><strong>Equipe ainda não cadastrada</strong><p>Abra Funcionários para adicionar a primeira pessoa à escala.</p></div>';
+    $('#view').innerHTML=S.emps.length?'<div class="empty-state"><strong>Nenhum funcionário ativo</strong><p>Funcionários desativados não aparecem na escala. Para voltar, reative em Funcionários (filtro Desativados).</p></div>'
+      :'<div class="empty-state"><strong>Equipe ainda não cadastrada</strong><p>Abra Funcionários para adicionar a primeira pessoa à escala.</p></div>';
     $('#alerts').innerHTML='';return;
   }
   if(mode==='m'){
@@ -373,7 +377,7 @@ function render(){
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');
-    const tEmps=pendingFirst(viewEmps().filter(e=>e.ativo||days.some(d=>st(e.id,d))));
+    const tEmps=pendingFirst(viewEmps());
     let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="x">⛔</b> Descanso obrigatório <span>· passe o mouse para ver o detalhe</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th><th scope="col" class="jr-col" title="Jornada diária (sem o almoço)">Jornada</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
@@ -392,7 +396,7 @@ function render(){
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
-    const weekEmps=viewEmps().filter(e=>e.ativo||Array.from({length:7},(_,i)=>st(e.id,add(s0,i))).some(Boolean));
+    const weekEmps=viewEmps();
     let h='<p class="week-hint">Deslize para ver os próximos dias →</p><div class="sc" role="region" aria-label="Escala semanal" tabindex="0"><table class="week-table"><thead><tr><th class="nm" scope="col">Funcionário <small>'+weekEmps.length+'</small></th>';
     for(let i=0;i<7;i++){
       const d=add(s0,i),count=weekEmps.filter(e=>W(e.id,d)).length,holiday=holidayOn(d);
