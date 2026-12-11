@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-11 — Banco conta a semana de 14 a 20/12 inteira (migração 032)
+
+- O banco cobrava as 2 folgas da semana de 14 a 20/12/2026 contando só a partir de 16/12. O site conta de segunda a domingo. A publicação do Gerar escala falhava com "Bloqueado: a semana de 16/12/26 a 20/12/26 precisa de 2 DSR ... Restariam 1 dias para DSR" quando a folga caía em 14 ou 15/12.
+- `sql/032_semana_desde_14_12.sql` faz o banco contar a semana inteira a partir de 14/12. A regra de 7 dias seguidos também passa a olhar a partir de 14/12. Desfazer: `sql/032_rollback.sql`. Teste no banco: `tests/semana_desde_14_12.sql`.
+- Se o banco ainda devolver esse erro, o site indica aplicar a 032.
+
 ## 2026-12-11 — Primeiro ciclo de 14/12 a 15/01 e filtro de semanas sem 2 folgas
 
 - **Primeiro ciclo:** vai da segunda **14/12/2026** a 15/01/2027, e não mais do domingo 13/12. O ciclo anterior vai de 16/11 a 13/12/2026, e os seguintes continuam do dia 16 ao dia 15. Valem para a Tabela, as Regras quebradas, o Gerar escala, o Padrão, os Dias fixos e as extrações.

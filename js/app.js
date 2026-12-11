@@ -503,6 +503,8 @@ function explain(error){
   // Conta do regime compensatório (dias × 2 ÷ 7) vinda do banco: a migração 030, que deixa só 2 folgas por semana,
   // ainda não foi aplicada no Supabase.
   if(error.code==='23514'&&/regime compensatório/.test(error.message||''))return error.message+' Essa conta não vale mais (a regra é 2 folgas por semana), mas o banco ainda a usa: aplique sql/030_so_2_folgas_por_semana.sql no Supabase (SQL Editor) e tente de novo.';
+  // Semana de 14 a 20/12/2026 contada só de 16/12 no banco: a migração 032 ainda não foi aplicada no Supabase.
+  if(error.code==='23514'&&/semana de 16\/12\/26 a 20\/12\/26 precisa de 2 DSR/.test(error.message||''))return error.message+' O banco ainda conta essa semana só a partir de 16/12 (uma folga em 14 ou 15/12 não entra). A regra é a semana inteira, de 14 a 20/12: aplique sql/032_semana_desde_14_12.sql no Supabase (SQL Editor) e publique de novo.';
   if(error.code==='23514')return error.message;
   // 57014: o banco cancelou a consulta por tempo ("canceling statement due to statement timeout").
   if(error.code==='57014'||/statement timeout/i.test(error.message||''))return 'O banco demorou demais para responder e cancelou a leitura. Clique em Atualizar. Se continuar, aplique sql/029_leitura_rapida_jornadas.sql no Supabase.';
