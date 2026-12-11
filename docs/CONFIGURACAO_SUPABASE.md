@@ -104,6 +104,16 @@ A empresa manteve o ciclo **do dia 16 ao dia 15 do mês seguinte**. O site usa s
 
 Enquanto o rollback não for rodado, o banco confere o regime compensatório e a regra de DSR por funcionário no mês do calendário, e o Gerar escala mostra o aviso.
 
+## Migração 029 — leitura mais rápida dos lançamentos
+
+Corrige o erro **"canceling statement due to statement timeout"** ao abrir a escala ("Não foi possível carregar a escala"). A regra de acesso da tabela `jornadas` (018) conferia a permissão em cada lançamento; com muitos funcionários e semanas de escala, a leitura passava do tempo máximo do Supabase. A 029 monta a lista de funcionários que o login pode ver uma vez por consulta (`funcionarios_visiveis`, com a mesma regra `pode_ver_funcionario`) e cada lançamento só confere se o funcionário está nessa lista.
+
+1. No **SQL Editor**, execute `sql/029_leitura_rapida_jornadas.sql` inteiro (precisa da 025). Não altera dados nem as rotinas de gravação.
+2. Rode `sql/admin/verificar_migracoes.sql`: a coluna `029_leitura_rapida_jornadas` fica `true`.
+3. Abra o site e confira a escala com um login de cada tipo que vocês usam: cada um vê os mesmos funcionários de antes.
+
+Medição num banco de teste com 480 funcionários fictícios e 7 semanas de escala (23.520 lançamentos): o login geral passou de 6 a 15 segundos para menos de 0,6 segundo, e o gestor, de 6 a 9 segundos para menos de 0,4 segundo, com exatamente os mesmos lançamentos. Para desfazer: `sql/029_rollback.sql`.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.
