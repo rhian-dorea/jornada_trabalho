@@ -129,5 +129,5 @@ test('site no mês do calendário mesmo com o banco ainda em 16 (antes da 028); 
   // Banco ainda sem a 028: publicar com a regra da empresa segue; outra regra pede a migração.
   assert.match(page, /error\?\.code === '22023' && \/Ciclo inválido\//);
   assert.match(page, /rode a migração sql\/028_ciclo_mes_calendario\.sql/);
-  assert.match(read('index.html'), /app\.js\?v=desativados/);
+  assert.match(read('index.html'), /app\.js\?v=filtro-dsr/);
 });

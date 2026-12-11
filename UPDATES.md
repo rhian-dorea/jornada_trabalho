@@ -1,5 +1,9 @@
 # Atualizações
 
+## 2026-12-11 — Correção: escala não abria ("cycle is not defined")
+
+- Depois da atualização que esconde os funcionários desativados, o filtro de DSR da página de escalas usava o ciclo sem defini-lo: a escala ficava carregando, com "Falha de conexão" e o aviso "cycle is not defined". Não era o banco nem a migração 028.
+
 ## 2026-12-11 — Funcionário desativado some da escala
 
 - Na página de escalas (calendário mensal, tabela, semana, dia, análise de DSR, filtros, férias e extrações .xlsx) só aparecem funcionários ativos. Antes, o desativado continuava aparecendo quando tinha lançamentos no período.
