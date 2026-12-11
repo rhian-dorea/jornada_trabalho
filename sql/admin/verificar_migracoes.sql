@@ -1,6 +1,6 @@
 -- ATENÇÃO (repositório público): copie este modelo para sql/admin/privado/ antes de preencher com e-mails,
 -- nomes ou matrículas reais. A pasta privado/ é ignorada pelo git; aqui fica só o modelo.
--- Quais migrações já estão aplicadas neste banco? (013 a 031) Só lê dados. Cole no SQL Editor e clique em Run.
+-- Quais migrações já estão aplicadas neste banco? (013 a 032) Só lê dados. Cole no SQL Editor e clique em Run.
 -- Cada coluna "true" indica migração aplicada. Aplique as que estiverem "false", em ordem.
 select
   coalesce((select public.dsr_minimo_mensal(date '2026-12-20') = 7
@@ -34,4 +34,6 @@ select
     and coalesce((select regras->>'regime_dsr' = 'semanal' and regras->>'meta_dez_2026' = 'off'
                      from public.config_escala where id = 1), false)                 as "030_so_2_folgas_por_semana",
   exists(select 1 from pg_trigger where tgname = 'validar_maximo_dsr_semana'
-           and tgrelid = 'public.jornadas'::regclass)                               as "031_maximo_2_dsr_semana";
+           and tgrelid = 'public.jornadas'::regclass)                               as "031_maximo_2_dsr_semana",
+  coalesce(pg_get_functiondef(to_regprocedure('public.validar_dsr_mensal_trigger()'))
+             like '%if v_semana >= date ''2026-12-14'' then%', false)                as "032_semana_desde_14_12";

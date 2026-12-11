@@ -133,6 +133,16 @@ A regra da empresa é **2 folgas em cada semana de segunda a domingo, nem mais n
 
 A conferência acontece no fim de cada gravação. Por isso, ao publicar pelo Gerar escala, trocar o dia da folga (um dia vira trabalho e outro vira folga) funciona normalmente. Na tela, para mudar o dia de uma folga numa semana que já tem 2, limpe ou troque antes uma delas. Semanas que já têm 3 folgas continuam como estão, mas aparecem na tabela "Regras quebradas", e o banco recusa uma nova folga nelas. Para desfazer: `sql/031_rollback.sql`.
 
+## Migração 032 — semana de 14 a 20/12 inteira no banco
+
+Até a 031, na semana de 14 a 20/12/2026 o banco contava só os dias a partir de 16/12. O site conta a semana inteira, de segunda a domingo. Por isso uma folga lançada em 14 ou 15/12 não valia para o banco, e a publicação parava com "Bloqueado: a semana de 16/12/26 a 20/12/26 precisa de 2 DSR ... Restariam 1 dias para DSR".
+
+1. No **SQL Editor**, execute `sql/032_semana_desde_14_12.sql` inteiro. Pode rodar mais de uma vez e não altera lançamentos.
+2. Rode `sql/admin/verificar_migracoes.sql`: a coluna `032_semana_desde_14_12` fica `true`.
+3. Publique de novo a escala que tinha falhado. O que já foi gravado continua.
+
+Para desfazer: `sql/032_rollback.sql`, que volta à função da 028.
+
 ## Correção de erro `column "empresa_id" does not exist`
 
 Se os scripts 007–010 já foram aplicados, mas gravar uma jornada apresenta esse erro, execute **somente `sql/011_compatibilidade_banco_legado.sql`**, inteiro, no SQL Editor. Ele corrige funções para funcionar com ou sem a estrutura opcional de empresa/horários. Não adiciona colunas, não troca de banco e não regrava funcionários ou jornadas. Depois, atualize o site e repita a operação. Não é necessário reaplicar os scripts de criação de tabelas para resolver esse erro.

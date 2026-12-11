@@ -85,6 +85,6 @@ test('banco (031): gatilho adiado que recusa o 3º DSR da semana; rollback, veri
   const t = read('tests/maximo_2_dsr_semana.sql');
   assert.match(t, /Falha: 3º DSR na semana aceito/);
   assert.match(t, /Falha: troca do dia do DSR deixou % DSR/);
-  assert.match(read('sql/admin/verificar_migracoes.sql'), /as "031_maximo_2_dsr_semana";/);
+  assert.match(read('sql/admin/verificar_migracoes.sql'), /as "031_maximo_2_dsr_semana"[,;]/);
   assert.match(read('docs/CONFIGURACAO_SUPABASE.md'), /## Migração 031 — no máximo 2 DSR por semana/);
 });
