@@ -555,6 +555,8 @@ async function setSt(id,ds,v){
 }
 // Janela do dia: cada funcionário tem o grupo T · D · Limpar e os avisos da regra em destaque logo abaixo.
 const DAY_OPTIONS=[['T','T','Trabalho','Dia de trabalho','seg-t'],['F','D','DSR','Descanso semanal','seg-d'],['','—','Limpar','Sem lançamento','seg-x']];
+// Dia de feriado da pessoa: no lugar do DSR fica FE · Feriado (feriado não trabalhado), para voltar a marcar depois de limpar.
+const HOLIDAY_OPTION=['H','FE','Feriado','Feriado não trabalhado','seg-h'];
 const dayNote=(kind,icon,title,text)=>'<div class="dr-note '+kind+'"><i aria-hidden="true">'+icon+'</i><span><b>'+esc(title)+'</b>'+(text?' '+esc(text):'')+'</span></div>';
 const longDate=d=>{const s=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});return s.charAt(0).toUpperCase()+s.slice(1)};
 function renderDayRows(ds){
@@ -576,8 +578,8 @@ function renderDayRows(ds){
     const noOff=reasons.length>0||blockingWarnings.length>0;
     const meta=[e.role,e.equipe,e.ativo?'':'Desativado'].filter(Boolean).join(' · ');
     const holidayReasons=holidayOf(e,d)?restReasonsOn(e,d):[];
-    const state={T:{on:c==='T',off:Boolean(bl)||!can,why:bl},F:{on:c==='F'||c==='H',off:!can||noOff,why:noOff?'Aviso já exibido na escala; DSR indisponível neste dia':''},'':{on:false,off:!c||!can||c==='V',why:''}};
-    const options=DAY_OPTIONS.map(([s,letter,label,hint,css])=>{const x=state[s];
+    const state={T:{on:c==='T',off:Boolean(bl)||!can,why:bl},F:{on:c==='F'||c==='H',off:!can||noOff,why:noOff?'Aviso já exibido na escala; DSR indisponível neste dia':''},H:{on:c==='H'&&Boolean(rawSt(e.id,d)),off:!can,why:''},'':{on:false,off:!c||!can||c==='V',why:''}};
+    const options=(holidayOf(e,d)?DAY_OPTIONS.map(o=>o[0]==='F'?HOLIDAY_OPTION:o):DAY_OPTIONS).map(([s,letter,label,hint,css])=>{const x=state[s];
       return '<button type="button" class="seg-opt '+css+(x.on?' on':'')+'" data-s="'+s+'" data-e="'+e.id+'" aria-pressed="'+x.on+'"'+(x.why?' title="'+esc(x.why)+'"':'')+(x.off?' disabled':'')+'><i aria-hidden="true">'+letter+'</i><span><b>'+label+'</b><small>'+hint+'</small></span></button>'}).join('');
     const notes=[
       c==='V'?dayNote('vac','F','Férias.',o.detail):'',
@@ -591,7 +593,7 @@ function renderDayRows(ds){
     if(can)pickable.push(e.id);
     return '<div class="dr"><div class="person">'+pick+'<span class="av '+e.sex+'">'+esc(e.name.charAt(0).toUpperCase())+'</span><span><b>'+esc(e.name)+'</b><small>'+esc(meta)+'</small></span></div><span class="status-pill '+o.c+'">'+o.t+'</span><div class="seg" role="group" aria-label="'+esc('Situação de '+e.name)+'">'+options+'</div>'+(notes?'<div class="dr-notes">'+notes+'</div>':'')+'</div>';
   }).join(''):'<div class="empty">Nenhum funcionário encontrado para este filtro.</div>';
-  $('#dB').dataset.pickable=pickable.join(',');updateBatchBar();
+  $('#dB').dataset.pickable=pickable.join(',');$('#dBatchH').hidden=!emps.some(e=>holidayOf(e,d));updateBatchBar();
 }
 function openDay(ds,selectedId){
   if(!ds)return;
@@ -772,19 +774,20 @@ function batchReason(e,date,v){
   if(!e.ativo)return 'funcionário desativado';
   if(v==='')return c?'':'igual';
   if(v==='T')return c==='T'?'igual':check(e,date)||'';
+  if(v==='H')return !holidayOf(e,date)?'não é feriado para este funcionário':rawSt(e.id,date)?(st(e.id,date)==='H'?'igual':''):'';
   if(c==='F'||c==='H'&&holidayOf(e,date))return 'igual';
   return holidayOf(e,date)?'':validateWeeklyDsrMax(e,date,st)||'';
 }
 async function launchBatch(v){
   if(!batchMode()||busy)return;
-  const ds=$('#dB').dataset.d,date=fromKey(ds),label={T:'Trabalho',F:'DSR','':'Limpar'}[v];
+  const ds=$('#dB').dataset.d,date=fromKey(ds),label={T:'Trabalho',F:'DSR',H:'Feriado','':'Limpar'}[v];
   const items=[],skipped=[];let same=0;
   for(const id of dayPick){
     const e=empOf(id);if(!e)continue;
     const why=batchReason(e,date,v);
     if(why==='igual'){same++;continue}
     if(why){skipped.push([e.name,why]);continue}
-    items.push({funcionario_id:id,data:ds,situacao:v===''?null:v==='T'?'trabalho':holidayOf(e,date)?'feriado':'folga'});
+    items.push({funcionario_id:id,data:ds,situacao:v===''?null:v==='T'?'trabalho':v==='H'||holidayOf(e,date)?'feriado':'folga'});
   }
   const list=rows=>'<ul>'+rows.map(([n,why])=>'<li><b>'+esc(n)+'</b> — '+esc(why)+'</li>').join('')+'</ul>';
   const report=(ok,failed)=>$('#dBatchMsg').innerHTML=
@@ -818,7 +821,7 @@ document.addEventListener('keydown',ev=>{
   // Atalhos na janela de um funcionário: T = Trabalho, D = DSR, Delete = Limpar.
   if(open==='ovDay'&&$('#ovDay').classList.contains('single-employee')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!ev.target.matches('input,select,textarea')){
     const s=({t:'T',d:'F',delete:''})[ev.key.toLowerCase()];
-    if(s!==undefined){ev.preventDefault();$('#dB .seg-opt[data-s="'+s+'"]:not(:disabled)')?.click();return}
+    if(s!==undefined){ev.preventDefault();($('#dB .seg-opt[data-s="'+s+'"]:not(:disabled)')||s==='F'&&$('#dB .seg-opt[data-s="H"]:not(:disabled)'))?.click();return}
   }
   if(ev.key!=='Tab')return;
   const items=[...$('#'+open).querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')].filter(x=>x.offsetParent!==null);

@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-11 — Opção FE (Feriado) na janela do dia
+
+- Quando o dia é feriado para o funcionário, a janela do dia mostra **FE · Feriado** no lugar de DSR. Assim dá para marcar o feriado de novo depois de limpar, sem o dia ficar em branco. A tecla D também marca FE nesse dia.
+- Na janela com todos do dia, aparece o botão **Feriado (FE) para os marcados** quando alguém tem feriado naquele dia. Quem não tem feriado nesse dia (outra cidade) fica de fora, com o motivo.
+
 ## 2026-12-11 — Lançar Trabalho, DSR ou Limpar para vários de uma vez
 
 - Na janela **Lançamentos do dia** (clique no dia, ou "Ver todos do dia"), cada funcionário tem uma caixa de marcação. Em cima ficam "Marcar todos os mostrados" e os botões **Trabalho para os marcados**, **DSR para os marcados** e **Limpar os marcados**.
