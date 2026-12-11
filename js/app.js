@@ -3,12 +3,12 @@ import { calendarStatus } from './dsr-date.js?v=20261205-1';
 import { db, configured, profile, employees, journeys, saveEmployee, saveJourney, companySettings, scheduleConfig, managers, setManager, workHours, schedulePatterns, vacations, saveVacation, removeVacation, dsrRegimes } from './data.js?v=ciclo-mes';
 import { definirFerias, feriasNoDia, feriasCarregadas, validarFerias, descreverFerias, diasDeFerias, voltaMinima, voltaPadrao, ultimoDia, brKey, dsrDepoisDasFerias, FERIAS_MIN_DIAS, FERIAS_PADRAO_DIAS } from './ferias.js?v=ferias';
 import { validateWork, assessWork, workRestrictions, workWarnings, canonicalRole } from './rules.js?v=ciclo-mes';
-import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=ciclo-mes';
+import { defaults, normalizeSettings, coverageGap, scheduleConfigFrom } from './settings.js?v=visao-mes';
 import { dayPeople, showCoverageAlert, mondayOffset } from './calendar-state.js?v=20261119-2';
 import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateCycleDsrWork, validate5x2Work, weeklyDsr, weeklyRestRestrictions, cycleRestRestrictions } from './monthly-dsr.js?v=ciclo-mes';
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-mes';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
-import { initGenerator } from './generator-page.js?v=ciclo-mes';
+import { initGenerator } from './generator-page.js?v=visao-mes';
 import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=ferias';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, vigenciasNoPeriodo, colunasJornada } from './jornada-horario.js?v=jornada-extracao';
 import { initHoursPage } from './jornada-page.js?v=ciclo-mes';
@@ -270,10 +270,12 @@ document.addEventListener('click',ev=>{for(const id of ['managerFilter','empFilt
 const canExtract=()=>['administrador','gestor','gerente','geral'].includes(role);
 // Tabela e Mensal: ciclo que começa no mês exibido (como a Tabela e a análise). Semanal: ciclo da semana exibida.
 const extractCycle=()=>mode==='w'?cycleFor(D):cycleStartingIn(D);
+// Nome do ciclo: o mês ("Dezembro 2026") quando o ciclo é o mês do calendário.
+const cycleName=c=>c.start.getDate()===1?MN[c.start.getMonth()]+' '+c.start.getFullYear():'Ciclo '+fd(c.start).slice(0,5)+' a '+fd(c.end).slice(0,5);
 let extracting=false;
 function renderExtractMenu(){
   $('#extractMenu').hidden=!canExtract();
-  $('#exLabel').textContent='Ciclo '+fd(extractCycle().start).slice(0,5)+' a '+fd(extractCycle().end).slice(0,5);
+  $('#exLabel').textContent=cycleName(extractCycle());
 }
 function filterInfo(){
   const parts=[];
@@ -339,10 +341,12 @@ function render(){
   if(mode==='m'){
     $('#ttl').textContent=MN[m]+' '+y;
     const f=new Date(y,m,1),nd=new Date(y,m+1,0).getDate(),wks=Math.ceil((mondayOffset(f)+nd)/7);from=f;to=new Date(y,m,nd);
-    // Ciclos (o mês do calendário ou o ciclo configurado): tom e faixa em relevo próprios, alternando entre dois estilos; legenda fora dos dias.
+    // Visão do mês do calendário, do dia 1º ao último dia. Com o ciclo no mês (padrão), o ciclo é o próprio mês: sem
+    // legenda nem etiquetas de início e fim de ciclo. Com outro dia de início, cada ciclo tem tom e faixa próprios.
+    const mesCiclo=getDsrPolicy().cycleStartDay===1;
     const cycleOf=d=>{const c=cycleFor(d);return{...c,css:'cyc-'+((c.start.getFullYear()*12+c.start.getMonth())%2?'b':'a')}};
-    let h='<div class="cycle-legend" aria-label="Ciclos da escala">'+[...new Map([...Array(wks*7)].map((_,i)=>cycleOf(add(f,i-mondayOffset(f)))).map(c=>[+c.start,c])).values()]
-      .map(c=>'<span class="cycle-chip '+c.css+'"><i aria-hidden="true"></i>Ciclo '+fd(c.start).slice(0,5)+' a '+fd(c.end).slice(0,5)+'</span>').join('')+'</div>';
+    let h=mesCiclo?'':'<div class="cycle-legend" aria-label="Ciclos da escala">'+[...new Map([...Array(wks*7)].map((_,i)=>cycleOf(add(f,i-mondayOffset(f)))).map(c=>[+c.start,c])).values()]
+      .map(c=>'<span class="cycle-chip '+c.css+'"><i aria-hidden="true"></i>'+cycleName(c)+'</span>').join('')+'</div>';
     h+='<div class="cal">'+[1,2,3,4,5,6,0].map(i=>'<div class="h">'+WD[i]+'</div>').join('');
     for(let i=0;i<wks*7;i++){
       const d=add(f,i-mondayOffset(f)),cyc=cycleOf(d);
@@ -352,7 +356,7 @@ function render(){
       const warnings=workEntries.filter(x=>x.warnings.length).length;
       const cover=coverageGap(d,viewEmps(),W,S.settings);
       const holiday=holidayOn(d);
-      h+='<div class="d '+cyc.css+' '+(+d===+cyc.start?'cyc-start ':'')+(+d===+cyc.end?'cyc-end ':'')+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span>'+(+d===+cyc.start?'<span class="cyc-label">Início de ciclo</span>':+d===+cyc.end?'<span class="cyc-label">Fim de ciclo</span>':'')+'<span class="weekday">'+WD[d.getDay()]+'</span></div>'
+      h+='<div class="d '+cyc.css+' '+(+d===+cyc.start?'cyc-start ':'')+(+d===+cyc.end?'cyc-end ':'')+(d.getMonth()!==m?'o ':'')+([0,6].includes(d.getDay())?'weekend ':'')+(d.getDay()===0?'s ':'')+(holiday?'holiday-day ':'')+(+d===+t?'t':'')+'" data-day="'+key(d)+'"><div class="day-head"><span class="n">'+d.getDate()+'</span>'+(mesCiclo?'':+d===+cyc.start?'<span class="cyc-label">Início de ciclo</span>':+d===+cyc.end?'<span class="cyc-label">Fim de ciclo</span>':'')+'<span class="weekday">'+WD[d.getDay()]+'</span></div>'
         +(showCoverageAlert(working.length,cover.missing)?'<span class="coverage-alert" title="Cobertura mínima: '+cover.minimum+' · Trabalhando: '+cover.count+'">⛔ Faltam '+cover.missing+'</span>':'')
         +(holiday?'<span class="holiday" title="'+esc(holiday.nome)+'">◆ Feriado · '+esc(holiday.nome)+'</span>':'')
         +daySummary([{count:working.length,one:'trabalha',many:'trabalham',css:'work'},{count:off.length,one:'DSR',many:'DSR',css:'off'},{count:emps.filter(e=>st(e.id,d)==='V').length,one:'de férias',many:'de férias',css:'vacation'},
@@ -365,7 +369,7 @@ function render(){
   }else if(mode==='t'){
     // Tabela do ciclo no formato da planilha: só os dias do ciclo (mês do calendário ou o ciclo configurado).
     const cycle=cycleStartingIn(D),s0=cycle.start,last=cycle.end;from=s0;to=last;
-    $('#ttl').textContent='Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
+    $('#ttl').textContent=cycle.start.getDate()===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
     const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'');

@@ -17,7 +17,7 @@ No resumo abaixo do calendário, **DSR** conta as datas de descanso e **Faltam**
 
 ## Ciclo da escala: o mês do calendário
 
-A escala é planejada por mês, do dia 1º ao último dia do mês (migração 028; `dia_inicio_ciclo = 1` em `config_escala`). Antes era do dia 16 ao dia 15 do mês seguinte, o que continua disponível com `dia_inicio_ciclo = 16`. **Dezembro/2026 é o mês da transição:** de 1 a 15/12 vale a regra antiga (6×1) e as regras do ciclo contam de 16 a 31/12. O primeiro mês inteiro na nova regra é **janeiro/2027**.
+A escala é planejada por mês, do dia 1º ao último dia do mês (migração 028; `dia_inicio_ciclo = 1` em `config_escala`). Antes era do dia 16 ao dia 15 do mês seguinte. O site usa sempre o mês, mesmo antes da 028; a migração ajusta o banco (regime compensatório e regra gravada por mês). **Dezembro/2026 é o mês da transição:** de 1 a 15/12 vale a regra antiga (6×1) e as regras do ciclo contam de 16 a 31/12. O primeiro mês inteiro na nova regra é **janeiro/2027**.
 
 ```
 Dezembro/2026:  01–15 regra antiga · 14–20/12 (conta 16–20) · 21–27/12 · 28/12–03/01
