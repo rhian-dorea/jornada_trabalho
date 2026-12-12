@@ -1139,10 +1139,13 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
   .schedule-filters .mf-list { width: min(320px, 86vw); min-width: 0; }
 }
 
-/* Escalas › Tabela: só a barra de rolagem de cima para baixo. A tabela ocupa a largura do painel (as colunas
-   dos dias dividem o espaço que sobra), então não há rolagem para o lado; a caixa rola só na vertical e o
-   cabeçalho dos dias fica preso no topo dela. Em tela estreita as colunas fixas e as letras diminuem. */
-.cycle-sheet-wrap { max-height: calc(100vh - 150px); min-height: 320px; overflow-x: hidden; overflow-y: auto; }
+/* Escalas › Tabela: a tabela ocupa a largura do painel (as colunas dos dias dividem o espaço que sobra), sem
+   rolagem para o lado. Ela não tem rolagem própria: rola com a página, e o cabeçalho (semanas, datas e
+   "Trabalhando") fica congelado logo abaixo do menu do topo (--sticky-top = altura do menu). Em tela estreita
+   as colunas fixas e as letras diminuem. */
+.cycle-sheet-wrap { min-height: 320px; overflow: clip; }
+.cycle-sheet { --sticky-top: var(--nav-h, 0px); }
+.cycle-sheet tbody th { top: auto; }
 .cycle-sheet { width: 100%; min-width: 0; table-layout: fixed; }
 .cycle-sheet th.day-col, .cycle-sheet td.c { width: auto; min-width: 0; max-width: none; overflow: hidden; }
 @media (max-width: 1299px) {
@@ -1160,7 +1163,8 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 }
 /* Celular: os 31 dias não cabem na largura; aí a tabela volta a rolar para o lado. */
 @media (max-width: 699px) {
-  .cycle-sheet-wrap { overflow-x: auto; }
+  .cycle-sheet-wrap { max-height: calc(100vh - 150px); overflow: auto; }
+  .cycle-sheet { --sticky-top: 0px; }
   .cycle-sheet { width: auto; table-layout: auto; }
   .cycle-sheet th.day-col, .cycle-sheet td.c { width: 26px; min-width: 26px; }
 }
@@ -1416,7 +1420,7 @@ td.f.auto { outline: 1.5px dashed var(--d-tx); outline-offset: -3px; }
 .day-batch-msg ul { margin: 4px 0 0; padding-left: 18px; }
 
 /* Tabela: linha "Trabalhando" (quantos trabalham em cada dia, com os filtros), presa abaixo das datas. */
-.cycle-sheet thead tr.count-row > * { position: sticky; top: var(--sheet-head, 40px); z-index: 3; height: 22px; padding: 0; border-bottom: 2px solid var(--navy2); background: var(--card); }
+.cycle-sheet thead tr.count-row > * { position: sticky; top: calc(var(--sticky-top, 0px) + var(--sheet-head, 40px)); z-index: 3; height: 22px; padding: 0; border-bottom: 2px solid var(--navy2); background: var(--card); }
 .cycle-sheet thead tr.count-row th.nm { z-index: 5; padding: 0 8px; color: var(--navy); font-size: 9.5px; text-align: left; }
 .cycle-sheet thead tr.count-row td.cnt { color: var(--t-tx); font-size: 11px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
 .cycle-sheet thead tr.count-row td.cnt.zero { color: var(--mut); font-weight: 600; }
@@ -1427,13 +1431,13 @@ td.f.auto { outline: 1.5px dashed var(--d-tx); outline-offset: -3px; }
    2 DSR por semana); embaixo, as datas em cinza claro. Os dias do ciclo (ex.: 16 a 15) têm uma barra azul sob a data;
    os dias de fora, que só completam a semana, ficam hachurados e esmaecidos. Linha forte entre as semanas e azul
    onde o ciclo começa e termina; linhas dos funcionários alternadas. */
-.cycle-sheet thead tr.wk-row th { top: 0; z-index: 4; height: 24px; padding: 0 6px; border-right: 1px solid var(--bd); border-bottom: 0; background: var(--sh-head); color: var(--navy); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: bottom; }
+.cycle-sheet thead tr.wk-row th { top: var(--sticky-top, 0px); z-index: 4; height: 24px; padding: 0 6px; border-right: 1px solid var(--bd); border-bottom: 0; background: var(--sh-head); color: var(--navy); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: bottom; }
 .cycle-sheet thead tr.wk-row th.wk-band { padding: 0 4px; overflow: hidden; border-right: 0; background: var(--sh-band); color: var(--sh-band-tx); font-size: 10px; letter-spacing: .02em; text-align: center; text-overflow: ellipsis; text-transform: none; vertical-align: middle; white-space: nowrap; }
 .cycle-sheet thead tr.wk-row th.wk-band small { display: inline; margin-left: 6px; color: inherit; font-size: 9.5px; font-weight: 600; opacity: .78; }
 .cycle-sheet thead tr.wk-row th.wk-band.wk-start { border-left: 2px solid var(--card); }
 .cycle-sheet thead tr.wk-row th.nm { z-index: 6; padding: 0 8px 6px; }
 .cycle-sheet thead tr.wk-row th.nm, .cycle-sheet thead tr.wk-row th.sx-col, .cycle-sheet thead tr.wk-row th.dsr-col { border-bottom: 1px solid var(--bd); color: var(--mut); }
-.cycle-sheet thead tr.day-row th.day-col { top: var(--sheet-week, 24px); z-index: 3; padding: 4px 0 6px; background: var(--sh-head); color: var(--mut); font-weight: 700; text-transform: uppercase; box-shadow: inset 0 -3px 0 var(--cyc-a); }
+.cycle-sheet thead tr.day-row th.day-col { top: calc(var(--sticky-top, 0px) + var(--sheet-week, 24px)); z-index: 3; padding: 4px 0 6px; background: var(--sh-head); color: var(--mut); font-weight: 700; text-transform: uppercase; box-shadow: inset 0 -3px 0 var(--cyc-a); }
 .cycle-sheet thead tr.day-row th.day-col b { color: var(--navy); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .cycle-sheet thead tr.day-row th.day-col.wkd { background-color: var(--weekend); }
 .cycle-sheet thead tr.day-row th.day-col.holiday-col { background-color: var(--holiday-bg); }

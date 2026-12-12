@@ -1,5 +1,14 @@
 # Atualizações
 
+## 2026-12-11 — Cabeçalho da Tabela congelado
+
+- Na visão **Tabela**, ficam congeladas logo abaixo do menu do topo ao rolar a página:
+  - a faixa das semanas;
+  - a linha com a letra do dia e a data;
+  - a linha "Trabalhando" (quantos trabalham no dia).
+- Antes elas só ficavam presas dentro da caixa da tabela e sumiam ao rolar a página.
+- No celular, a tabela continua rolando dentro da própria caixa, com o cabeçalho preso no topo dela.
+
 ## 2026-12-11 — Tabela com visual empresarial
 
 - A visão **Tabela** ganhou um cabeçalho mais limpo, em duas linhas:

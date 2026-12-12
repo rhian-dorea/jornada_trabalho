@@ -22,7 +22,7 @@ test('dias do ciclo com cor nas datas; os de fora esmaecidos; DSR da linha só n
   assert.match(app, /class="cyc-key"><i><\/i> Dias do ciclo/);
   assert.match(app, /class="out-key"><i><\/i> Fora do ciclo/);
   assert.match(app, /an=cycleAnalysis\(e,cycle\)/);
-  assert.match(css, /\.cycle-sheet thead tr\.day-row th\.day-col \{ top: var\(--sheet-week, 24px\);[^}]*box-shadow: inset 0 -3px 0 var\(--cyc-a\); \}/);
+  assert.match(css, /\.cycle-sheet thead tr\.day-row th\.day-col \{ top: calc\(var\(--sticky-top, 0px\) \+ var\(--sheet-week, 24px\)\);[^}]*box-shadow: inset 0 -3px 0 var\(--cyc-a\); \}/);
   assert.match(css, /\.cycle-sheet thead tr\.day-row th\.day-col\.out-cycle \{ opacity: 1; background-image: repeating-linear-gradient/);
   assert.match(css, /\.cycle-sheet \.out-cycle \{ opacity: \.5; \}/);
 });
@@ -35,4 +35,15 @@ test('Tabela empresarial: faixa "Semana N" de segunda a domingo em cima das data
   assert.match(css, /\.cycle-sheet thead tr\.wk-row th\.wk-band \{[^}]*background: var\(--sh-band\);/);
   assert.match(css, /\.cycle-sheet \.wk-start \{ border-left: 2px solid var\(--sh-sep\); \}/);
   assert.equal(css.match(/--sh-band: #/g).length, 2);   // claro e escuro
+});
+
+test('Tabela: semanas, datas e "Trabalhando" congelados abaixo do menu ao rolar a página', () => {
+  // A caixa da tabela não rola sozinha no computador (overflow: clip), então o cabeçalho prende na página.
+  assert.match(css, /\.cycle-sheet-wrap \{ min-height: 320px; overflow: clip; \}/);
+  assert.match(css, /\.cycle-sheet \{ --sticky-top: var\(--nav-h, 0px\); \}/);
+  assert.match(css, /\.cycle-sheet thead tr\.wk-row th \{ top: var\(--sticky-top, 0px\);/);
+  assert.match(css, /\.cycle-sheet tbody th \{ top: auto; \}/);
+  // Celular: a tabela rola para o lado dentro da caixa; o cabeçalho prende no topo dela.
+  assert.match(css, /\.cycle-sheet-wrap \{ max-height: calc\(100vh - 150px\); overflow: auto; \}\r?\n  \.cycle-sheet \{ --sticky-top: 0px; \}/);
+  assert.match(app, /sheet\.style\.setProperty\('--nav-h',\(\$\('\.main-nav'\)\?\.offsetHeight\|\|0\)\+'px'\)/);
 });

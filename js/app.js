@@ -449,9 +449,10 @@ function render(){
       h+='<td class="dsr-col" title="'+esc(an.dsr.granted+' DSR no ciclo')+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
-    // Ao rolar a tabela ficam presas no topo: a faixa das semanas, as datas logo abaixo e a linha "Trabalhando".
+    // Ao rolar a página ficam congeladas logo abaixo do menu do topo: a faixa das semanas, a linha das datas (letra
+    // do dia e data) e a linha "Trabalhando".
     const sheet=$('#view .cycle-sheet'),[band,head]=sheet?.tHead?.rows||[];
-    if(band&&head){sheet.style.setProperty('--sheet-week',band.offsetHeight+'px');sheet.style.setProperty('--sheet-head',band.offsetHeight+head.offsetHeight+'px')}
+    if(band&&head){sheet.style.setProperty('--nav-h',($('.main-nav')?.offsetHeight||0)+'px');sheet.style.setProperty('--sheet-week',band.offsetHeight+'px');sheet.style.setProperty('--sheet-head',band.offsetHeight+head.offsetHeight+'px')}
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();
