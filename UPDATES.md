@@ -1,5 +1,19 @@
 # Atualizações
 
+## 2026-12-11 — Tabela com as semanas completas do ciclo
+
+- A visão **Tabela** agora mostra as semanas inteiras (segunda a domingo) que o ciclo toca, porque a regra de 2 DSR conta por semana.
+  - Exemplo: o ciclo de 16/01 a 15/02 aparece de 11/01 (segunda) a 21/02 (domingo).
+- Na linha das datas, os dias do ciclo ficam em azul, com uma faixa embaixo. Os dias de fora, que só completam a semana, ficam esmaecidos.
+- Os cálculos não mudam: o DSR do ciclo na última coluna continua contando só os dias do ciclo. As visões Mensal e Semanal e as extrações também não mudam.
+
+## 2026-12-11 — Filtros da página Escalas funcionando juntos
+
+- Os filtros **Funcionários**, **Função**, **Cidade**, **Gestores**, **DSR** e a busca agora funcionam juntos, como no Excel. Cada lista mostra só as opções que existem com os outros filtros aplicados, com a quantidade de pessoas.
+  - Exemplo: ao escolher uma cidade, a lista de funcionários, de funções e de gestores passa a ter só os daquela cidade.
+- O primeiro item de cada lista agora é **Selecionar todos**. Marcado, mostra todos. Desmarcado, desmarca todos, e você marca só os que quer ver.
+- Partindo de "todos", desmarcar uma opção deixa as outras marcadas. Marcar todas de novo volta a "todos".
+
 ## 2026-12-11 — Jornada: só o horário atual
 
 - No **Resumo do período** e nas **extrações** (Escala do ciclo, Resumo do período, Resumo DSR e Funcionários), a jornada mostra só o horário atual: o último cadastrado na página Jornada.

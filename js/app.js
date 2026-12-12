@@ -118,28 +118,46 @@ let managerFilter=new Set((()=>{try{return JSON.parse(localStorage.getItem('filt
 // Desativado some de tudo, mesmo com lançamentos no período; volta ao ser reativado. Ele continua só na tela
 // Funcionários (filtro "Desativados"), para poder ser reativado.
 const ativos=()=>S.emps.filter(e=>e.ativo);
-const byManager=()=>canFilterManagers()&&managerFilter.size?ativos().filter(e=>managerFilter.has(e.gestor_id||'')):ativos();
 // Filtros por função e por cidade (município do cadastro), todos os perfis: vazio = todas; '' = sem função / sem município.
 let roleFilter=new Set(),cityFilter=new Set();
-const byScope=()=>byManager().filter(e=>(!roleFilter.size||roleFilter.has(e.role||''))&&(!cityFilter.size||cityFilter.has(e.municipio||'')));
 // Filtro por funcionário (todos os perfis): seleção na lista e/ou nome digitado; vale só para a página de escalas.
 let nameFilter=new Set(),nameQuery='';
 // Filtro de DSR (todos os perfis): 'pending' = falta ajustar o DSR do ciclo exibido; 'ok' = DSR em dia;
 // 'week-ne' / 'week-lt' / 'week-gt' = alguma semana (segunda a domingo) do ciclo exibido com DSR diferente de 2,
 // menos de 2 ou mais de 2.
 let dsrFilter='all';
-const filteredEmps=()=>{
-  let list=byScope();
-  if(nameFilter.size)list=list.filter(e=>nameFilter.has(e.id));
-  if(nameQuery)list=list.filter(e=>plain(e.name).includes(nameQuery));
-  return list;
+// Filtros cruzados (como no Excel): cada filtro mostra só as opções que existem com os OUTROS filtros aplicados.
+// Conjunto vazio = todos marcados (sem filtro); NONE = nenhum marcado (desmarcou "Selecionar todos").
+const NONE='\u0000nenhum';
+const FACETS={
+  m:e=>!canFilterManagers()||!managerFilter.size||managerFilter.has(e.gestor_id||''),
+  r:e=>!roleFilter.size||roleFilter.has(e.role||''),
+  c:e=>!cityFilter.size||cityFilter.has(e.municipio||''),
+  n:e=>!nameFilter.size||nameFilter.has(e.id),
+  q:e=>!nameQuery||plain(e.name).includes(nameQuery),
+  d:e=>dsrFilter==='all'||(WEEK_FILTERS[dsrFilter]?weekDsr(e).some(w=>WEEK_FILTERS[dsrFilter](w.n)):dsrMissing(e)===(dsrFilter==='pending'))
 };
-const viewEmps=()=>{
-  const list=filteredEmps();
-  if(dsrFilter==='all')return list;
-  if(WEEK_FILTERS[dsrFilter])return list.filter(e=>weekDsr(e).some(w=>WEEK_FILTERS[dsrFilter](w.n)));
-  return list.filter(e=>dsrMissing(e)===(dsrFilter==='pending'));
-};
+// Funcionários ativos que passam em todos os filtros, menos o "skip" (o próprio filtro, para montar as opções dele).
+// Ao montar opções, filtro com nada marcado ("Nenhum") não conta: senão as outras listas ficariam vazias.
+const FACET_SETS={m:()=>managerFilter,r:()=>roleFilter,c:()=>cityFilter,n:()=>nameFilter};
+const facetPool=skip=>ativos().filter(e=>Object.entries(FACETS).every(([k,ok])=>k===skip||skip&&FACET_SETS[k]?.().has(NONE)||ok(e)));
+const filteredEmps=()=>facetPool('d');
+const viewEmps=()=>facetPool(null);
+// Marcar/desmarcar uma opção. Partindo de "todos" (vazio), desmarcar uma deixa marcadas as outras opções mostradas;
+// marcar de novo todas as mostradas volta a "todos".
+function toggleOption(set,value,checked,shown){
+  if(!set.size){if(checked)return;shown.forEach(v=>set.add(v));}
+  set.delete(NONE);
+  if(checked)set.add(value);else set.delete(value);
+  if(!set.size)set.add(NONE);
+  else if(shown.length&&shown.every(v=>set.has(v)))set.clear();
+}
+// "Selecionar todos": marcado = todos (sem filtro); desmarcado = nenhum.
+const toggleAll=(set,checked)=>{set.clear();if(!checked)set.add(NONE)};
+const optionOn=(set,v)=>!set.size||set.has(v);
+// Texto do botão do filtro: Todos, Nenhum, o nome (1 marcado) ou a quantidade.
+const filterLabel=(set,all,none,one,many)=>!set.size?all:set.has(NONE)?none:set.size===1?one([...set][0]):set.size+' '+many;
+const selectAllRow=(attr,set,shown,n)=>'<label class="mf-all"><input type="checkbox" '+attr+'="*"'+(shown.every(v=>optionOn(set,v))&&!set.has(NONE)?' checked':'')+'> Selecionar todos <small>'+n+'</small></label>';
 // DSR lançados (D) em cada semana de segunda a domingo da regra 5×2 no ciclo exibido. A regra é 2 por semana: nem
 // mais nem menos. Feriado e férias não contam como DSR; a semana com férias fica de fora. A semana que cruza o início
 // ou o fim do ciclo é contada inteira (os dados carregados vão de segunda a domingo).
@@ -207,55 +225,60 @@ function renderMonthSummary(){
 }
 function renderManagerFilter(){
   const box=$('#managerFilter');box.hidden=!canFilterManagers();if(box.hidden)return;
-  const counts=new Map();S.emps.filter(e=>e.ativo).forEach(e=>counts.set(e.gestor_id||'',(counts.get(e.gestor_id||'')||0)+1));
-  const options=[...S.managers.filter(m=>m.ativo||counts.get(m.id)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(m=>[m.id,m.nome]),...(counts.get('')?[['','Sem gestor']]:[])];
-  for(const id of [...managerFilter])if(!options.some(([value])=>value===id))managerFilter.delete(id);
-  const chosen=options.filter(([id])=>managerFilter.has(id)).map(([,nome])=>nome);
-  $('#mfLabel').textContent=!chosen.length?'Todos':chosen.length===1?chosen[0]:chosen.length+' gestores';
+  // Gestores com funcionários dentro dos outros filtros (e os já marcados).
+  const pool=facetPool('m'),counts=new Map();pool.forEach(e=>counts.set(e.gestor_id||'',(counts.get(e.gestor_id||'')||0)+1));
+  const nameOf=id=>id?S.managerById?.get(id)?.nome||S.managers.find(m=>m.id===id)?.nome||'?':'Sem gestor';
+  for(const id of [...managerFilter])if(id!==NONE&&id&&!S.managers.some(m=>m.id===id))managerFilter.delete(id);
+  const ids=[...new Set([...counts.keys(),...[...managerFilter].filter(v=>v!==NONE)])];
+  const options=ids.filter(Boolean).sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'pt-BR')).concat(ids.includes('')?['']:[]);
+  $('#mfList').dataset.shown=JSON.stringify(options);
+  $('#mfLabel').textContent=filterLabel(managerFilter,'Todos','Nenhum',nameOf,'gestores');
   box.classList.toggle('on',managerFilter.size>0);
-  $('#mfList').innerHTML='<label class="mf-all"><input type="checkbox" data-mf="*"'+(managerFilter.size?'':' checked')+'> Todos <small>'+S.emps.filter(e=>e.ativo).length+'</small></label>'
-    +options.map(([id,nome])=>'<label><input type="checkbox" data-mf="'+esc(id)+'"'+(managerFilter.has(id)?' checked':'')+'> '+esc(nome)+' <small>'+(counts.get(id)||0)+'</small></label>').join('');
+  $('#mfList').innerHTML=selectAllRow('data-mf',managerFilter,options,pool.length)
+    +(options.length?options.map(id=>'<label><input type="checkbox" data-mf="'+esc(id)+'"'+(optionOn(managerFilter,id)?' checked':'')+'> '+esc(nameOf(id))+' <small>'+(counts.get(id)||0)+'</small></label>').join(''):'<p class="ef-empty">Nenhum gestor com os filtros escolhidos.</p>');
 }
 function renderEmpFilter(){
-  for(const id of [...nameFilter])if(!S.byId?.get(id)?.ativo)nameFilter.delete(id);
-  const pool=byScope().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
-  const chosen=pool.filter(e=>nameFilter.has(e.id));
-  $('#efLabel').textContent=!nameFilter.size?'Todos':nameFilter.size===1?(S.byId.get([...nameFilter][0])?.name||'1 funcionário'):nameFilter.size+' funcionários';
+  for(const id of [...nameFilter])if(id!==NONE&&!S.byId?.get(id)?.ativo)nameFilter.delete(id);
+  // Funcionários dentro dos outros filtros (gestor, função, cidade, busca e DSR).
+  const pool=facetPool('n').sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  $('#efList').dataset.shown=JSON.stringify(pool.map(e=>e.id));
+  const chosen=nameFilter.size?pool.filter(e=>nameFilter.has(e.id)):[];
+  $('#efLabel').textContent=filterLabel(nameFilter,'Todos','Nenhum',id=>S.byId.get(id)?.name||'1 funcionário','funcionários');
   $('#clearFilters').hidden=!nameFilter.size&&!nameQuery&&dsrFilter==='all'&&!roleFilter.size&&!cityFilter.size&&!(canFilterManagers()&&managerFilter.size);
   $('#empFilter').classList.toggle('on',nameFilter.size>0);
   const q=plain($('#efSearch').value);
   const shown=pool.filter(e=>!q||plain(e.name).includes(q)||plain(e.matricula).includes(q));
-  $('#efList').innerHTML=(q?'':'<label class="mf-all"><input type="checkbox" data-ef="*"'+(nameFilter.size?'':' checked')+'> Todos <small>'+pool.length+'</small></label>')
+  $('#efList').innerHTML=(q?'':selectAllRow('data-ef',nameFilter,pool.map(e=>e.id),pool.length))
     +(chosen.length&&!q?'<div class="ef-section">Selecionados</div>'+chosen.map(e=>efOption(e)).join('')+'<div class="ef-section">Demais</div>':'')
     +(shown.filter(e=>q||!nameFilter.has(e.id)).slice(0,300).map(e=>efOption(e)).join('')||'<p class="ef-empty">Ninguém encontrado.</p>');
 }
-const efOption=e=>'<label><input type="checkbox" data-ef="'+esc(e.id)+'"'+(nameFilter.has(e.id)?' checked':'')+'> <span>'+esc(e.name)+'</span> <small>'+esc(e.equipe||'')+'</small></label>';
+const efOption=e=>'<label><input type="checkbox" data-ef="'+esc(e.id)+'"'+(optionOn(nameFilter,e.id)?' checked':'')+'> <span>'+esc(e.name)+'</span> <small>'+esc(e.equipe||'')+'</small></label>';
 $('#efList').addEventListener('change',ev=>{
   const box=ev.target.closest('[data-ef]');if(!box)return;
-  if(box.dataset.ef==='*')nameFilter.clear();else if(box.checked)nameFilter.add(box.dataset.ef);else nameFilter.delete(box.dataset.ef);
+  if(box.dataset.ef==='*')toggleAll(nameFilter,box.checked);else toggleOption(nameFilter,box.dataset.ef,box.checked,JSON.parse($('#efList').dataset.shown||'[]'));
   render();
 });
 $('#efSearch').addEventListener('input',renderEmpFilter);
-// Função e cidade: lista de marcar com a quantidade de pessoas ativas em cada opção. As contagens levam em conta
-// o filtro de gestor e o outro filtro (função conta dentro das cidades escolhidas e vice-versa).
-const SCOPE_FILTERS={role:{set:()=>roleFilter,field:'role',box:'#roleFilter',list:'#rfList',label:'#rfLabel',none:'Sem função',many:'funções'},
-  city:{set:()=>cityFilter,field:'municipio',box:'#cityFilter',list:'#cfList',label:'#cfLabel',none:'Sem município',many:'cidades'}};
+// Função e cidade: lista de marcar com a quantidade de pessoas em cada opção, dentro dos outros filtros (gestor,
+// funcionário, busca, DSR e o outro destes dois); só aparecem as opções que existem com esses filtros e as já marcadas.
+const SCOPE_FILTERS={role:{set:()=>roleFilter,facet:'r',field:'role',box:'#roleFilter',list:'#rfList',label:'#rfLabel',none:'Sem função',many:'funções'},
+  city:{set:()=>cityFilter,facet:'c',field:'municipio',box:'#cityFilter',list:'#cfList',label:'#cfLabel',none:'Sem município',many:'cidades'}};
 function renderScopeFilter(kind){
-  const f=SCOPE_FILTERS[kind],set=f.set(),other=kind==='role'?cityFilter:roleFilter,otherField=kind==='role'?'municipio':'role';
-  const base=byManager().filter(e=>e.ativo&&(!other.size||other.has(e[otherField]||''))),counts=new Map();
+  const f=SCOPE_FILTERS[kind],set=f.set(),base=facetPool(f.facet),counts=new Map();
   base.forEach(e=>counts.set(e[f.field]||'',(counts.get(e[f.field]||'')||0)+1));
-  for(const v of set)if(!counts.has(v))counts.set(v,0);
+  for(const v of set)if(v!==NONE&&!counts.has(v))counts.set(v,0);
   const values=[...counts.keys()].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR')).concat(counts.has('')?['']:[]);
-  const name=v=>v||f.none,chosen=[...set];
-  $(f.label).textContent=!chosen.length?'Todas':chosen.length===1?name(chosen[0]):chosen.length+' '+f.many;
+  const name=v=>v||f.none;
+  $(f.list).dataset.shown=JSON.stringify(values);
+  $(f.label).textContent=filterLabel(set,'Todas','Nenhuma',name,f.many);
   $(f.box).classList.toggle('on',set.size>0);
-  $(f.list).innerHTML='<label class="mf-all"><input type="checkbox" data-sf="*"'+(set.size?'':' checked')+'> Todas <small>'+base.length+'</small></label>'
-    +(values.length?values.map(v=>'<label class="'+(counts.get(v)?'':'zero')+'"><input type="checkbox" data-sf="'+esc(v)+'"'+(set.has(v)?' checked':'')+'> <span>'+esc(name(v))+'</span> <small>'+counts.get(v)+'</small></label>').join(''):'<p class="ef-empty">Nenhuma opção.</p>');
+  $(f.list).innerHTML=selectAllRow('data-sf',set,values,base.length)
+    +(values.length?values.map(v=>'<label class="'+(counts.get(v)?'':'zero')+'"><input type="checkbox" data-sf="'+esc(v)+'"'+(optionOn(set,v)?' checked':'')+'> <span>'+esc(name(v))+'</span> <small>'+counts.get(v)+'</small></label>').join(''):'<p class="ef-empty">Nenhuma opção com os filtros escolhidos.</p>');
 }
 for(const kind of Object.keys(SCOPE_FILTERS))$(SCOPE_FILTERS[kind].list).addEventListener('change',ev=>{
   const box=ev.target.closest('[data-sf]');if(!box)return;
   const set=SCOPE_FILTERS[kind].set();
-  if(box.dataset.sf==='*')set.clear();else if(box.checked)set.add(box.dataset.sf);else set.delete(box.dataset.sf);
+  if(box.dataset.sf==='*')toggleAll(set,box.checked);else toggleOption(set,box.dataset.sf,box.checked,JSON.parse($(SCOPE_FILTERS[kind].list).dataset.shown||'[]'));
   render();
 });
 // Filtro de DSR com as contagens do ciclo exibido (sobre os demais filtros).
@@ -277,7 +300,7 @@ $('#empFilterText').addEventListener('input',()=>{nameQuery=plain($('#empFilterT
 $('#clearFilters').onclick=()=>{nameFilter.clear();roleFilter.clear();cityFilter.clear();nameQuery='';dsrFilter='all';$('#empFilterText').value='';$('#efSearch').value='';managerFilter.clear();localStorage.setItem('filtroGestores','[]');render()};
 $('#mfList').addEventListener('change',ev=>{
   const box=ev.target.closest('[data-mf]');if(!box)return;
-  if(box.dataset.mf==='*')managerFilter.clear();else if(box.checked)managerFilter.add(box.dataset.mf);else managerFilter.delete(box.dataset.mf);
+  if(box.dataset.mf==='*')toggleAll(managerFilter,box.checked);else toggleOption(managerFilter,box.dataset.mf,box.checked,JSON.parse($('#mfList').dataset.shown||'[]'));
   localStorage.setItem('filtroGestores',JSON.stringify([...managerFilter]));
   render();
 });
@@ -296,9 +319,10 @@ function renderExtractMenu(){
 }
 function filterInfo(){
   const parts=[];
-  if(canFilterManagers()&&managerFilter.size)parts.push('Gestores: '+[...managerFilter].map(id=>id?S.managerById?.get(id)?.nome||'?':'Sem gestor').join(', '));
-  if(roleFilter.size)parts.push('Funções: '+[...roleFilter].map(v=>v||'Sem função').join(', '));
-  if(cityFilter.size)parts.push('Cidades: '+[...cityFilter].map(v=>v||'Sem município').join(', '));
+  const listed=(set,fn)=>set.has(NONE)?'nenhum':[...set].map(fn).join(', ');
+  if(canFilterManagers()&&managerFilter.size)parts.push('Gestores: '+listed(managerFilter,id=>id?S.managerById?.get(id)?.nome||'?':'Sem gestor'));
+  if(roleFilter.size)parts.push('Funções: '+listed(roleFilter,v=>v||'Sem função'));
+  if(cityFilter.size)parts.push('Cidades: '+listed(cityFilter,v=>v||'Sem município'));
   if(nameFilter.size){const names=[...nameFilter].map(id=>S.byId?.get(id)?.name).filter(Boolean);parts.push('Funcionários: '+(names.length>5?names.slice(0,5).join(', ')+' e mais '+(names.length-5):names.join(', ')))}
   const typed=$('#empFilterText').value.trim();if(typed)parts.push('Busca: "'+typed+'"');
   if(dsrFilter!=='all')parts.push({pending:'DSR: falta ajustar',ok:'DSR: em dia','week-ne':'DSR: semana sem 2','week-lt':'DSR: semana com menos de 2','week-gt':'DSR: semana com mais de 2'}[dsrFilter]);
@@ -387,16 +411,18 @@ function render(){
     $('#view').innerHTML=h+'</div>';
   }else if(mode==='t'){
     // Tabela do ciclo no formato da planilha: só os dias do ciclo (mês do calendário ou o ciclo configurado).
-    const cycle=cycleStartingIn(D),s0=cycle.start,last=cycle.end;from=s0;to=last;
+    // Mostra as semanas completas (segunda a domingo) que o ciclo toca, porque a regra de 2 DSR conta por semana. Os dias
+    // antes do início e depois do fim do ciclo só completam a semana; as contas (DSR do ciclo) continuam só no ciclo.
+    const cycle=cycleStartingIn(D),s0=add(cycle.start,-mondayOffset(cycle.start)),last=add(cycle.end,6-mondayOffset(cycle.end));from=s0;to=last;
     $('#ttl').textContent=cycle.start.getDate()===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
     // Semanas (segunda a domingo) alternadas: uma sim, uma não, com um tom a mais; linha na segunda-feira.
     const semanaDe=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+3)/7),sem0=semanaDe(days[0]);
     const wkCss=d=>((semanaDe(d)-sem0)%2?' wk-b':'')+(d.getDay()===1&&+d!==+days[0]?' wk-start':'');
-    const colCss=d=>(inCycle(d)?'':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
+    const colCss=d=>(inCycle(d)?' in-cycle':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
     const tEmps=viewEmps();
-    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento) <span>· passe o mouse para ver o detalhe</span></p>'
+    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento) <span>· passe o mouse para ver o detalhe</span> <span class="cyc-key"><i></i> dias do ciclo ('+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end).slice(0,5)+'); os outros completam a semana de segunda a domingo</span></p>'
       +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
