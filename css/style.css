@@ -1140,10 +1140,11 @@ button.link:hover { background: none; text-decoration-color: currentColor; }
 }
 
 /* Escalas › Tabela: a tabela ocupa a largura do painel (as colunas dos dias dividem o espaço que sobra), sem
-   rolagem para o lado. Ela não tem rolagem própria: rola com a página, e o cabeçalho (semanas, datas e
-   "Trabalhando") fica congelado logo abaixo do menu do topo (--sticky-top = altura do menu). Em tela estreita
+   rolagem para o lado. Ela não tem rolagem própria nem limite de altura (todas as linhas aparecem): rola com a
+   página, e o cabeçalho (semanas, datas e "Trabalhando") fica congelado logo abaixo do menu do topo (--sticky-top =
+   altura do menu). Em tela estreita
    as colunas fixas e as letras diminuem. */
-.cycle-sheet-wrap { min-height: 320px; overflow: clip; }
+.cycle-sheet-wrap { min-height: 320px; max-height: none; overflow: clip; }
 .cycle-sheet { --sticky-top: var(--nav-h, 0px); }
 .cycle-sheet tbody th { top: auto; }
 .cycle-sheet { width: 100%; min-width: 0; table-layout: fixed; }
