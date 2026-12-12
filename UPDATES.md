@@ -1,5 +1,10 @@
 # Atualizações
 
+## 2026-12-12 — Tabela: rolagem até a última linha
+
+- Na página Escalas, visão **Tabela**, a tabela cortava as linhas de baixo quando havia muitas pessoas (por exemplo, no login da diretoria, que vê todo mundo) e não dava para descer até elas.
+- Agora a tabela mostra todas as linhas e rola junto com a página até a última pessoa, com as semanas, as datas e a linha "Trabalhando" congeladas abaixo do menu. No celular, a tabela continua com rolagem própria, para os lados e para baixo.
+
 ## 2026-12-11 — Extração da escala com as semanas completas
 
 - Na extração **Escala do ciclo** (Extrair .xlsx), a aba da escala agora tem as mesmas datas da Tabela da tela: as semanas completas, de segunda a domingo, que o ciclo toca.

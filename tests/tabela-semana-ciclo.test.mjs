@@ -38,8 +38,9 @@ test('Tabela empresarial: faixa "Semana N" de segunda a domingo em cima das data
 });
 
 test('Tabela: semanas, datas e "Trabalhando" congelados abaixo do menu ao rolar a página', () => {
-  // A caixa da tabela não rola sozinha no computador (overflow: clip), então o cabeçalho prende na página.
-  assert.match(css, /\.cycle-sheet-wrap \{ min-height: 320px; overflow: clip; \}/);
+  // A caixa da tabela não rola sozinha no computador (overflow: clip), então o cabeçalho prende na página. Sem limite
+  // de altura: com overflow: clip, o max-height da regra geral cortava as linhas de baixo (diretoria, muitas pessoas).
+  assert.match(css, /\.cycle-sheet-wrap \{ min-height: 320px; max-height: none; overflow: clip; \}/);
   assert.match(css, /\.cycle-sheet \{ --sticky-top: var\(--nav-h, 0px\); \}/);
   assert.match(css, /\.cycle-sheet thead tr\.wk-row th \{ top: var\(--sticky-top, 0px\);/);
   assert.match(css, /\.cycle-sheet tbody th \{ top: auto; \}/);
