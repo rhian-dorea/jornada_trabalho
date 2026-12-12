@@ -10,12 +10,12 @@ test('tabela: sem coluna Jornada e com a linha Trabalhando por dia, contando só
   const app = read('js/app.js'), css = read('css/style.css');
   assert.doesNotMatch(app, /function journeyCell/);
   assert.doesNotMatch(app, /class="jr-col" title="Jornada diária/);
-  assert.match(app, /<th scope="col" class="sx-col">Sexo<\/th>';/);
+  assert.match(app, /<th scope="col" class="sx-col" rowspan="2">Sexo<\/th>'/);
   // tEmps = viewEmps(): os mesmos funcionários das linhas da tabela (filtros aplicados).
   assert.match(app, /const tEmps=viewEmps\(\);/);
   assert.match(app, /<tr class="count-row"><th scope="row" class="nm"[^>]*>Trabalhando<\/th><td class="sx-col"><\/td>'/);
   assert.match(app, /days\.map\(d=>\{const n=tEmps\.filter\(e=>W\(e\.id,d\)\)\.length,/);
   assert.match(app, /colspan="'\+\(days\.length\+3\)\+'"/);
-  assert.match(app, /if\(head\)sheet\.style\.setProperty\('--sheet-head',head\.offsetHeight\+'px'\);/);
+  assert.match(app, /sheet\.style\.setProperty\('--sheet-head',band\.offsetHeight\+head\.offsetHeight\+'px'\)/);
   assert.match(css, /\.cycle-sheet thead tr\.count-row > \* \{ position: sticky; top: var\(--sheet-head, 40px\);/);
 });

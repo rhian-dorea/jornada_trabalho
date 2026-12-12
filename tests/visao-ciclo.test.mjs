@@ -63,7 +63,8 @@ test('tela: a opção de visão aparece em Escalas e em Gerar escala, com a mesm
   assert.match(app, /setDsrPolicy\(aplicarVisao\(schedule\.policy\)\)/);
   assert.match(app, /\$\('#visaoCiclo'\)\.onchange=ev=>escolherVisao\(ev\.target\.value\);/);
   assert.match(app, /aoMudarVisao\(\(\)=>\{\$\('#visaoCiclo'\)\.value=visaoAtual\(\);refresh\(\)\}\);/);
-  assert.match(app, /'">DSR '\+\(getDsrPolicy\(\)\.cycleStartDay===1\?'mês':'ciclo'\)\+'<\/th>/);
+  assert.match(app, /const dsrHead=getDsrPolicy\(\)\.cycleStartDay===1\?'mês':'ciclo';/);
+  assert.match(app, /'">DSR '\+dsrHead\+'<\/th>/);
   // Gerar escala: ao trocar, refaz a lista de períodos e descarta as prévias (eram de outro período).
   assert.match(page, /\$\('#gVisao'\)\.addEventListener\('change', ev => escolherVisao\(ev\.target\.value\)\);/);
   assert.match(page, /aoMudarVisao\(\(\) => \{ \$\('#gVisao'\)\.value = visaoAtual\(\); fillCycles\(\); auto\.reset\(\); grupo\.reset\(\); resetFrom\(\);/);

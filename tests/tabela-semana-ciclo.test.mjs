@@ -19,8 +19,20 @@ test('Tabela vai da segunda antes do início ao domingo depois do fim do ciclo',
 
 test('dias do ciclo com cor nas datas; os de fora esmaecidos; DSR da linha só no ciclo', () => {
   assert.match(app, /const colCss=d=>\(inCycle\(d\)\?' in-cycle':' out-cycle'\)/);
-  assert.match(app, /class="cyc-key"><i><\/i> dias do ciclo/);
+  assert.match(app, /class="cyc-key"><i><\/i> Dias do ciclo/);
+  assert.match(app, /class="out-key"><i><\/i> Fora do ciclo/);
   assert.match(app, /an=cycleAnalysis\(e,cycle\)/);
-  assert.match(css, /\.cycle-sheet th\.day-col\.in-cycle, \[data-theme="dark"\] \.cycle-sheet th\.day-col\.in-cycle \{ background-color: var\(--cyc-bg\); box-shadow: inset 0 -4px 0 var\(--cyc-a\);/);
-  assert.match(css, /\.cycle-sheet \.out-cycle \{ opacity: \.55; \}/);
+  assert.match(css, /\.cycle-sheet thead tr\.day-row th\.day-col \{ top: var\(--sheet-week, 24px\);[^}]*box-shadow: inset 0 -3px 0 var\(--cyc-a\); \}/);
+  assert.match(css, /\.cycle-sheet thead tr\.day-row th\.day-col\.out-cycle \{ opacity: 1; background-image: repeating-linear-gradient/);
+  assert.match(css, /\.cycle-sheet \.out-cycle \{ opacity: \.5; \}/);
+});
+
+test('Tabela empresarial: faixa "Semana N" de segunda a domingo em cima das datas, presa ao rolar', () => {
+  assert.match(app, /const weeks=\[\];for\(let i=0;i<days\.length;i\+=7\)weeks\.push\(days\.slice\(i,i\+7\)\);/);
+  assert.match(app, /<tr class="wk-row"><th class="nm" scope="col" rowspan="2">Colaborador/);
+  assert.match(app, /'">Semana '\+\(i\+1\)\+'<small>'/);
+  assert.match(app, /<\/th><\/tr><tr class="day-row">'/);
+  assert.match(css, /\.cycle-sheet thead tr\.wk-row th\.wk-band \{[^}]*background: var\(--sh-band\);/);
+  assert.match(css, /\.cycle-sheet \.wk-start \{ border-left: 2px solid var\(--sh-sep\); \}/);
+  assert.equal(css.match(/--sh-band: #/g).length, 2);   // claro e escuro
 });

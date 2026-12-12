@@ -8,8 +8,12 @@
   --weekend: #edf3fa;
   /* Semanas alternadas nas tabelas (Tabela da escala e prévia do Gerar escala): véu por cima da cor do dia. */
   --wk-tint: rgba(30, 75, 126, .11);
-  --cyc-a: #14408c;
-  --cyc-bg: #dce8fb;
+  --cyc-a: #1d5fbf;
+  --sh-band: #1b3354;
+  --sh-band-tx: #ffffff;
+  --sh-head: #f1f4f8;
+  --sh-sep: #7d8ea8;
+  --sh-hatch: #d3dae5;
   --wk-line: #7f97b8;
   --holiday-bg: #fff5de;
   --holiday-text: #775016;
@@ -44,7 +48,11 @@
   --weekend: #20334b;
   --wk-tint: rgba(169, 200, 237, .12);
   --cyc-a: #7fb0f0;
-  --cyc-bg: #1d3d66;
+  --sh-band: #0b192b;
+  --sh-band-tx: #dce9fb;
+  --sh-head: #1b2c42;
+  --sh-sep: #5f7898;
+  --sh-hatch: #2c4262;
   --wk-line: #6f8db3;
   --holiday-bg: #403420;
   --holiday-text: #ffe0a1;
@@ -875,24 +883,10 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .cycle-sheet th.day-col.wkd, .cycle-sheet td.c.z.wkd { background: var(--weekend); }
 .cycle-sheet th.day-col.holiday-col { background: var(--holiday-bg); }
 .cycle-sheet th.day-col.today-col { background: var(--tb); box-shadow: inset 0 3px 0 var(--navy2); }
-.cycle-sheet .out-cycle { opacity: .55; }
-/* Tabela com as semanas completas (segunda a domingo): os dias do ciclo (ex.: 16 a 15) têm as datas em azul com uma
-   faixa embaixo; os dias de fora, que só completam a semana, ficam esmaecidos. */
-.cycle-sheet th.day-col.in-cycle, [data-theme="dark"] .cycle-sheet th.day-col.in-cycle { background-color: var(--cyc-bg); box-shadow: inset 0 -4px 0 var(--cyc-a); color: var(--cyc-a); }
-.cycle-sheet th.day-col.in-cycle.holiday-col, [data-theme="dark"] .cycle-sheet th.day-col.in-cycle.holiday-col { background-color: var(--holiday-bg); }
-.cycle-sheet th.day-col.in-cycle.today-col, [data-theme="dark"] .cycle-sheet th.day-col.in-cycle.today-col { background-color: var(--tb); box-shadow: inset 0 3px 0 var(--navy2), inset 0 -4px 0 var(--cyc-a); }
-.cycle-sheet th.day-col.in-cycle b { color: var(--cyc-a); }
-.cycle-sheet-wrap .cycle-sheet th.day-col.out-cycle { font-weight: 500; }
-.sheet-legend .cyc-key { display: inline-flex; align-items: center; gap: 5px; }
-.sheet-legend .cyc-key i { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background: var(--cyc-bg); box-shadow: inset 0 -3px 0 var(--cyc-a); }
 /* Semanas alternadas: a semana "b" ganha um véu de cor (mantém fim de semana, feriado, T e D visíveis) e cada
    segunda-feira tem uma linha à esquerda. */
-.cycle-sheet th.day-col.wk-b, .cycle-sheet td.c.wk-b { background-image: linear-gradient(var(--wk-tint), var(--wk-tint)); }
 /* Filtro "semana sem 2 DSR": dias da semana fora da regra com contorno vermelho. */
 .cycle-sheet td.c.wk-off { box-shadow: inset 0 0 0 2px var(--dg); }
-.cycle-sheet th.day-col.wk-start, .cycle-sheet td.c.wk-start { border-left: 2px solid var(--wk-line); }
-.cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a); }
-.cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a); }
 .cycle-sheet .sx-col { width: 40px; min-width: 40px; text-align: center; font-weight: 700; color: var(--mut); }
 .cycle-sheet th.nm { position: sticky; left: 0; z-index: 2; }
 .cycle-sheet thead th.nm { z-index: 5; }
@@ -1428,3 +1422,33 @@ td.f.auto { outline: 1.5px dashed var(--d-tx); outline-offset: -3px; }
 .cycle-sheet thead tr.count-row td.cnt.zero { color: var(--mut); font-weight: 600; }
 .cycle-sheet thead tr.count-row td.cnt.wkd { background: var(--weekend); }
 .cycle-sheet thead tr.count-row td.cnt.holiday-col { background: var(--holiday-bg); }
+
+/* Escalas › Tabela, visual empresarial. Em cima, a faixa azul-marinho com as semanas (segunda a domingo, a regra é
+   2 DSR por semana); embaixo, as datas em cinza claro. Os dias do ciclo (ex.: 16 a 15) têm uma barra azul sob a data;
+   os dias de fora, que só completam a semana, ficam hachurados e esmaecidos. Linha forte entre as semanas e azul
+   onde o ciclo começa e termina; linhas dos funcionários alternadas. */
+.cycle-sheet thead tr.wk-row th { top: 0; z-index: 4; height: 24px; padding: 0 6px; border-right: 1px solid var(--bd); border-bottom: 0; background: var(--sh-head); color: var(--navy); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: bottom; }
+.cycle-sheet thead tr.wk-row th.wk-band { padding: 0 4px; overflow: hidden; border-right: 0; background: var(--sh-band); color: var(--sh-band-tx); font-size: 10px; letter-spacing: .02em; text-align: center; text-overflow: ellipsis; text-transform: none; vertical-align: middle; white-space: nowrap; }
+.cycle-sheet thead tr.wk-row th.wk-band small { display: inline; margin-left: 6px; color: inherit; font-size: 9.5px; font-weight: 600; opacity: .78; }
+.cycle-sheet thead tr.wk-row th.wk-band.wk-start { border-left: 2px solid var(--card); }
+.cycle-sheet thead tr.wk-row th.nm { z-index: 6; padding: 0 8px 6px; }
+.cycle-sheet thead tr.wk-row th.nm, .cycle-sheet thead tr.wk-row th.sx-col, .cycle-sheet thead tr.wk-row th.dsr-col { border-bottom: 1px solid var(--bd); color: var(--mut); }
+.cycle-sheet thead tr.day-row th.day-col { top: var(--sheet-week, 24px); z-index: 3; padding: 4px 0 6px; background: var(--sh-head); color: var(--mut); font-weight: 700; text-transform: uppercase; box-shadow: inset 0 -3px 0 var(--cyc-a); }
+.cycle-sheet thead tr.day-row th.day-col b { color: var(--navy); font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cycle-sheet thead tr.day-row th.day-col.wkd { background-color: var(--weekend); }
+.cycle-sheet thead tr.day-row th.day-col.holiday-col { background-color: var(--holiday-bg); }
+.cycle-sheet thead tr.day-row th.day-col.today-col { background-color: var(--tb); box-shadow: inset 0 3px 0 var(--navy2), inset 0 -3px 0 var(--cyc-a); }
+.cycle-sheet thead tr.day-row th.day-col.out-cycle { opacity: 1; background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--sh-hatch) 4px 5px); box-shadow: none; }
+.cycle-sheet thead tr.day-row th.day-col.out-cycle, .cycle-sheet thead tr.day-row th.day-col.out-cycle b { color: var(--mut); font-weight: 600; }
+.cycle-sheet .out-cycle { opacity: .5; }
+.cycle-sheet td.c.out-cycle.z { background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--sh-hatch) 4px 5px); }
+.cycle-sheet .wk-start { border-left: 2px solid var(--sh-sep); }
+.cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a); }
+.cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a); }
+.cycle-sheet tbody tr:nth-child(even) > th.employee-row-header, .cycle-sheet tbody tr:nth-child(even) > td.sx-col, .cycle-sheet tbody tr:nth-child(even) > td.dsr-col, .cycle-sheet tbody tr:nth-child(even) > td.c.z:not(.wkd):not(.holiday-col) { background-color: var(--soft); }
+.cycle-sheet tbody td.dsr-col { font-variant-numeric: tabular-nums; }
+.sheet-legend .lg-sep { width: 1px; height: 14px; background: var(--bd); }
+.sheet-legend .cyc-key, .sheet-legend .out-key { display: inline-flex; align-items: center; gap: 5px; }
+.sheet-legend .cyc-key i, .sheet-legend .out-key i { display: inline-block; width: 22px; height: 12px; border-radius: 2px; background: var(--sh-head); box-shadow: inset 0 -3px 0 var(--cyc-a); }
+.sheet-legend .out-key i { background: repeating-linear-gradient(135deg, var(--sh-head) 0 4px, var(--sh-hatch) 4px 5px); box-shadow: inset 0 0 0 1px var(--bd); }
+.sheet-legend .lg-hint { margin-left: auto; font-weight: 600; }
