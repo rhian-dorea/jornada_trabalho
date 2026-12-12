@@ -1384,8 +1384,6 @@ td.v { cursor: not-allowed; }
 .journey-summary-table td.js-d { font-weight: 700; color: var(--navy); }
 .journey-summary-table td.js-hours { font-weight: 700; }
 .journey-summary-table td.js-hours.over { color: var(--dg); }
-.journey-summary-table td.js-vig { font-size: 12px; color: var(--mut); }
-.journey-summary-table td.js-vig.std { font-style: italic; }
 
 /* DSR automático: dia sem lançamento em que a regra obriga o descanso. D como o DSR, com contorno tracejado. */
 td.f.auto { outline: 1.5px dashed var(--d-tx); outline-offset: -3px; }

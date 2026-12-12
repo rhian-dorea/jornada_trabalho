@@ -135,3 +135,15 @@ test('colunas de jornada do período: padrão, vigência própria e mudança no 
   assert.equal(curta.inicioAlmoco, '—');
   assert.equal(curta.saida, '12:00');
 });
+
+test('horarioAtual: a última jornada cadastrada, sem as anteriores; sem cadastro, o padrão', async () => {
+  const { horarioAtual } = await import('../js/jornada-horario.js');
+  const index = indexarHorarios([
+    { id: '1', funcionario_id: 'ana', vigente_desde: '2026-12-01', carga_min: 504, almoco_min: 120, entrada_min: 480, inicio_almoco_min: 720 },
+    { id: '2', funcionario_id: 'ana', vigente_desde: '2027-01-04', carga_min: 480, almoco_min: 60, entrada_min: 420, inicio_almoco_min: 720 }]);
+  const c = colunasJornada([horarioAtual(index, 'ana')]);
+  assert.equal(c.jornada, '08:00');
+  assert.equal(c.entrada, '07:00');
+  assert.ok(!c.jornada.includes('→'));
+  assert.equal(horarioAtual(index, 'sem-cadastro').padrao, true);
+});

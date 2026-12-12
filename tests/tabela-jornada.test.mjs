@@ -14,8 +14,11 @@ test('resumo do período: dias (as mesmas letras da Tabela) e jornada de horári
   assert.match(app, /<span class="eyebrow">Resumo do período<\/span><h3>Dias e jornada de horário · /);
   // Contagem pelas mesmas letras da Tabela, nos dias do período exibido.
   assert.match(app, /const n=\{T:0,D:0,FE:0,F:0\};\r?\n\s+for\(const d of dates\)\{const code=SHEET_CODE\[info\(e,d\)\.c\.split\(' '\)\[0\]\];if\(code in n\)n\[code\]\+\+\}/);
-  assert.match(app, /const spans=hoursIn\(e,cycle\.start,cycle\.end\);/);
-  for (const col of ['Funcionário', 'Dias de<br>trabalho', 'DSR', 'Feriado', 'Jornada', 'Entrada', 'Almoço', 'Saída', 'Vigência'])
+  // Só a jornada atual (a última cadastrada), sem a anterior nem a vigência.
+  assert.match(app, /const spans=hoursNow\(e\);/);
+  assert.match(app, /const hoursNow=e=>\[horarioAtual\(S\.hours,e\.id\)\];/);
+  assert.ok(!app.includes('<th scope="col">Vigência</th>'));
+  for (const col of ['Funcionário', 'Dias de<br>trabalho', 'DSR', 'Feriado', 'Jornada', 'Entrada', 'Almoço', 'Saída'])
     assert.ok(app.includes(`<th scope="col">${col}</th>`), col);
   assert.match(app, /\(ferias\?'<th scope="col">Férias<\/th>':''\)/);
   assert.match(app, /const almoco=c=>c\.inicioAlmoco==='—'\?'—':c\.inicioAlmoco\+'–'\+c\.fimAlmoco;/);

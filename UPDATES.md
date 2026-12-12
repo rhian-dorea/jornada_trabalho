@@ -1,5 +1,11 @@
 # Atualizações
 
+## 2026-12-11 — Jornada: só o horário atual
+
+- No **Resumo do período** e nas **extrações** (Escala do ciclo, Resumo do período, Resumo DSR e Funcionários), a jornada mostra só o horário atual: o último cadastrado na página Jornada.
+- Não aparece mais o horário antigo ("08:00 → 09:00"), e a coluna **Vigência** saiu.
+- O histórico de vigências continua na página Jornada.
+
 ## 2026-12-11 — Tabela: linha "Trabalhando" e sem a coluna Jornada
 
 - A visão **Tabela** ganhou, logo abaixo das datas, a linha **Trabalhando**: quantos funcionários têm Trabalho lançado em cada dia. Ela conta só os funcionários mostrados, então acompanha os filtros (gestor, cidade, função, funcionário, busca e DSR).
