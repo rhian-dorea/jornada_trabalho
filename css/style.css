@@ -8,6 +8,8 @@
   --weekend: #edf3fa;
   /* Semanas alternadas nas tabelas (Tabela da escala e prévia do Gerar escala): véu por cima da cor do dia. */
   --wk-tint: rgba(30, 75, 126, .11);
+  --cyc-a: #14408c;
+  --cyc-bg: #dce8fb;
   --wk-line: #7f97b8;
   --holiday-bg: #fff5de;
   --holiday-text: #775016;
@@ -41,6 +43,8 @@
   --mut: #b4c5db; --bd: #3a506a; --navy: #edf4fe; --navy2: #a9c8ed;
   --weekend: #20334b;
   --wk-tint: rgba(169, 200, 237, .12);
+  --cyc-a: #7fb0f0;
+  --cyc-bg: #1d3d66;
   --wk-line: #6f8db3;
   --holiday-bg: #403420;
   --holiday-text: #ffe0a1;
@@ -871,15 +875,24 @@ html .page-heading button.p { background: var(--r2-red); border-color: var(--r2-
 .cycle-sheet th.day-col.wkd, .cycle-sheet td.c.z.wkd { background: var(--weekend); }
 .cycle-sheet th.day-col.holiday-col { background: var(--holiday-bg); }
 .cycle-sheet th.day-col.today-col { background: var(--tb); box-shadow: inset 0 3px 0 var(--navy2); }
-.cycle-sheet .out-cycle { opacity: .4; }
+.cycle-sheet .out-cycle { opacity: .55; }
+/* Tabela com as semanas completas (segunda a domingo): os dias do ciclo (ex.: 16 a 15) têm as datas em azul com uma
+   faixa embaixo; os dias de fora, que só completam a semana, ficam esmaecidos. */
+.cycle-sheet th.day-col.in-cycle, [data-theme="dark"] .cycle-sheet th.day-col.in-cycle { background-color: var(--cyc-bg); box-shadow: inset 0 -4px 0 var(--cyc-a); color: var(--cyc-a); }
+.cycle-sheet th.day-col.in-cycle.holiday-col, [data-theme="dark"] .cycle-sheet th.day-col.in-cycle.holiday-col { background-color: var(--holiday-bg); }
+.cycle-sheet th.day-col.in-cycle.today-col, [data-theme="dark"] .cycle-sheet th.day-col.in-cycle.today-col { background-color: var(--tb); box-shadow: inset 0 3px 0 var(--navy2), inset 0 -4px 0 var(--cyc-a); }
+.cycle-sheet th.day-col.in-cycle b { color: var(--cyc-a); }
+.cycle-sheet-wrap .cycle-sheet th.day-col.out-cycle { font-weight: 500; }
+.sheet-legend .cyc-key { display: inline-flex; align-items: center; gap: 5px; }
+.sheet-legend .cyc-key i { display: inline-block; width: 22px; height: 12px; border-radius: 3px; background: var(--cyc-bg); box-shadow: inset 0 -3px 0 var(--cyc-a); }
 /* Semanas alternadas: a semana "b" ganha um véu de cor (mantém fim de semana, feriado, T e D visíveis) e cada
    segunda-feira tem uma linha à esquerda. */
 .cycle-sheet th.day-col.wk-b, .cycle-sheet td.c.wk-b { background-image: linear-gradient(var(--wk-tint), var(--wk-tint)); }
 /* Filtro "semana sem 2 DSR": dias da semana fora da regra com contorno vermelho. */
 .cycle-sheet td.c.wk-off { box-shadow: inset 0 0 0 2px var(--dg); }
 .cycle-sheet th.day-col.wk-start, .cycle-sheet td.c.wk-start { border-left: 2px solid var(--wk-line); }
-.cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a, #14408c); }
-.cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a, #14408c); }
+.cycle-sheet .cyc-first { border-left: 2px solid var(--cyc-a); }
+.cycle-sheet .cyc-last { border-right: 2px solid var(--cyc-a); }
 .cycle-sheet .sx-col { width: 40px; min-width: 40px; text-align: center; font-weight: 700; color: var(--mut); }
 .cycle-sheet th.nm { position: sticky; left: 0; z-index: 2; }
 .cycle-sheet thead th.nm { z-index: 5; }
