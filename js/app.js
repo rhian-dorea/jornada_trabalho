@@ -417,16 +417,20 @@ function render(){
     $('#ttl').textContent=cycle.start.getDate()===1?MN[cycle.start.getMonth()]+' '+cycle.start.getFullYear():'Ciclo '+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end);
     const days=[];for(let d=s0;+d<=+last;d=add(d,1))days.push(d);
     const inCycle=d=>d>=cycle.start&&d<=cycle.end,cycleTarget=activeCycleTarget(cycle.start,cycle.end);
-    // Semanas (segunda a domingo) alternadas: uma sim, uma não, com um tom a mais; linha na segunda-feira.
-    const semanaDe=d=>Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5+3)/7),sem0=semanaDe(days[0]);
-    const wkCss=d=>((semanaDe(d)-sem0)%2?' wk-b':'')+(d.getDay()===1&&+d!==+days[0]?' wk-start':'');
+    // Semanas de segunda a domingo: faixa com o nome da semana em cima e linha forte na segunda-feira.
+    const weeks=[];for(let i=0;i<days.length;i+=7)weeks.push(days.slice(i,i+7));
+    const wkCss=d=>d.getDay()===1&&+d!==+days[0]?' wk-start':'';
     const colCss=d=>(inCycle(d)?' in-cycle':' out-cycle')+([0,6].includes(d.getDay())?' wkd':'')+(+d===+t?' today-col':'')+(+d===+cycle.start?' cyc-first':'')+(+d===+cycle.end?' cyc-last':'')+wkCss(d);
     const tEmps=viewEmps();
-    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento) <span>· passe o mouse para ver o detalhe</span> <span class="cyc-key"><i></i> dias do ciclo ('+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end).slice(0,5)+'); os outros completam a semana de segunda a domingo</span></p>'
-      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr><th class="nm" scope="col">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col">Sexo</th>';
+    const dsrHead=getDsrPolicy().cycleStartDay===1?'mês':'ciclo';
+    let h='<p class="sheet-legend"><b>T</b> Trabalho <b>D</b> DSR <b class="v">F</b> Férias <b>FE</b> Feriado <b class="auto">D</b> DSR automático (descanso obrigatório ainda sem lançamento)'
+      +'<span class="lg-sep"></span><span class="cyc-key"><i></i> Dias do ciclo ('+fd(cycle.start).slice(0,5)+' a '+fd(cycle.end).slice(0,5)+')</span><span class="out-key"><i></i> Fora do ciclo (só completa a semana)</span><span class="lg-hint">Passe o mouse para ver o detalhe</span></p>'
+      +'<div class="cycle-sheet-wrap" role="region" aria-label="Tabela do ciclo '+fd(cycle.start)+' a '+fd(cycle.end)+'" tabindex="0"><table class="week-table cycle-sheet"><thead><tr class="wk-row"><th class="nm" scope="col" rowspan="2">Colaborador <small>'+tEmps.length+'</small></th><th scope="col" class="sx-col" rowspan="2">Sexo</th>'
+      +weeks.map((w,i)=>'<th scope="colgroup" colspan="'+w.length+'" class="wk-band'+(i?' wk-start':'')+'" title="'+esc('Semana de segunda a domingo: '+fd(w[0])+' a '+fd(w[w.length-1])+' · a regra é 2 DSR por semana')+'">Semana '+(i+1)+'<small>'+fd(w[0]).slice(0,5)+' a '+fd(w[w.length-1]).slice(0,5)+'</small></th>').join('')
+      +'<th scope="col" class="dsr-col" rowspan="2" title="DSR no '+dsrHead+(cycleTarget?' / meta do ciclo':'')+'">DSR '+dsrHead+'</th></tr><tr class="day-row">';
     days.forEach(d=>{const holiday=holidayOn(d),count=tEmps.filter(e=>W(e.id,d)).length;
       h+='<th scope="col" class="day-col'+colCss(d)+(holiday?' holiday-col':'')+'" title="'+WD[d.getDay()]+', '+fd(d)+(holiday?' · Feriado · '+esc(holiday.nome):'')+' · '+count+' trabalhando">'+SHEET_WD[d.getDay()]+'<b>'+d.getDate()+'</b></th>'});
-    h+='<th scope="col" class="dsr-col" title="DSR no '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+(cycleTarget?' / meta do ciclo':'')+'">DSR '+(getDsrPolicy().cycleStartDay===1?'mês':'ciclo')+'</th></tr>';
+    h+='</tr>';
     // Linha "Trabalhando": quantos dos funcionários mostrados (com os filtros) têm Trabalho lançado em cada dia.
     h+='<tr class="count-row"><th scope="row" class="nm" title="Funcionários com Trabalho lançado no dia, contando só os mostrados (filtros aplicados)">Trabalhando</th><td class="sx-col"></td>'
       +days.map(d=>{const n=tEmps.filter(e=>W(e.id,d)).length,holiday=holidayOn(d);
@@ -445,9 +449,9 @@ function render(){
       h+='<td class="dsr-col" title="'+esc(an.dsr.granted+' DSR no ciclo')+'">'+an.dsr.granted+(cycleTargetFor(e,cycle)?'/'+an.dsr.required:'')+'</td></tr>';
     });
     $('#view').innerHTML=h+'</tbody></table></div>';
-    // A linha "Trabalhando" fica presa logo abaixo das datas ao rolar a tabela.
-    const sheet=$('#view .cycle-sheet'),head=sheet?.tHead?.rows[0];
-    if(head)sheet.style.setProperty('--sheet-head',head.offsetHeight+'px');
+    // Ao rolar a tabela ficam presas no topo: a faixa das semanas, as datas logo abaixo e a linha "Trabalhando".
+    const sheet=$('#view .cycle-sheet'),[band,head]=sheet?.tHead?.rows||[];
+    if(band&&head){sheet.style.setProperty('--sheet-week',band.offsetHeight+'px');sheet.style.setProperty('--sheet-head',band.offsetHeight+head.offsetHeight+'px')}
   }else{
     const s0=add(D,-mondayOffset(D)),s6=add(s0,6);from=s0;to=s6;
     $('#ttl').textContent=s0.getDate()+' '+MN[s0.getMonth()].slice(0,3)+' a '+s6.getDate()+' '+MN[s6.getMonth()].slice(0,3)+' '+s6.getFullYear();

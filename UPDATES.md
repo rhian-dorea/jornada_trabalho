@@ -1,5 +1,18 @@
 # Atualizações
 
+## 2026-12-11 — Tabela com visual empresarial
+
+- A visão **Tabela** ganhou um cabeçalho mais limpo, em duas linhas:
+  - em cima, uma faixa azul-marinho com cada semana, de segunda a domingo (ex.: "Semana 1 · 14/12 a 20/12"), já que a regra é 2 DSR por semana;
+  - embaixo, as datas em cinza claro.
+- Uma linha forte separa as semanas. Ela substitui o tom alternado de uma semana sim, outra não.
+- O ciclo fica fácil de ver:
+  - os dias do ciclo têm uma barra azul sob a data, com linha azul onde o ciclo começa e termina;
+  - os dias de fora, que só completam a semana, ficam hachurados e esmaecidos.
+- As linhas dos funcionários são alternadas. A legenda explica a cor do ciclo e o hachurado.
+- A faixa das semanas, as datas e a linha "Trabalhando" ficam presas no topo ao rolar a tabela.
+- Os cálculos e as visões Mensal e Semanal não mudam.
+
 ## 2026-12-11 — Tabela com as semanas completas do ciclo
 
 - A visão **Tabela** agora mostra as semanas inteiras (segunda a domingo) que o ciclo toca, porque a regra de 2 DSR conta por semana.
