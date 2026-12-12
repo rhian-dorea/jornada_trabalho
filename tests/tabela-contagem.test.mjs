@@ -17,5 +17,5 @@ test('tabela: sem coluna Jornada e com a linha Trabalhando por dia, contando só
   assert.match(app, /days\.map\(d=>\{const n=tEmps\.filter\(e=>W\(e\.id,d\)\)\.length,/);
   assert.match(app, /colspan="'\+\(days\.length\+3\)\+'"/);
   assert.match(app, /sheet\.style\.setProperty\('--sheet-head',band\.offsetHeight\+head\.offsetHeight\+'px'\)/);
-  assert.match(css, /\.cycle-sheet thead tr\.count-row > \* \{ position: sticky; top: var\(--sheet-head, 40px\);/);
+  assert.match(css, /\.cycle-sheet thead tr\.count-row > \* \{ position: sticky; top: calc\(var\(--sticky-top, 0px\) \+ var\(--sheet-head, 40px\)\);/);
 });
