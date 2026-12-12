@@ -9,7 +9,7 @@ import { validateMonthlyDsrWork, validateWeeklyDsrWork, validateWeeklyDsrMax, va
 import { periodRanges, cycleStartingIn, cycleFor, setDsrPolicy, getDsrPolicy, activeCycleTarget, policyFor, setRegimesFuncionarios, inicioDaRegra } from './schedule-policy.js?v=ciclo-14';
 import { holidayFor, holidayOf, setCompanyHolidays } from './holidays.js?v=20261205-1';
 import { initGenerator } from './generator-page.js?v=semana-14';
-import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, periodSummarySheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=resumo-periodo';
+import { cycleScheduleSheet, dsrSummarySheets, employeesSheet, periodSummarySheet, downloadExtraction, cycleLabel, isoDate, safeFileName } from './extracoes.js?v=semanas-ciclo';
 import { JORNADA_REGRAS, AVISO_LIMITE_5X2, indexarHorarios, horarioAtual, colunasJornada } from './jornada-horario.js?v=jornada-atual';
 import { initHoursPage } from './jornada-page.js?v=jornada-atual';
 import { initPatternPage } from './padrao-page.js?v=semana-14';
@@ -336,8 +336,9 @@ const EXTRACTIONS={
   cycle(){
     const cycle=extractCycle();
     return{file:'escala_ciclo_'+isoDate(cycle.start)+'_a_'+isoDate(cycle.end),title:'Escala do ciclo '+cycleLabel(cycle),
-      info:['Legenda: T Trabalho · D DSR (folga) · F Férias · FE Feriado não trabalhado · texto em vermelho = descanso obrigatório e o motivo (ex.: 7º dia seguido, 2 domingos seguidos) · vazio = sem lançamento'],
-      sheets:[cycleScheduleSheet({cycle,employees:cycleEmps(cycle),codeAt:extractCode,dsrOf:e=>cycleAnalysis(e,cycle).dsr,hoursOf:hoursColumnsNow}),
+      info:['Legenda: T Trabalho · D DSR (folga) · F Férias · FE Feriado não trabalhado · texto em vermelho = descanso obrigatório e o motivo (ex.: 7º dia seguido, 2 domingos seguidos) · vazio = sem lançamento',
+        'Como na Tabela da tela: semanas completas de segunda a domingo ('+fd(add(cycle.start,-mondayOffset(cycle.start)))+' a '+fd(add(cycle.end,6-mondayOffset(cycle.end)))+'). Colunas em cinza = fora do ciclo, só completam a semana e não entram no DSR do ciclo.'],
+      sheets:[cycleScheduleSheet({cycle,employees:cycleEmps(cycle),codeAt:extractCode,dsrOf:e=>cycleAnalysis(e,cycle).dsr,hoursOf:hoursColumnsNow,fullWeeks:true}),
         periodSummarySheet({cycle,entries:periodEntries(cycle)})]};
   },
   dsr(){

@@ -19,6 +19,14 @@ export function cycleDays(cycle) {
   return days;
 }
 
+/** Semanas completas (segunda a domingo) que o ciclo toca, como na Tabela da tela: ex. ciclo 16/01 a 15/02/2027 → 11/01 a 21/02. */
+export function cycleWeekDays(cycle) {
+  const first = addDays(cycle.start, -((cycle.start.getDay() + 6) % 7)), last = addDays(cycle.end, (7 - cycle.end.getDay()) % 7);
+  const days = [];
+  for (let d = first; +d <= +last; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
 // Cores das células (fundo, texto): mesmas situações da Tabela do ciclo. Qualquer outro texto na
 // coluna do dia é o motivo de um descanso obrigatório (ex.: "7º dia seguido") e sai em vermelho.
 // T (trabalho) azul, D (DSR) verde, F (férias) roxo e FE (feriado) amarelo, como na escala do site.
@@ -38,12 +46,15 @@ const hoursCells = (hoursOf, e) => { if (!hoursOf) return []; const h = hoursOf(
  * Escala do ciclo (aba Tabela): matrícula, funcionário, sexo, setor, gestor, ciclo, um dia por coluna e DSR do ciclo.
  * Cada dia traz T, D (DSR, inclusive o automático da tela), F (férias) ou FE.
  */
-export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf, hoursOf }) {
-  const days = cycleDays(cycle), label = cycleLabel(cycle);
+// fullWeeks: colunas de segunda a domingo das semanas que o ciclo toca (como a Tabela da tela); os dias fora do ciclo
+// saem em cinza (muted) e não entram no DSR do ciclo.
+export function cycleScheduleSheet({ cycle, employees, codeAt, dsrOf, hoursOf, fullWeeks = false }) {
+  const days = fullWeeks ? cycleWeekDays(cycle) : cycleDays(cycle), label = cycleLabel(cycle);
+  const outside = d => +d < +cycle.start || +d > +cycle.end;
   const columns = [
     { header: 'Matrícula', width: 13 }, { header: 'Funcionário', width: 36 }, { header: 'Sexo', width: 7, center: true },
     { header: 'Setor', width: 34 }, { header: 'Gestor', width: 28 }, ...hoursColumns(hoursOf), { header: 'Ciclo', width: 25 },
-    ...days.map(d => ({ header: `${SHEET_WEEKDAY[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`, width: 11, center: true, wrap: true, tones: CODE_TONES, otherTone: REST_TONE })),
+    ...days.map(d => ({ header: `${SHEET_WEEKDAY[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`, width: 11, center: true, wrap: true, tones: CODE_TONES, otherTone: REST_TONE, ...(outside(d) ? { muted: true } : {}) })),
     { header: 'DSR ciclo', width: 11, center: true }, { header: 'Mínimo DSR', width: 15, center: true }, { header: 'Faltam', width: 9, center: true }
   ];
   const rows = employees.map(e => {
@@ -144,6 +155,8 @@ export function loadExcelJS() {
 }
 
 const NAVY = '0A2257';
+// Dias fora do ciclo: cabeçalho e células vazias em cinza.
+const MUTED_HEAD = ['D5DBE4', '4B5B70'], MUTED = ['F1F3F6', '7A8799'];
 const fill = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + argb } });
 // Linhas aproximadas que um texto ocupa numa célula com quebra automática (largura em caracteres).
 export const wrappedLines = (text, width) => String(text).split(' · ')
@@ -205,6 +218,7 @@ export async function downloadExtraction({ filename, title, info = [], sheets })
         const tone = cellTones[r][i] || c.tones?.[cell.value] || (c.otherTone && cell.value ? c.otherTone : null) || (c.tone && cell.value !== '' ? c.tone : null);
         if (c.wrap && typeof cell.value === 'string') lines[r] = Math.max(lines[r], wrappedLines(cell.value, c.width || 12));
         if (tone) { cell.fill = fill(tone[0]); cell.font = { bold: true, color: { argb: 'FF' + tone[1] } }; }
+        else if (c.muted) { cell.fill = fill(MUTED[0]); cell.font = { color: { argb: 'FF' + MUTED[1] } }; }
       }
     });
     // Motivos por extenso quebram a linha dentro da célula: a altura acompanha o maior texto.
@@ -212,6 +226,8 @@ export async function downloadExtraction({ filename, title, info = [], sheets })
     const header = ws.getRow(headerRow);
     header.height = 30;
     header.eachCell(cell => { cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+    // Dias fora do ciclo (só completam a semana): cabeçalho cinza, como os dias hachurados da Tabela da tela.
+    sheet.columns.forEach((c, i) => { if (c.muted) { const cell = ws.getCell(headerRow, i + 1); cell.fill = fill(MUTED_HEAD[0]); cell.font = { bold: true, color: { argb: 'FF' + MUTED_HEAD[1] } }; } });
   });
   const buffer = await book.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
