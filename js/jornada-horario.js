@@ -107,6 +107,13 @@ export function horarioEm(index, funcionarioId, dataKey, regras = JORNADA_REGRAS
   return atual ? { ...atual, padrao: false } : { ...horarioPadrao(regras), vigenteDesde: null, padrao: true };
 }
 
+// Jornada atual: a última cadastrada no banco (a de vigência mais recente), sem as anteriores; sem cadastro, o padrão.
+// Usada no Resumo do período e nas extrações, que mostram só o horário que vale agora.
+export function horarioAtual(index, funcionarioId, regras = JORNADA_REGRAS) {
+  const lista = index?.get(funcionarioId) || [];
+  return lista.length ? { ...lista[lista.length - 1], padrao: false } : { ...horarioPadrao(regras), vigenteDesde: null, padrao: true };
+}
+
 // Jornadas que valem entre duas datas (AAAA-MM-DD): a vigente no início e as que começam depois, até o fim.
 export function vigenciasNoPeriodo(index, funcionarioId, inicioKey, fimKey, regras = JORNADA_REGRAS) {
   const lista = [horarioEm(index, funcionarioId, inicioKey, regras)];

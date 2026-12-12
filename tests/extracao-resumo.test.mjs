@@ -14,9 +14,9 @@ test('aba Resumo do período: cidade, gestor, contagens e jornada', () => {
   const sheet = periodSummarySheet({ cycle, entries: [{ e: pessoa(), n: { T: 23, D: 9, FE: 1, F: 0 }, cols, over: false }] });
   assert.equal(sheet.name, 'Resumo do período');
   assert.deepEqual(sheet.columns.map(c => c.header), ['Matrícula', 'Funcionário', 'Cargo', 'Setor', 'Cidade', 'Gestor', 'Ciclo',
-    'Dias de trabalho', 'DSR', 'Feriado', 'Jornada', 'Entrada', 'Almoço', 'Tempo de almoço', 'Saída', 'Vigência da jornada']);
+    'Dias de trabalho', 'DSR', 'Feriado', 'Jornada', 'Entrada', 'Almoço', 'Tempo de almoço', 'Saída']);
   assert.deepEqual(sheet.rows[0], ['1001', 'Pessoa Teste', 'Técnico', 'SETOR A', 'CIDADE EXEMPLO', 'GESTOR EXEMPLO', '14/12/2026 a 15/01/2027',
-    23, 9, 1, '08:00', '08:00', '12:00 – 13:00', '01:00', '17:00', 'Padrão']);
+    23, 9, 1, '08:00', '08:00', '12:00 – 13:00', '01:00', '17:00']);
   // As contagens saem com as cores da Tabela (T azul, D verde, FE amarelo).
   assert.deepEqual(sheet.columns.slice(7, 10).map(c => c.tone[0]), ['DBEAFE', 'DCFCE7', 'FEF3C7']);
 });

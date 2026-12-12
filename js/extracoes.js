@@ -30,7 +30,7 @@ const ACTIVE_TONES = Object.freeze({ Ativo: ['DCFCE7', '166534'], Desativado: ['
 // Colunas da jornada de horário (migração 021). hoursOf(e) devolve colunasJornada() de jornada-horario.js;
 // sem hoursOf, as colunas não entram (extração sem a jornada carregada).
 const HOURS_FIELDS = [['Jornada', 'jornada', 11], ['Almoço', 'almoco', 9], ['Entrada', 'entrada', 9], ['Início almoço', 'inicioAlmoco', 10],
-  ['Término almoço', 'fimAlmoco', 10], ['Saída', 'saida', 9], ['Vigência da jornada', 'vigencia', 18]];
+  ['Término almoço', 'fimAlmoco', 10], ['Saída', 'saida', 9]];
 const hoursColumns = hoursOf => hoursOf ? HOURS_FIELDS.map(([header, , width]) => ({ header, width, center: true, wrap: true })) : [];
 const hoursCells = (hoursOf, e) => { if (!hoursOf) return []; const h = hoursOf(e) || {}; return HOURS_FIELDS.map(([, field]) => h[field] ?? ''); };
 
@@ -66,15 +66,14 @@ export function periodSummarySheet({ cycle, entries }) {
     { header: 'Setor', width: 30 }, { header: 'Cidade', width: 22 }, { header: 'Gestor', width: 28 }, { header: 'Ciclo', width: 25 },
     count('Dias de trabalho', CODE_TONES.T), count('DSR', CODE_TONES.D), count('Feriado', CODE_TONES.FE), ...(ferias ? [count('Férias', CODE_TONES.F)] : []),
     { header: 'Jornada', width: 11, center: true }, { header: 'Entrada', width: 10, center: true },
-    { header: 'Almoço', width: 15, center: true }, { header: 'Tempo de almoço', width: 11, center: true }, { header: 'Saída', width: 10, center: true },
-    { header: 'Vigência da jornada', width: 24, wrap: true }
+    { header: 'Almoço', width: 15, center: true }, { header: 'Tempo de almoço', width: 11, center: true }, { header: 'Saída', width: 10, center: true }
   ];
   const label = cycleLabel(cycle);
   const rows = entries.map(({ e, n, cols, over }) => [
     e.matricula || '', e.name, e.role || '', e.equipe || '', e.municipio || '', e.gestor || '', label,
     n.T, n.D, n.FE, ...(ferias ? [n.F] : []),
     // Carga acima do limite da escala 5×2: a célula sai em vermelho, como na tela.
-    over ? { value: cols.jornada, tone: REST_TONE } : cols.jornada, cols.entrada, almoco(cols), cols.almoco, cols.saida, cols.vigencia
+    over ? { value: cols.jornada, tone: REST_TONE } : cols.jornada, cols.entrada, almoco(cols), cols.almoco, cols.saida
   ]);
   return { name: 'Resumo do período', columns, rows, freeze: 2 };
 }
