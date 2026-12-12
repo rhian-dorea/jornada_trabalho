@@ -1,5 +1,13 @@
 # Atualizações
 
+## 2026-12-11 — Extração da escala com as semanas completas
+
+- Na extração **Escala do ciclo** (Extrair .xlsx), a aba da escala agora tem as mesmas datas da Tabela da tela: as semanas completas, de segunda a domingo, que o ciclo toca.
+  - Exemplo: o ciclo de 16/01 a 15/02 sai de 11/01 a 21/02.
+- As colunas dos dias fora do ciclo saem em cinza, no cabeçalho e nas células vazias. Elas só completam a semana e não entram no DSR do ciclo.
+- Uma linha no topo da planilha explica as colunas em cinza.
+- A aba **Resumo do período** e as contas continuam só com os dias do ciclo.
+
 ## 2026-12-11 — Cabeçalho da Tabela congelado
 
 - Na visão **Tabela**, ficam congeladas logo abaixo do menu do topo ao rolar a página:
